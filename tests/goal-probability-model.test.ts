@@ -15,6 +15,8 @@ describe("independent Poisson goal probability model", () => {
     expect(result.expectedGoals.total).toBeCloseTo(result.expectedGoals.home + result.expectedGoals.away, 2);
     expect(result.fullTime.homeWin + result.fullTime.draw + result.fullTime.awayWin).toBeCloseTo(1, 3);
     expect(result.fullTime.bttsYes + result.fullTime.bttsNo).toBe(1);
+    expect(Object.values(result.fullTime.goalRanges).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 3);
+    expect(result.fullTime.goalRanges["6-plus"]).toBeGreaterThan(0);
     expect(result.fullTime.over["2.5"] + result.fullTime.under["2.5"]).toBe(1);
     expect(result.firstHalf?.over["0.5"]).toBeGreaterThan(0);
     expect(result.secondHalf?.under["1.5"]).toBeGreaterThan(0);
