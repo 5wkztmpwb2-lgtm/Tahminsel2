@@ -30,7 +30,7 @@ export type SelectedMatchStatisticsResult =
   | { status: "not_found"; reason: "no_matching_public_fixture" }
   | { status: "ambiguous"; reason: "multiple_matching_fixtures" }
   | { status: "rejected"; reason: "fixture_identity_rejected" | "statistics_not_public" | "statistics_invalid" | "identity_changed" }
-  | { status: "ready"; matchId: string; statistics: MackolikStatistic[] };
+  | { status: "ready"; matchId: string; statistics: MackolikStatistic[]; acceptance: import("./statistics-acceptance.js").StatisticsAcceptanceResult };
 
 /**
  * Called by the Nesine match-card click handler. This performs one scoped
@@ -96,5 +96,5 @@ export async function loadStatisticsForClickedNesineMatch(
     };
   }
 
-  return { status: "ready", matchId: accepted.matchId, statistics: accepted.statistics };
+  return { status: "ready", matchId: accepted.matchId, statistics: accepted.statistics, acceptance: accepted };
 }
