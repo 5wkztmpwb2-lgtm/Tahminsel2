@@ -30,30 +30,34 @@ function probabilityFor(item: MarketReadiness, model: GoalProbabilityModel): num
         : id === "12" ? model.fullTime.homeWin + model.fullTime.awayWin : null;
     case "both-teams-to-score":
       return id === "yes" ? model.fullTime.bttsYes : id === "no" ? model.fullTime.bttsNo : null;
-    case "total-goals-over-under": {
+    case "first-half-btts":
+      return model.firstHalf ? (id === "yes" ? model.firstHalf.bttsYes : id === "no" ? model.firstHalf.bttsNo : null) : null;
+    case "second-half-btts":
+      return model.secondHalf ? (id === "yes" ? model.secondHalf.bttsYes : id === "no" ? model.secondHalf.bttsNo : null) : null;
+    case "both-halves-btts":
+      return model.bothHalvesBtts?.[id as keyof NonNullable<GoalProbabilityModel["bothHalvesBtts"]>] ?? null;
+    case "half-time-full-time":
+      return model.halfTimeFullTime?.[id as keyof NonNullable<GoalProbabilityModel["halfTimeFullTime"]>] ?? null;
+    case "home-team-scores-both-halves":
+      return model.homeScoresBothHalves?.[id as "yes" | "no"] ?? null;
+    case "away-team-scores-both-halves":
+      return model.awayScoresBothHalves?.[id as "yes" | "no"] ?? null;
+    case "total-goals-over-under":
+    case "first-half-goals-over-under":
+    case "second-half-goals-over-under": {
       if (item.line === undefined || !["0.5", "1.5", "2.5", "3.5"].includes(String(item.line))) return null;
       const line = String(item.line) as GoalLine;
-      return id === "over" ? model.fullTime.over[line] : id === "under" ? model.fullTime.under[line] : null;
-    }
-    case "first-half-goals-over-under": {
-      if (!model.firstHalf || item.line === undefined || !["0.5", "1.5", "2.5", "3.5"].includes(String(item.line))) return null;
-      const line = String(item.line) as GoalLine;
-      return id === "over" ? model.firstHalf.over[line] : id === "under" ? model.firstHalf.under[line] : null;
-    }
-    case "second-half-goals-over-under": {
-      if (!model.secondHalf || item.line === undefined || !["0.5", "1.5", "2.5", "3.5"].includes(String(item.line))) return null;
-      const line = String(item.line) as GoalLine;
-      return id === "over" ? model.secondHalf.over[line] : id === "under" ? model.secondHalf.under[line] : null;
+      const period = item.marketId === "total-goals-over-under" ? model.fullTime
+        : item.marketId === "first-half-goals-over-under" ? model.firstHalf : model.secondHalf;
+      if (!period) return null;
+      return id === "over" ? period.over[line] : id === "under" ? period.under[line] : null;
     }
     default:
       return null;
   }
 }
 
-/**
- * Prices only explicitly supported canonical outcomes. Unknown market semantics,
- * missing source odds, and non-ready evidence never become recommendations.
- */
+/** Exact canonical IDs only; no fuzzy market-name inference or bookmaker-price synthesis. */
 export function evaluateMarketPredictions(
   readiness: readonly MarketReadiness[],
   model: GoalProbabilityModel,
@@ -74,14 +78,10 @@ export function evaluateMarketPredictions(
     const impliedProbability = 1 / item.decimalOdds;
     const edge = probability - impliedProbability;
     predictions.push({
-      marketId: item.marketId,
-      selectionId: item.selectionId,
+      marketId: item.marketId, selectionId: item.selectionId,
       ...(item.line === undefined ? {} : { line: item.line }),
-      decimalOdds: item.decimalOdds,
-      modelProbability: probability,
-      impliedProbability,
-      edge,
-      expectedReturnPerUnit: probability * item.decimalOdds - 1,
+      decimalOdds: item.decimalOdds, modelProbability: probability,
+      impliedProbability, edge, expectedReturnPerUnit: probability * item.decimalOdds - 1,
       assessment: edge > 0 ? "positive_edge" : "no_positive_edge",
     });
   }
