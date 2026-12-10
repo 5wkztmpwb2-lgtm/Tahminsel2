@@ -58,6 +58,11 @@ function probabilityFor(item: MarketReadiness, model: GoalProbabilityModel): num
       const key = id as keyof NonNullable<GoalProbabilityModel["fullTimeResultAndTotalGoals"]>;
       return model.fullTimeResultAndTotalGoals?.[key]?.[String(item.line) as GoalLine] ?? null;
     }
+    case "total-goals-over-under-and-btts": {
+      if (item.line === undefined || !["0.5", "1.5", "2.5", "3.5"].includes(String(item.line))) return null;
+      const key = id as keyof NonNullable<GoalProbabilityModel["fullTimeGoalsAndBtts"]>;
+      return model.fullTimeGoalsAndBtts?.[key]?.[String(item.line) as GoalLine] ?? null;
+    }
     case "first-half-result-and-total-goals": {
       if (!model.firstHalfResultAndTotalGoals || item.line === undefined || !["0.5", "1.5", "2.5", "3.5"].includes(String(item.line))) return null;
       const key = id as keyof NonNullable<GoalProbabilityModel["firstHalfResultAndTotalGoals"]>;
