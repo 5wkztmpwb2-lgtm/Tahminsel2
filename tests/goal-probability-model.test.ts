@@ -53,6 +53,8 @@ describe("independent Poisson goal probability model", () => {
     expect(result.secondHalf).not.toBeNull();
     expect(result.halfTimeFullTime).not.toBeNull();
     expect(result.bothHalvesBtts).not.toBeNull();
+    expect(result.firstHalfScores).not.toBeNull();
+    expect(Object.values(result.firstHalfScores ?? {}).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 3);
     expect(Object.values(result.halfTimeFullTime ?? {}).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 3);
     expect(Object.values(result.bothHalvesBtts ?? {}).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 3);
     expect((result.firstHalf?.homeWin ?? 0) + (result.firstHalf?.draw ?? 0) + (result.firstHalf?.awayWin ?? 0)).toBeCloseTo(1, 3);
