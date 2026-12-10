@@ -38,6 +38,13 @@ describe("manual Nesine–Maçkolik identity verification", () => {
     expect(verifyManualMatchSelection(nesine, selected, confirmed).status).toBe("verified");
   });
 
+  it("rejects a fixture that names the same team as both home and away", () => {
+    expect(verifyManualMatchSelection({ ...nesine, awayTeam: nesine.homeTeam }, mackolik, confirmed).reason)
+      .toBe("teams_not_distinct");
+    expect(verifyManualMatchSelection(nesine, { ...mackolik, awayTeam: mackolik.homeTeam }, confirmed).reason)
+      .toBe("teams_not_distinct");
+  });
+
   it("rejects reversed home and away teams", () => {
     expect(verifyManualMatchSelection(nesine, {
       ...mackolik, homeTeam: mackolik.awayTeam, awayTeam: mackolik.homeTeam,
