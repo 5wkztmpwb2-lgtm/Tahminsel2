@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true
+  },
+  "include": [
+    "src/domain/matches/match-identity.ts",
+    "src/domain/matches/statistics-acceptance.ts",
+    "src/domain/matches/selected-match-statistics.ts",
+    "tests/selected-match-statistics.test.ts"
+  ]
+}
