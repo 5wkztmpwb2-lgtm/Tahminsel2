@@ -94,6 +94,7 @@ describe("createMackolikPublicMatchSource", () => {
     expect(candidates).toHaveLength(1);
     expect(candidates[0].matchId).toBe("mackolik-777");
     expect(candidates[0].matchId).not.toBe("iddaa-code-777");
+    expect(candidates[0].iddaaCode).toBe("iddaa-code-777");
     expect(candidates[0].competition).toBe("Premier League");
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const refreshed = await adapter.fetchFixture("mackolik-777");
