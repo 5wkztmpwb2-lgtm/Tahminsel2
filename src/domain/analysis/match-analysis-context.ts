@@ -95,8 +95,18 @@ export function buildMatchAnalysisContext(
   const expectedGoals = bothHistoriesReady &&
     histories.every(x => x.teamProfile?.overall.xgForPerMatch !== null &&
       x.teamProfile?.overall.xgForPerMatch !== undefined);
+  const statisticRows = mackolikStatistics?.statistics;
+  const validStatisticPeriods = ["match", "first_half", "second_half"];
+  const validStatisticRows = Array.isArray(statisticRows) && statisticRows.length > 0 &&
+    statisticRows.every(item => item && typeof item.key === "string" && item.key.trim().length > 0 &&
+      typeof item.value === "number" && Number.isFinite(item.value) && item.value >= 0 &&
+      validStatisticPeriods.includes(item.period));
+  const statisticIdentities = validStatisticRows
+    ? statisticRows.map(item => item.period + "::" + item.key.trim().toLocaleLowerCase("tr-TR"))
+    : [];
   const acceptedStats = mackolikStatistics?.accepted === true &&
-    Array.isArray(mackolikStatistics.statistics) && mackolikStatistics.statistics.length > 0;
+    typeof mackolikStatistics.matchId === "string" && mackolikStatistics.matchId.trim().length > 0 &&
+    validStatisticRows && new Set(statisticIdentities).size === statisticIdentities.length;
   const evidence = {
     fullTimeGoals,
     firstHalfGoals,
