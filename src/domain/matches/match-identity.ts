@@ -40,8 +40,10 @@ export interface MatchIdentityResult {
 export interface MatchIdentityOptions {
   /** Maximum absolute kickoff difference. Defaults to five minutes. */
   kickoffToleranceMs?: number;
-  /** Must be true only after the user explicitly chooses this Maçkolik fixture. */
-  manualSelectionConfirmed: boolean;
+  /** Legacy explicit Maçkolik-page selection. */
+  manualSelectionConfirmed?: boolean;
+  /** True only when the user explicitly clicks/selects this Nesine fixture. */
+  nesineSelectionConfirmed?: boolean;
 }
 
 const DEFAULT_KICKOFF_TOLERANCE_MS = 5 * 60 * 1000;
@@ -69,7 +71,7 @@ function rejected(reason: MatchIdentityReason): MatchIdentityResult {
 
 /**
  * Pure, fail-closed identity check. It does not search, fetch, or scrape
- * Maçkolik. The Maçkolik fixture must have been selected by the user.
+ * Maçkolik. A user click on the Nesine fixture authorizes this one-match lookup;\n * bulk discovery is never authorized by this flag.
  */
 export function verifyManualMatchSelection(
   nesine: NesineFixture,
@@ -79,7 +81,7 @@ export function verifyManualMatchSelection(
   if (!nesine || typeof nesine !== "object" || !mackolik || typeof mackolik !== "object") {
     return rejected("missing_kickoff");
   }
-  if (!options || typeof options !== "object" || options.manualSelectionConfirmed !== true) {
+  if (!options || typeof options !== "object" || (options.manualSelectionConfirmed !== true && options.nesineSelectionConfirmed !== true)) {
     return { status: "ambiguous", reason: "manual_selection_not_confirmed" };
   }
 
