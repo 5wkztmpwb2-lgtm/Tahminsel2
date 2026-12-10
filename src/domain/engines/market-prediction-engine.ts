@@ -55,13 +55,19 @@ function probabilityFor(item: MarketReadiness, model: GoalProbabilityModel): num
       return model.homeScoresBothHalves?.[id as "yes" | "no"] ?? null;
     case "away-team-scores-both-halves":
       return model.awayScoresBothHalves?.[id as "yes" | "no"] ?? null;
+    case "home-team-total-goals-over-under":
+    case "away-team-total-goals-over-under":
+    case "home-team-first-half-goals-over-under":
+    case "away-team-first-half-goals-over-under":
     case "home-full_time-goals-over-under":
     case "away-full_time-goals-over-under":
     case "home-second_half-goals-over-under":
     case "away-second_half-goals-over-under": {
       if (item.line === undefined || !["0.5", "1.5", "2.5", "3.5"].includes(String(item.line))) return null;
       const line = String(item.line) as GoalLine;
-      const period = item.marketId.includes("full_time") ? model.fullTime : model.secondHalf;
+      const period = item.marketId.includes("first-half") || item.marketId.includes("first_half")
+        ? model.firstHalf
+        : item.marketId.includes("second_half") ? model.secondHalf : model.fullTime;
       if (!period) return null;
       const side = item.marketId.startsWith("home-") ? period.teamGoals.home : period.teamGoals.away;
       return id === "over" ? side.over[line] : id === "under" ? side.under[line] : null;
