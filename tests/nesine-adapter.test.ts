@@ -85,4 +85,18 @@ describe("Nesine row adapter",()=>{
     expect(result.accepted).toHaveLength(0);
     expect(result.rejected.filter(item => item.reason === "duplicate_nesine_quote_identity")).toHaveLength(2);
   });
+ it("rejects null top-level registry entries and malformed collection arguments",()=>{
+  const mixedCatalog=[null,catalog[0]] as unknown as CanonicalMarket[];
+  const mixedMappings=[null,mappings[0]] as unknown as SourceMarketLabel[];
+  const row={bookmaker:"nesine" as const,marketName:"Toplam Gol 2,5",selectionName:"Üst",line:2.5,decimalOdds:1.8,available:true};
+  expect(()=>normalizeNesineMarketRows([row],mixedMappings,mixedCatalog)).not.toThrow();
+  expect(normalizeNesineMarketRows([row],mixedMappings,mixedCatalog).accepted).toHaveLength(1);
+  expect(normalizeNesineMarketRows(null as unknown as never,mappings,catalog).rejected[0]?.reason)
+   .toBe("malformed_adapter_input");
+  expect(normalizeNesineMarketRows([row],null as unknown as never,catalog).rejected[0]?.reason)
+   .toBe("malformed_adapter_input");
+  expect(normalizeNesineMarketRows([row],mappings,null as unknown as never).rejected[0]?.reason)
+   .toBe("malformed_adapter_input");
+ });
+
 });
