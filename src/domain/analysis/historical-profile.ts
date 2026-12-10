@@ -41,7 +41,11 @@ export interface LeagueBaseline {
   matches: number;
   goalsPerMatch: number | null;
   firstHalfGoalsPerMatch: number | null;
+  /** Competition matches with complete half-time scores. */
+  firstHalfMatches: number;
   secondHalfGoalsPerMatch: number | null;
+  /** Competition matches contributing a second-half goal total. */
+  secondHalfMatches: number;
 }
 export interface HistoricalAnalysisResult {
   status: "ready" | "insufficient_data" | "invalid_data";
@@ -181,7 +185,9 @@ export function buildHistoricalTeamProfile(
       competition, matches: leagueRows.length,
       goalsPerMatch: average(leagueRows.map(m => m.homeGoals + m.awayGoals)),
       firstHalfGoalsPerMatch: average(leagueFirstHalf),
+      firstHalfMatches: leagueFirstHalf.length,
       secondHalfGoalsPerMatch: average(leagueSecondHalf),
+      secondHalfMatches: leagueSecondHalf.length,
     },
   };
 }
