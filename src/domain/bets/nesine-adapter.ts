@@ -19,6 +19,8 @@ export interface RawNesineMarketRow {
 export interface NormalizedNesineQuote {
   quote: NesineMarketQuote;
   decimalOdds: number;
+  /** Original provider row index, retained for deterministic conflict reporting. */
+  sourceRowIndex: number;
 }
 export interface RejectedNesineRow {
   index: number;
@@ -126,6 +128,7 @@ export function normalizeNesineMarketRows(
       return;
     }
     accepted.push({
+      sourceRowIndex: index,
       quote: {
         marketId: mapping.marketId,
         selectionId: mapping.selectionId,
@@ -140,5 +143,33 @@ export function normalizeNesineMarketRows(
       decimalOdds: row.decimalOdds,
     });
   });
-  return { accepted, rejected };
+
+  // A single Nesine market/outcome/line identity must have one unambiguous price.
+  // Conflicting duplicate source rows are all rejected rather than averaged or arbitrarily selected.
+  const identityOf = (item: NormalizedNesineQuote): string => [
+    item.quote.marketId,
+    item.quote.selectionId,
+    item.quote.line ?? "no-line",
+    item.quote.threshold ?? "no-threshold",
+    item.quote.firstHalfLine ?? "no-first-half-line",
+    item.quote.secondHalfLine ?? "no-second-half-line",
+  ].join("|");
+  const grouped = new Map<string, NormalizedNesineQuote[]>();
+  for (const item of accepted) {
+    const key = identityOf(item);
+    const group = grouped.get(key) ?? [];
+    group.push(item);
+    grouped.set(key, group);
+  }
+  const conflictedRows = new Set<number>();
+  for (const group of grouped.values()) {
+    if (group.length > 1) {
+      for (const item of group) {
+        conflictedRows.add(item.sourceRowIndex);
+        rejected.push({ index: item.sourceRowIndex, reason: "duplicate_nesine_quote_identity" });
+      }
+    }
+  }
+  const unambiguousAccepted = accepted.filter(item => !conflictedRows.has(item.sourceRowIndex));
+  return { accepted: unambiguousAccepted, rejected };
 }
