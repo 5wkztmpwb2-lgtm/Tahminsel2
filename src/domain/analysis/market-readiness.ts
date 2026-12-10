@@ -3,7 +3,8 @@ import type { MatchAnalysisContext } from "./match-analysis-context.js";
 
 export type HistoricalEvidenceField =
   | "full_time_goals" | "first_half_goals" | "second_half_goals" | "expected_goals"
-  | "home_away_split" | "league_baseline";
+  | "home_away_split" | "league_baseline"
+  | "league_first_half_baseline" | "league_second_half_baseline";
 export interface MarketEvidenceRequirement {
   marketId: string;
   historical: HistoricalEvidenceField[];
@@ -67,7 +68,29 @@ function historicalFieldAvailable(context: MatchAnalysisContext, field: Historic
         away?.competition === context.fixture?.competition &&
         home.leagueBaseline && away.leagueBaseline &&
         Number.isFinite(home.leagueBaseline.matches) && home.leagueBaseline.matches > 0 &&
-        Number.isFinite(away.leagueBaseline.matches) && away.leagueBaseline.matches > 0);
+        Number.isFinite(away.leagueBaseline.matches) && away.leagueBaseline.matches > 0 &&
+        typeof home.leagueBaseline.goalsPerMatch === "number" &&
+        Number.isFinite(home.leagueBaseline.goalsPerMatch) &&
+        typeof away.leagueBaseline.goalsPerMatch === "number" &&
+        Number.isFinite(away.leagueBaseline.goalsPerMatch));
+    case "league_first_half_baseline":
+      return Boolean(home?.competition === context.fixture?.competition &&
+        away?.competition === context.fixture?.competition &&
+        Number.isFinite(home?.leagueBaseline?.matches) && (home?.leagueBaseline?.matches ?? 0) > 0 &&
+        Number.isFinite(away?.leagueBaseline?.matches) && (away?.leagueBaseline?.matches ?? 0) > 0 &&
+        typeof home?.leagueBaseline?.firstHalfGoalsPerMatch === "number" &&
+        Number.isFinite(home.leagueBaseline.firstHalfGoalsPerMatch) &&
+        typeof away?.leagueBaseline?.firstHalfGoalsPerMatch === "number" &&
+        Number.isFinite(away.leagueBaseline.firstHalfGoalsPerMatch));
+    case "league_second_half_baseline":
+      return Boolean(home?.competition === context.fixture?.competition &&
+        away?.competition === context.fixture?.competition &&
+        Number.isFinite(home?.leagueBaseline?.matches) && (home?.leagueBaseline?.matches ?? 0) > 0 &&
+        Number.isFinite(away?.leagueBaseline?.matches) && (away?.leagueBaseline?.matches ?? 0) > 0 &&
+        typeof home?.leagueBaseline?.secondHalfGoalsPerMatch === "number" &&
+        Number.isFinite(home.leagueBaseline.secondHalfGoalsPerMatch) &&
+        typeof away?.leagueBaseline?.secondHalfGoalsPerMatch === "number" &&
+        Number.isFinite(away.leagueBaseline.secondHalfGoalsPerMatch));
   }
 }
 function verifiedNesineSelection(market: CanonicalMarket, selectionId: string): CanonicalSelection | undefined {
