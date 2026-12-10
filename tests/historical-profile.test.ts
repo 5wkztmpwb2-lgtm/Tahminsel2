@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildHistoricalTeamProfile, type HistoricalTeamMatch } from "../src/domain/analysis/historical-profile";
 
 const rows: HistoricalTeamMatch[] = [
- { matchId:"1", competition:"Türkiye Süper Lig", kickoff:"2026-10-01T18:00:00Z", homeTeam:"Fenerbahçe", awayTeam:"Adana", homeGoals:2, awayGoals:0, homeFirstHalfGoals:1, awayFirstHalfGoals:0, homeXg:1.8, homeOpponentStrength:70 },
+ { status:"completed", matchId:"1", competition:"Türkiye Süper Lig", kickoff:"2026-10-01T18:00:00Z", homeTeam:"Fenerbahçe", awayTeam:"Adana", homeGoals:2, awayGoals:0, homeFirstHalfGoals:1, awayFirstHalfGoals:0, homeXg:1.8, homeOpponentStrength:70 },
  { matchId:"2", competition:"Türkiye Süper Lig", kickoff:"2026-10-08T18:00:00Z", homeTeam:"Rakip A", awayTeam:"Fenerbahce", homeGoals:1, awayGoals:1, homeFirstHalfGoals:0, awayFirstHalfGoals:1, awayXg:1.2, awayOpponentStrength:55 },
  { matchId:"3", competition:"Türkiye Süper Lig", kickoff:"2026-10-15T18:00:00Z", homeTeam:"Fenerbahçe", awayTeam:"Rakip B", homeGoals:3, awayGoals:1 },
  { matchId:"4", competition:"Türkiye Süper Lig", kickoff:"2026-10-20T18:00:00Z", homeTeam:"Rakip C", awayTeam:"Rakip D", homeGoals:0, awayGoals:2, homeFirstHalfGoals:0, awayFirstHalfGoals:1 },
@@ -26,7 +26,7 @@ describe("historical team profile", () => {
   expect(buildHistoricalTeamProfile(rows.slice(0,2),"Fenerbahçe","Türkiye Süper Lig").status)
    .toBe("insufficient_data");
  });
- it("does not mix competitions", () => {
+ it("rejects duplicate match IDs and future fixtures", () => {\n  expect(buildHistoricalTeamProfile([...rows, {...rows[0], matchId:"1"}], "Fenerbahçe","Türkiye Süper Lig").reason).toBe("duplicate_match_id");\n  expect(buildHistoricalTeamProfile([{...rows[0], kickoff:"2027-01-01T00:00:00Z"}], "Fenerbahçe","Türkiye Süper Lig").reason).toBe("invalid_or_incomplete_match_record");\n });\n it("uses the latest N team matches", () => {\n  const result=buildHistoricalTeamProfile(rows,"Fenerbahçe","Türkiye Süper Lig",2,2);\n  expect(result.teamProfile?.evidenceMatchIds).toEqual(["3","2"]);\n });\n it("does not mix competitions", () => {
   expect(buildHistoricalTeamProfile(rows,"Fenerbahçe","Türkiye Kupası").status).toBe("insufficient_data");
  });
  it("rejects malformed or impossible half-time data", () => {

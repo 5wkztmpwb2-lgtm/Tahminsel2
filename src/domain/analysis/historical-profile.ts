@@ -53,7 +53,7 @@ function normalized(value: string): string {
 function finiteNonNegative(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
-function validMatch(match: HistoricalTeamMatch): boolean {
+function validMatch(match: HistoricalTeamMatch, asOfMs: number): boolean {
   return Boolean(match.matchId?.trim() && match.competition?.trim() &&
     match.homeTeam?.trim() && match.awayTeam?.trim() &&
     Number.isFinite(Date.parse(match.kickoff)) &&
@@ -93,11 +93,11 @@ export function buildHistoricalTeamProfile(
   competition: string,
   minimumMatches = 3,
 ): HistoricalAnalysisResult {
-  if (!team.trim() || !competition.trim() || !Number.isInteger(minimumMatches) || minimumMatches < 1) {
+  if (!team.trim() || !competition.trim() || !Number.isInteger(minimumMatches) || minimumMatches < 1 ||\n      !Number.isInteger(maximumMatches) || maximumMatches < minimumMatches ||\n      !(asOf instanceof Date) || !Number.isFinite(asOf.getTime())) {
     return { status: "invalid_data", reason: "invalid_query" };
   }
   if (!Array.isArray(matches) || matches.some(match => !validMatch(match))) {
-    return { status: "invalid_data", reason: "invalid_match_record" };
+    return { status: "invalid_data", reason: "invalid_or_incomplete_match_record" };
   }
   const teamKey = normalized(team);
   const competitionKey = normalized(competition);
