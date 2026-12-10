@@ -58,8 +58,16 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
     return blocked("complete_finite_goal_rates_required", hs, as);
   const homeAttackRate = home.xgMatches !== undefined && home.xgMatches >= hs && validRate(home.xgFor) ? (home.goalsFor + home.xgFor) / 2 : home.goalsFor;
   const awayAttackRate = away.xgMatches !== undefined && away.xgMatches >= as && validRate(away.xgFor) ? (away.goalsFor + away.xgFor) / 2 : away.goalsFor;
-  const overallHomeRate = (homeAttackRate + away.goalsAgainst) / 2;
-  const overallAwayRate = (awayAttackRate + home.goalsAgainst) / 2;
+  const rawHomeRate = (homeAttackRate + away.goalsAgainst) / 2;
+  const rawAwayRate = (awayAttackRate + home.goalsAgainst) / 2;
+  const leaguePriorAvailable = Boolean(evidence.league && evidence.league.matches > 0 && validRate(evidence.league.goalsPerMatch));
+  const leaguePriorMatches = leaguePriorAvailable ? Math.min(3, evidence.league!.matches) : 0;
+  const leagueTeamGoalRate = leaguePriorAvailable ? evidence.league!.goalsPerMatch! / 2 : 0;
+  const shrinkToLeague = (rate: number, sample: number) => leaguePriorMatches > 0
+    ? (rate * sample + leagueTeamGoalRate * leaguePriorMatches) / (sample + leaguePriorMatches)
+    : rate;
+  const overallHomeRate = shrinkToLeague(rawHomeRate, hs);
+  const overallAwayRate = shrinkToLeague(rawAwayRate, as);
   const homeVenue = evidence.homeVenue;
   const awayVenue = evidence.awayVenue;
   const homeVenueReady = Boolean(homeVenue && homeVenue.matches >= 2 && validRate(homeVenue.goalsFor) && validRate(awayVenue?.goalsAgainst ?? null));
