@@ -45,6 +45,16 @@ describe("Maçkolik selected statistics acceptance", () => {
     expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, { ...nesine, kickoff: "2026-12-11T17:00:00Z" }, payload, options).reason)
       .toBe("fixture_identity_mismatch");
   });
+  it("rejects negative values, duplicate statistic keys and malformed payloads", () => {
+    expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, { ...payload, statistics: [{ key: "shots", value: -1, period: "match" }] }, options).reason)
+      .toBe("invalid_statistics");
+    expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, { ...payload, statistics: [payload.statistics[0]!, { ...payload.statistics[0]!, value: 6 }] }, options).reason)
+      .toBe("invalid_statistics");
+    expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, null as unknown as SelectedMatchStatistics, options).reason)
+      .toBe("manual_selection_required");
+    expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, { ...payload, fixture: { ...mackolik, matchId: 5 } } as unknown as SelectedMatchStatistics, options).reason)
+      .toBe("match_id_mismatch");
+  });
   it("rejects empty, non-finite or malformed statistics", () => {
     expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, { ...payload, statistics: [] }, options).reason)
       .toBe("invalid_statistics");
