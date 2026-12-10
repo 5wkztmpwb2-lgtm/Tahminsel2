@@ -125,6 +125,8 @@ export function evaluateMarketReadiness(
       requirement.historical.every(field => ["full_time_goals","first_half_goals","second_half_goals","expected_goals","home_away_split","league_baseline"].includes(field)) &&
       Array.isArray(requirement.mackolikStatisticKeys) &&
       requirement.mackolikStatisticKeys.every(key => typeof key === "string" && key.trim().length > 0) &&
+      new Set(requirement.historical).size === requirement.historical.length &&
+      new Set(requirement.mackolikStatisticKeys.map(key => key.trim().toLocaleLowerCase("tr-TR"))).size === requirement.mackolikStatisticKeys.length &&
       ((requirement.mackolikStatisticKeys.length === 0 &&
         (requirement.minimumStatisticCount === undefined || requirement.minimumStatisticCount === 0)) ||
         ["match", "first_half", "second_half"].includes(requirement.mackolikStatisticPeriod ?? "")) &&
