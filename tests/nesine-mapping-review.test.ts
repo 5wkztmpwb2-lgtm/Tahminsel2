@@ -24,6 +24,12 @@ describe("buildApprovedNesineMappings", () => {
     const result = buildApprovedNesineMappings([approved(mapping("1", "1")), approved(mapping("X", "1"))], catalog);
     expect(result.approvedMappings).toHaveLength(0); expect(result.issues.filter(issue => issue.code === "raw_label_conflict")).toHaveLength(2);
   });
+  it("blocks duplicate approved records even when they point to the same canonical outcome", () => {
+    const same = approved(mapping("1", "1"));
+    const result = buildApprovedNesineMappings([same, same], catalog);
+    expect(result.approvedMappings).toHaveLength(0);
+    expect(result.issues.filter(issue => issue.code === "duplicate_raw_label_mapping")).toHaveLength(2);
+  });
   it("rejects non-Nesine mappings", () => {
     const other = { ...mapping("1", "1"), bookmaker: "iddaa" as const };
     const result = buildApprovedNesineMappings([approved(other)], catalog);

@@ -12,7 +12,7 @@ export interface NesineMappingReviewRecord {
 }
 export interface NesineMappingReviewIssue {
   index: number;
-  code: "not_nesine" | "not_approved" | "reviewer_confirmation_missing" | "review_timestamp_invalid" | "mapping_invalid" | "raw_label_conflict";
+  code: "not_nesine" | "not_approved" | "reviewer_confirmation_missing" | "review_timestamp_invalid" | "mapping_invalid" | "raw_label_conflict" | "duplicate_raw_label_mapping";
   reason: string;
 }
 export interface NesineMappingReviewResult {
@@ -83,9 +83,15 @@ export function buildApprovedNesineMappings(
     mapping.rawSelectionName.trim().toLocaleLowerCase("tr-TR").replace(/\s+/g, " "),
   ].join("::");
   const conflictKeys = new Set(conflicts.map(keyOf));
+  const keyCounts = new Map<string, number>();
+  for (const candidate of candidates) keyCounts.set(keyOf(candidate.mapping), (keyCounts.get(keyOf(candidate.mapping)) ?? 0) + 1);
   for (const candidate of candidates) {
-    if (conflictKeys.has(keyOf(candidate.mapping))) {
+    const key = keyOf(candidate.mapping);
+    if (conflictKeys.has(key)) {
       issues.push({ index: candidate.index, code: "raw_label_conflict", reason: "The same exact Nesine label resolves to conflicting canonical outcomes" });
+      blocked++;
+    } else if ((keyCounts.get(key) ?? 0) > 1) {
+      issues.push({ index: candidate.index, code: "duplicate_raw_label_mapping", reason: "The same Nesine market and selection label has multiple approved mapping records" });
       blocked++;
     } else approvedMappings.push(candidate.mapping);
   }
