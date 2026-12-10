@@ -103,6 +103,8 @@ export function acceptSelectedMatchStatistics(
     accepted: true,
     reason: "statistics_accepted",
     matchId: identityProof.verifiedMatchId,
-    statistics: payload.statistics.map(item => ({ ...item })),
+    // Return canonical trimmed keys so downstream evidence matching sees the same identity
+    // that duplicate validation checked.
+    statistics: payload.statistics.map(item => ({ ...item, key: item.key.trim() })),
   };
 }
