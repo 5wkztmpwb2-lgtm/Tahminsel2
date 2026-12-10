@@ -94,4 +94,15 @@ describe("market evidence readiness",()=>{
  it("rejects a quote whose canonical selection is not in the verified catalog",()=>{
   expect(evaluateMarketReadiness(context,[market],req,[{...quote,selectionId:"draw"}])[0]?.status).toBe("unavailable");
  });
+ it("fails closed on malformed top-level collections and skips null catalog rows",()=>{
+  const mixedCatalog=[null,market] as unknown as CanonicalMarket[];
+  expect(()=>evaluateMarketReadiness(context,mixedCatalog,req,[quote])).not.toThrow();
+  expect(evaluateMarketReadiness(context,mixedCatalog,req,[quote])).toHaveLength(1);
+  expect(evaluateMarketReadiness(context,[market],null as unknown as MarketEvidenceRequirement[],[quote])[0]?.status)
+   .toBe("invalid_requirement");
+  expect(evaluateMarketReadiness(context,[market],req,null as unknown as typeof quote[])[0]?.status)
+   .toBe("ready");
+  expect(evaluateMarketReadiness(context,null as unknown as CanonicalMarket[],req,[quote])).toEqual([]);
+ });
+
 });
