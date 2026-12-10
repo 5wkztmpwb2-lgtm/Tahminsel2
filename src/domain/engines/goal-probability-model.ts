@@ -9,7 +9,9 @@ export interface GoalProbabilityModel {
   secondHalf: { expectedGoals: number; homeWin: number; draw: number; awayWin: number; bttsYes: number; bttsNo: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number> } | null;
   halfTimeFullTime: Record<"1-1" | "1-X" | "1-2" | "X-1" | "X-X" | "X-2" | "2-1" | "2-X" | "2-2", number> | null;
   bothHalvesBtts: Record<"yes-yes" | "yes-no" | "no-no" | "no-yes", number> | null;
-  homeScoresBothHalves: { yes: number; no: number } | null;\n  awayScoresBothHalves: { yes: number; no: number } | null;\n  diagnostics: { homeSample: number; awaySample: number; method: "poisson_independent_goals"; maximumScoreEvaluated: number };
+  homeScoresBothHalves: { yes: number; no: number } | null;
+  awayScoresBothHalves: { yes: number; no: number } | null;
+  diagnostics: { homeSample: number; awaySample: number; method: "poisson_independent_goals"; maximumScoreEvaluated: number };
 }
 type GoalLine = "0.5" | "1.5" | "2.5" | "3.5";
 const LINES: GoalLine[] = ["0.5", "1.5", "2.5", "3.5"];
