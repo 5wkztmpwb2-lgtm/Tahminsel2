@@ -73,6 +73,13 @@ export function acceptSelectedMatchStatistics(
     return { accepted: false, reason: "match_id_mismatch" };
   }
 
+  if (!originalNesine || typeof originalNesine !== "object" ||
+      !currentNesine || typeof currentNesine !== "object" ||
+      !originallyVerifiedMackolik || typeof originallyVerifiedMackolik !== "object" ||
+      !options || typeof options !== "object") {
+    return { accepted: false, reason: "fixture_identity_mismatch" };
+  }
+
   const nesineUnchanged = currentNesine.homeTeam === originalNesine.homeTeam &&
     currentNesine.awayTeam === originalNesine.awayTeam &&
     currentNesine.competition === originalNesine.competition &&
