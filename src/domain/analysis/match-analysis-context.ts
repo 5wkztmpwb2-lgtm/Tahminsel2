@@ -87,11 +87,15 @@ export function buildMatchAnalysisContext(
   const fullTimeGoals = bothHistoriesReady &&
     histories.every(x => (x.teamProfile?.overall.matches ?? 0) > 0);
   const firstHalfGoals = bothHistoriesReady &&
-    histories.every(x => x.teamProfile?.overall.firstHalfGoalsForPerMatch !== null &&
-      x.teamProfile?.overall.firstHalfGoalsForPerMatch !== undefined);
+    histories.every(x => Boolean(x.teamProfile &&
+      x.teamProfile.overall.firstHalfMatches === x.teamProfile.overall.matches &&
+      x.teamProfile.overall.matches > 0 &&
+      x.teamProfile.overall.firstHalfGoalsForPerMatch !== null));
   const secondHalfGoals = bothHistoriesReady &&
-    histories.every(x => x.teamProfile?.overall.secondHalfGoalsForPerMatch !== null &&
-      x.teamProfile?.overall.secondHalfGoalsForPerMatch !== undefined);
+    histories.every(x => Boolean(x.teamProfile &&
+      x.teamProfile.overall.secondHalfMatches === x.teamProfile.overall.matches &&
+      x.teamProfile.overall.matches > 0 &&
+      x.teamProfile.overall.secondHalfGoalsForPerMatch !== null));
   // xG is usable as a team-level signal only when every match in the sampled
   // profile has xG; a one-match subset must not masquerade as full coverage.
   const expectedGoals = bothHistoriesReady &&
