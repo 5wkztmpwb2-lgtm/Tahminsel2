@@ -32,6 +32,19 @@ function probabilityFor(item: MarketReadiness, model: GoalProbabilityModel): num
       return model.fullTime.goalRanges[id as keyof typeof model.fullTime.goalRanges] ?? null;
     case "both-teams-to-score":
       return id === "yes" ? model.fullTime.bttsYes : id === "no" ? model.fullTime.bttsNo : null;
+    case "which-team-scores": {
+      const homeScores = model.fullTime.teamGoals.home.over["0.5"];
+      const awayScores = model.fullTime.teamGoals.away.over["0.5"];
+      const homeConcedesZero = model.fullTime.teamGoals.home.cleanSheet.yes;
+      const awayConcedesZero = model.fullTime.teamGoals.away.cleanSheet.yes;
+      const both = model.fullTime.bttsYes;
+      // Independent-Poisson score model: team scoring and opponent clean-sheet
+      // events are independent by construction.
+      return id === "home-only" ? homeScores * homeConcedesZero
+        : id === "away-only" ? awayScores * awayConcedesZero
+        : id === "both" ? both
+        : id === "none" ? homeConcedesZero * awayConcedesZero : null;
+    }
     case "first-half-score":
       return model.firstHalfScores?.[id as keyof NonNullable<GoalProbabilityModel["firstHalfScores"]>] ?? null;
     case "first-half-result":
