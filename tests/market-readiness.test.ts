@@ -159,6 +159,15 @@ describe("market evidence readiness",()=>{
   expect(evaluateMarketReadiness(context,null as unknown as CanonicalMarket[],req,[quote])).toEqual([]);
  });
 
+ it("requires measured opponent-strength evidence when the contract declares it",()=>{
+  const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["opponent_strength"],mackolikStatisticKeys:[]}];
+  expect(evaluateMarketReadiness(context,[market],needs,[quote])[0]?.status).toBe("insufficient_data");
+  const measured={...context,
+    homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,overall:{...context.homeHistory.teamProfile.overall,averageOpponentStrength:62}}},
+    awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,overall:{...context.awayHistory.teamProfile.overall,averageOpponentStrength:58}}}
+  } as unknown as MatchAnalysisContext;
+  expect(evaluateMarketReadiness(measured,[market],needs,[quote])[0]?.status).toBe("ready");
+ });
  it("blocks markets when the matching league-period baseline is absent",()=>{
   const noFullTimeBaseline={...context,homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:null}}}} as unknown as MatchAnalysisContext;
   expect(evaluateMarketReadiness(noFullTimeBaseline,[market],[{...req[0]!,historical:["league_baseline"]}],[quote])[0]?.status).toBe("insufficient_data");
