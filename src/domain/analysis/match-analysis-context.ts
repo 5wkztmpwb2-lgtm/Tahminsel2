@@ -81,15 +81,18 @@ export function buildMatchAnalysisContext(
   const homeReady = homeHistory.status === "ready";
   const awayReady = awayHistory.status === "ready";
   const histories = [homeHistory, awayHistory].filter(x => x.status === "ready");
-  const fullTimeGoals = histories.length > 0 &&
+  // Match-level goal evidence requires a valid historical profile for BOTH sides.
+  // A one-sided sample must never unlock markets for the missing opponent.
+  const bothHistoriesReady = homeReady && awayReady;
+  const fullTimeGoals = bothHistoriesReady &&
     histories.every(x => (x.teamProfile?.overall.matches ?? 0) > 0);
-  const firstHalfGoals = histories.length > 0 &&
+  const firstHalfGoals = bothHistoriesReady &&
     histories.every(x => x.teamProfile?.overall.firstHalfGoalsForPerMatch !== null &&
       x.teamProfile?.overall.firstHalfGoalsForPerMatch !== undefined);
-  const secondHalfGoals = histories.length > 0 &&
+  const secondHalfGoals = bothHistoriesReady &&
     histories.every(x => x.teamProfile?.overall.secondHalfGoalsForPerMatch !== null &&
       x.teamProfile?.overall.secondHalfGoalsForPerMatch !== undefined);
-  const expectedGoals = histories.length > 0 &&
+  const expectedGoals = bothHistoriesReady &&
     histories.every(x => x.teamProfile?.overall.xgForPerMatch !== null &&
       x.teamProfile?.overall.xgForPerMatch !== undefined);
   const acceptedStats = mackolikStatistics?.accepted === true &&

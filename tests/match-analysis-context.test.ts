@@ -24,6 +24,10 @@ describe("match analysis context",()=>{
   const r=buildMatchAnalysisContext(fixture,history.filter(x=>x.homeTeam==="Alpha"),null,{asOf});
   expect(r.status).toBe("partial");
   expect(r.awayHistory.status).toBe("insufficient_data");
+  expect(r.evidence.fullTimeGoals).toBe(false);
+  expect(r.evidence.firstHalfGoals).toBe(false);
+  expect(r.evidence.secondHalfGoals).toBe(false);
+  expect(r.evidence.expectedGoals).toBe(false);
  });
  it("rejects a fixture that is not upcoming",()=>{
   const r=buildMatchAnalysisContext({...fixture,kickoff:"2026-11-20T18:00:00Z"},history,null,{asOf});
