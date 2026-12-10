@@ -44,7 +44,13 @@ export function normalizeNesineMarketRows(
   if (!Array.isArray(rows) || !Array.isArray(mappings) || !Array.isArray(catalog)) {
     return { accepted, rejected: [{ index: -1, reason: "malformed_adapter_input" }] };
   }
-  const registry = new BettingMappingRegistry(mappings, catalog);
+  // Strip malformed top-level registry entries before any resolver traversal.
+  // The resolver must never dereference a null catalog/mapping row from runtime data.
+  const safeMappings = mappings.filter((item): item is SourceMarketLabel =>
+    item !== null && typeof item === "object");
+  const safeCatalog = catalog.filter((item): item is CanonicalMarket =>
+    item !== null && typeof item === "object");
+  const registry = new BettingMappingRegistry(safeMappings, safeCatalog);
 
   rows.forEach((row, index) => {
     if (!row || row.bookmaker !== "nesine" ||
@@ -56,14 +62,14 @@ export function normalizeNesineMarketRows(
       rejected.push({ index, reason: "malformed_or_unsupported_nesine_row" });
       return;
     }
-    const rawMarket = catalog.filter(item =>
+    const rawMarket = safeCatalog.filter(item =>
       item && typeof item.id === "string" &&
       typeof item.labelTr === "string" && item.labelTr.trim().length > 0 &&
       item.verification === "verified" &&
       Array.isArray(item.evidence) && item.evidence.some(evidence => evidence?.bookmaker === "nesine")
     );
     const hasLineMarket = rawMarket.some(item => item.linePolicy !== undefined &&
-      mappings.some(mapping => mapping && mapping.bookmaker === "nesine" &&
+      safeMappings.some(mapping => mapping && mapping.bookmaker === "nesine" &&
         typeof mapping.rawMarketName === "string" &&
         mapping.rawMarketName.trim().toLocaleLowerCase("tr-TR") === row.marketName.trim().toLocaleLowerCase("tr-TR") &&
         mapping.marketId === item.id));
@@ -80,7 +86,7 @@ export function normalizeNesineMarketRows(
       return;
     }
 
-    const matchingMarketIds = [...new Set(mappings
+    const matchingMarketIds = [...new Set(safeMappings
       .filter(item => item && item.bookmaker === "nesine" &&
         typeof item.rawMarketName === "string" && typeof item.marketId === "string" &&
         item.rawMarketName.trim().toLocaleLowerCase("tr-TR") === row.marketName.trim().toLocaleLowerCase("tr-TR"))
@@ -89,7 +95,7 @@ export function normalizeNesineMarketRows(
       rejected.push({ index, reason: matchingMarketIds.length === 0 ? "source_market_not_registered" : "source_market_mapping_conflicted" });
       return;
     }
-    const marketContract = catalog.find(item => item.id === matchingMarketIds[0]);
+    const marketContract = safeCatalog.find(item => item.id === matchingMarketIds[0]);
     if (!marketContract) {
       rejected.push({ index, reason: "canonical_market_missing" });
       return;
@@ -119,7 +125,7 @@ export function normalizeNesineMarketRows(
       rejected.push({ index, reason: mapping.reason ?? "source_label_not_verified" });
       return;
     }
-    const market = catalog.find(item => item.id === mapping.marketId);
+    const market = safeCatalog.find(item => item.id === mapping.marketId);
     if (!market || (market.linePolicy === undefined && line !== undefined) ||
         (market.linePolicy !== undefined && line === undefined) ||
         (market.selectionModel === "both_halves_over_under" &&
