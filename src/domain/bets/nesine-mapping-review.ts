@@ -21,11 +21,21 @@ export interface NesineMappingReviewResult {
   counts: { total: number; approved: number; pending: number; rejected: number; blocked: number };
 }
 function validIsoTimestamp(value: unknown): value is string {
-  return typeof value === "string" &&
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
-    Number.isFinite(Date.parse(value));
-}
-/** Only explicitly reviewed, confirmed and production-valid Nesine mappings enter the runtime allowlist. */
+  if (typeof value !== "string") return false;
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d{1,3})?(Z|([+-])(\\d{2}):(\\d{2}))$/.exec(value);
+  if (!match) return false;
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText, zone, , offsetHourText, offsetMinuteText] = match;
+  const year = Number(yearText), month = Number(monthText), day = Number(dayText);
+  const hour = Number(hourText), minute = Number(minuteText), second = Number(secondText);
+  if (month < 1 || month > 12 || day < 1 || hour > 23 || minute > 59 || second > 59) return false;
+  const calendar = new Date(0);
+  calendar.setUTCFullYear(year, month - 1, day);
+  calendar.setUTCHours(0, 0, 0, 0);
+  if (calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1 || calendar.getUTCDate() !== day) return false;
+  if (zone !== "Z" && (Number(offsetHourText) > 14 || Number(offsetMinuteText) > 59 ||
+      (Number(offsetHourText) === 14 && Number(offsetMinuteText) !== 0))) return false;
+  return Number.isFinite(Date.parse(value));
+}/** Only explicitly reviewed, confirmed and production-valid Nesine mappings enter the runtime allowlist. */
 export function buildApprovedNesineMappings(
   records: readonly NesineMappingReviewRecord[],
   catalog: readonly CanonicalMarket[] = TAHMINSEL2_MARKET_CATALOG,

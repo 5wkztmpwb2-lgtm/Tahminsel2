@@ -29,6 +29,13 @@ describe("buildApprovedNesineMappings", () => {
     const result = buildApprovedNesineMappings([approved(other)], catalog);
     expect(result.approvedMappings).toHaveLength(0); expect(result.issues[0]?.code).toBe("not_nesine");
   });
+  it("rejects ISO-shaped timestamps with impossible calendar dates or timezone offsets", () => {
+    for (const reviewedAt of ["2026-02-31T10:05:00Z", "2026-12-10T10:05:00+25:00", "2026-12-10T10:05:00+14:30"]) {
+      const result = buildApprovedNesineMappings([{ ...approved(mapping("1", "1")), reviewedAt }], catalog);
+      expect(result.approvedMappings).toHaveLength(0);
+      expect(result.issues[0]?.code).toBe("review_timestamp_invalid");
+    }
+  });
   it("blocks invalid review timestamps", () => {
     const result = buildApprovedNesineMappings([{ ...approved(mapping("1", "1")), reviewedAt: "yesterday" }], catalog);
     expect(result.approvedMappings).toHaveLength(0); expect(result.issues[0]?.code).toBe("review_timestamp_invalid");
