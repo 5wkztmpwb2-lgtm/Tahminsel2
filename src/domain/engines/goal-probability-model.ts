@@ -15,6 +15,7 @@ export interface GoalProbabilityModel {
   firstHalfResultAndBtts: Record<"1-yes" | "1-no" | "X-yes" | "X-no" | "2-yes" | "2-no", number> | null;
   fullTimeResultAndBtts: Record<"1-yes" | "1-no" | "X-yes" | "X-no" | "2-yes" | "2-no", number> | null;
   fullTimeResultAndTotalGoals: Record<"1-under" | "X-under" | "2-under" | "1-over" | "X-over" | "2-over", Record<"0.5" | "1.5" | "2.5" | "3.5", number>> | null;
+  fullTimeGoalsAndBtts: Record<"under-yes" | "over-yes" | "under-no" | "over-no", Record<"0.5" | "1.5" | "2.5" | "3.5", number>> | null;
   firstHalfResultAndTotalGoals: Record<"1-under" | "X-under" | "2-under" | "1-over" | "X-over" | "2-over", Record<"0.5" | "1.5" | "2.5" | "3.5", number>> | null;
   diagnostics: { homeSample: number; awaySample: number; method: "poisson_independent_goals"; maximumScoreEvaluated: number };
 }
@@ -46,7 +47,7 @@ function blocked(reason: string, hs: number, as: number): GoalProbabilityModel {
   return {
     status: "blocked", reason, expectedGoals: { home: 0, away: 0, total: 0 },
     fullTime: { goalRanges: { "0-1":0,"2-3":0,"4-5":0,"6-plus":0 }, teamGoals: { home: { over: zeroLines(), under: zeroLines(), cleanSheet: { yes: 0, no: 0 } }, away: { over: zeroLines(), under: zeroLines(), cleanSheet: { yes: 0, no: 0 } } }, homeWin: 0, draw: 0, awayWin: 0, bttsYes: 0, bttsNo: 0, over: zeroLines(), under: zeroLines() },
-    firstHalf: null, secondHalf: null, halfTimeFullTime: null, bothHalvesBtts: null, homeScoresBothHalves: null, awayScoresBothHalves: null, firstHalfResultAndTotalGoals: null, firstHalfResultAndBtts: null, fullTimeResultAndBtts: null, fullTimeResultAndTotalGoals: null, firstHalfScores: null,
+    firstHalf: null, secondHalf: null, halfTimeFullTime: null, bothHalvesBtts: null, homeScoresBothHalves: null, awayScoresBothHalves: null, firstHalfResultAndTotalGoals: null, firstHalfResultAndBtts: null, fullTimeResultAndBtts: null, fullTimeResultAndTotalGoals: null, fullTimeGoalsAndBtts: null, firstHalfScores: null,
     diagnostics: { homeSample: hs, awaySample: as, method: "poisson_independent_goals", maximumScoreEvaluated: MAX_GOALS },
   };
 }
@@ -82,6 +83,7 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
   let hw = 0, dr = 0, aw = 0, btts = 0;
   const fullTimeResultBtts = { "1-yes":0,"1-no":0,"X-yes":0,"X-no":0,"2-yes":0,"2-no":0 } as NonNullable<GoalProbabilityModel["fullTimeResultAndBtts"]>;
   const fullTimeResultGoals = { "1-under":zeroLines(),"X-under":zeroLines(),"2-under":zeroLines(),"1-over":zeroLines(),"X-over":zeroLines(),"2-over":zeroLines() } as NonNullable<GoalProbabilityModel["fullTimeResultAndTotalGoals"]>;
+  const fullTimeGoalsBtts = { "under-yes":zeroLines(),"over-yes":zeroLines(),"under-no":zeroLines(),"over-no":zeroLines() } as NonNullable<GoalProbabilityModel["fullTimeGoalsAndBtts"]>;
   const goalRanges = { "0-1":0,"2-3":0,"4-5":0,"6-plus":0 };
   for (let h = 0; h < hd.length; h++) for (let a = 0; a < ad.length; a++) {
     const p = hd[h]! * ad[a]!;
@@ -93,6 +95,10 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
     for (const line of LINES) {
       const side = h + a > Number(line) ? "over" : "under";
       fullTimeResultGoals[(resultKey + "-" + side) as keyof typeof fullTimeResultGoals][line] += p;
+    }
+    for (const line of LINES) {
+      const totalSide = h + a > Number(line) ? "over" : "under";
+      fullTimeGoalsBtts[(totalSide + "-" + bttsKey) as keyof typeof fullTimeGoalsBtts][line] += p;
     }
     const totalGoals=h+a; const bucket=totalGoals<=1?"0-1":totalGoals<=3?"2-3":totalGoals<=5?"4-5":"6-plus"; goalRanges[bucket]+=p;
   }
@@ -176,6 +182,7 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
     fullTime: { teamGoals: { home: fullHomeTeamGoals, away: fullAwayTeamGoals }, goalRanges: Object.fromEntries(Object.entries(goalRanges).map(([k,v])=>[k,round(v)])) as typeof goalRanges, homeWin: round(hw), draw: round(dr), awayWin: round(aw), bttsYes: round(btts), bttsNo: round(1 - btts), over: fullOver, under: invert(fullOver) },
     fullTimeResultAndBtts: Object.fromEntries(Object.entries(fullTimeResultBtts).map(([k,v]) => [k, round(v)])) as typeof fullTimeResultBtts,
     fullTimeResultAndTotalGoals: Object.fromEntries(Object.entries(fullTimeResultGoals).map(([k,v]) => [k, Object.fromEntries(LINES.map(line => [line, round(v[line])]))])) as typeof fullTimeResultGoals,
+    fullTimeGoalsAndBtts: Object.fromEntries(Object.entries(fullTimeGoalsBtts).map(([k,v]) => [k, Object.fromEntries(LINES.map(line => [line, round(v[line])]))])) as typeof fullTimeGoalsBtts,
     firstHalf: firstValid ? halfResult(firstLambda!, firstHome!, firstAway!) : null,
     secondHalf: secondValid ? halfResult(secondLambda!, secondHome!, secondAway!) : null,
     halfTimeFullTime, bothHalvesBtts, homeScoresBothHalves, awayScoresBothHalves, firstHalfResultAndTotalGoals, firstHalfResultAndBtts, firstHalfScores,
