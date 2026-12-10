@@ -28,6 +28,9 @@ export interface NesineNormalizationResult {
   accepted: NormalizedNesineQuote[];
   rejected: RejectedNesineRow[];
 }
+function normalizeSourceLabel(value: string): string {
+  return value.trim().toLocaleLowerCase("tr-TR").replace(/\\s+/g, " ");
+}
 
 /**
  * Converts already-retrieved Nesine rows through the exact, reviewed label registry.
@@ -71,7 +74,7 @@ export function normalizeNesineMarketRows(
     const hasLineMarket = rawMarket.some(item => item.linePolicy !== undefined &&
       safeMappings.some(mapping => mapping && mapping.bookmaker === "nesine" &&
         typeof mapping.rawMarketName === "string" &&
-        mapping.rawMarketName.trim().toLocaleLowerCase("tr-TR") === row.marketName.trim().toLocaleLowerCase("tr-TR") &&
+        normalizeSourceLabel(mapping.rawMarketName) === normalizeSourceLabel(row.marketName) &&
         mapping.marketId === item.id));
     let line: number | undefined;
     if (row.line !== undefined) {
@@ -91,7 +94,7 @@ export function normalizeNesineMarketRows(
     const matchingMarketIds = [...new Set(safeMappings
       .filter(item => item && item.bookmaker === "nesine" &&
         typeof item.rawMarketName === "string" && typeof item.marketId === "string" &&
-        item.rawMarketName.trim().toLocaleLowerCase("tr-TR") === row.marketName.trim().toLocaleLowerCase("tr-TR"))
+        normalizeSourceLabel(item.rawMarketName) === normalizeSourceLabel(row.marketName))
       .map(item => item.marketId))];
     if (matchingMarketIds.length !== 1) {
       rejected.push({ index, reason: matchingMarketIds.length === 0 ? "source_market_not_registered" : "source_market_mapping_conflicted" });
