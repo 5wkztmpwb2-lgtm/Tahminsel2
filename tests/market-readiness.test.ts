@@ -26,7 +26,7 @@ describe("market evidence readiness",()=>{
   expect(evaluateMarketReadiness(context,[market],req,[quote,{...quote}]).every(row=>row.status==="unavailable")).toBe(true);
  });
  it("requires exact Maçkolik statistic keys when a contract declares them",()=>{
-  const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:[],mackolikStatisticKeys:["shots_on_target"]}];
+  const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:[],mackolikStatisticKeys:["shots_on_target"],mackolikStatisticPeriod:"match"}];
   const r=evaluateMarketReadiness(context,[market],needs,[quote])[0]!;
   expect(r.status).toBe("insufficient_data");
   expect(r.missingMackolikStatisticKeys).toEqual(["shots_on_target"]);
@@ -82,9 +82,24 @@ describe("market evidence readiness",()=>{
   expect(evaluateMarketReadiness(context,[handicap],handicapRequirement,[{...handicapQuote,selectionId:"X",line:0.5}])[0]?.status).toBe("unavailable");
   expect(evaluateMarketReadiness(context,[handicap],handicapRequirement,[{...handicapQuote,line:0.25}])[0]?.status).toBe("unavailable");
  });
- it("ignores malformed Maçkolik statistic rows without throwing",()=>{
-  const malformedContext={...context,mackolikStatistics:{accepted:true,statistics:[null,{key:42},{key:" shots_on_target "}]}} as unknown as MatchAnalysisContext;
+
+ it("requires the exact Maçkolik statistic period declared by the contract",()=>{
+  const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:[],mackolikStatisticKeys:["shots_on_target"],mackolikStatisticPeriod:"first_half"}];
+  const wrongPeriod={...context,mackolikStatistics:{accepted:true,statistics:[{key:"shots_on_target",value:5,period:"match"}]}} as unknown as MatchAnalysisContext;
+  const wrong=evaluateMarketReadiness(wrongPeriod,[market],needs,[quote])[0]!;
+  expect(wrong.status).toBe("insufficient_data");
+  expect(wrong.missingMackolikStatisticKeys).toEqual(["shots_on_target"]);
+  const exactPeriod={...context,mackolikStatistics:{accepted:true,statistics:[{key:"shots_on_target",value:5,period:"first_half"}]}} as unknown as MatchAnalysisContext;
+  expect(evaluateMarketReadiness(exactPeriod,[market],needs,[quote])[0]?.status).toBe("ready");
+ });
+ it("rejects statistic contracts that omit their period",()=>{
   const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:[],mackolikStatisticKeys:["shots_on_target"]}];
+  expect(evaluateMarketReadiness(context,[market],needs,[quote])[0]?.status).toBe("invalid_requirement");
+ });
+
+ it("ignores malformed Maçkolik statistic rows without throwing",()=>{
+  const malformedContext={...context,mackolikStatistics:{accepted:true,statistics:[null,{key:42},{key:" shots_on_target ",period:"match"}]}} as unknown as MatchAnalysisContext;
+  const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:[],mackolikStatisticKeys:["shots_on_target"],mackolikStatisticPeriod:"match"}];
   expect(evaluateMarketReadiness(malformedContext,[market],needs,[quote])[0]?.status).toBe("ready");
  });
  it("fails closed when canonical selections are malformed",()=>{
