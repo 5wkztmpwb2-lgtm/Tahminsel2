@@ -37,8 +37,14 @@ describe("market probability and Nesine price comparison", () => {
       ready("first-half-result-and-total-goals", "X-over", 3.8, 1.5),
       ready("total-goals-range", "6-plus", 5.5),
       ready("first-half-score", "score-1-0", 7.2),
+      ready("home-full_time-goals-over-under", "over", 2.05, 1.5),
+      ready("away-full_time-goals-over-under", "under", 1.55, 1.5),
+      ready("home-second_half-goals-over-under", "over", 2.3, 0.5),
+      ready("away-second_half-goals-over-under", "under", 1.7, 1.5),
+      ready("home-first_half-clean-sheet", "yes", 2.2),
+      ready("away-full_time-clean-sheet", "no", 1.8),
     ], model);
-    expect(result.predictions).toHaveLength(18);
+    expect(result.predictions).toHaveLength(24);
     expect(result.predictions.every(item => item.modelProbability >= 0 && item.modelProbability <= 1)).toBe(true);
     expect(result.predictions[0]?.impliedProbability).toBeCloseTo(1 / 2.4, 8);
     expect(result.predictions[0]?.expectedReturnPerUnit).toBeCloseTo(result.predictions[0]!.modelProbability * 2.4 - 1, 8);
