@@ -102,6 +102,20 @@ describe("independent Poisson goal probability model", () => {
     expect(result.halfTimeFullTime).toBeNull();
   });
 
+  it("keeps every joint full-time market distribution exhaustive on European lines", () => {
+    const result = calculateGoalProbabilities(evidence);
+    expect(Object.values(result.fullTimeResultAndBtts ?? {}).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 3);
+    for (const line of ["0.5", "1.5", "2.5", "3.5"] as const) {
+      expect(Object.values(result.fullTimeResultAndTotalGoals ?? {}).reduce((sum, row) => sum + row[line], 0)).toBeCloseTo(1, 3);
+      expect(Object.values(result.fullTimeGoalsAndBtts ?? {}).reduce((sum, row) => sum + row[line], 0)).toBeCloseTo(1, 3);
+    }
+    expect(result.firstHalfResultAndBtts).not.toBeNull();
+    expect(Object.values(result.firstHalfResultAndBtts ?? {}).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 3);
+    for (const line of ["0.5", "1.5", "2.5", "3.5"] as const) {
+      expect(Object.values(result.firstHalfResultAndTotalGoals ?? {}).reduce((sum, row) => sum + row[line], 0)).toBeCloseTo(1, 3);
+    }
+  });
+
   it("blocks small samples rather than producing a prediction", () => {
     const small = { ...evidence, home: { ...evidence.home!, matches: 2 } };
     expect(calculateGoalProbabilities(small).status).toBe("blocked");
