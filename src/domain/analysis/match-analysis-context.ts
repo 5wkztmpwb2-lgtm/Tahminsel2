@@ -92,9 +92,11 @@ export function buildMatchAnalysisContext(
   const secondHalfGoals = bothHistoriesReady &&
     histories.every(x => x.teamProfile?.overall.secondHalfGoalsForPerMatch !== null &&
       x.teamProfile?.overall.secondHalfGoalsForPerMatch !== undefined);
+  // xG is usable as a team-level signal only when every match in the sampled
+  // profile has xG; a one-match subset must not masquerade as full coverage.
   const expectedGoals = bothHistoriesReady &&
-    histories.every(x => x.teamProfile?.overall.xgForPerMatch !== null &&
-      x.teamProfile?.overall.xgForPerMatch !== undefined);
+    histories.every(x => x.teamProfile?.overall.xgMatches === x.teamProfile?.overall.matches &&
+      x.teamProfile.overall.matches > 0 && x.teamProfile.overall.xgForPerMatch !== null);
   const statisticRows = mackolikStatistics?.statistics;
   const validStatisticPeriods = ["match", "first_half", "second_half"];
   const validStatisticRows = Array.isArray(statisticRows) && statisticRows.length > 0 &&
