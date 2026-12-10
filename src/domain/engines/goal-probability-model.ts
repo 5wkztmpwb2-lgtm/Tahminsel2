@@ -4,7 +4,7 @@ export interface GoalProbabilityModel {
   status: "ready" | "partial" | "blocked";
   reason: string;
   expectedGoals: { home: number; away: number; total: number };
-  fullTime: { homeWin: number; draw: number; awayWin: number; bttsYes: number; bttsNo: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number> };
+  fullTime: { goalRanges: Record<"0-1" | "2-3" | "4-5" | "6-plus", number>; homeWin: number; draw: number; awayWin: number; bttsYes: number; bttsNo: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number> };
   firstHalf: { expectedGoals: number; homeWin: number; draw: number; awayWin: number; bttsYes: number; bttsNo: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number> } | null;
   secondHalf: { expectedGoals: number; homeWin: number; draw: number; awayWin: number; bttsYes: number; bttsNo: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number> } | null;
   halfTimeFullTime: Record<"1-1" | "1-X" | "1-2" | "X-1" | "X-X" | "X-2" | "2-1" | "2-X" | "2-2", number> | null;
@@ -42,7 +42,7 @@ function invert(over: Record<GoalLine, number>): Record<GoalLine, number> {
 function blocked(reason: string, hs: number, as: number): GoalProbabilityModel {
   return {
     status: "blocked", reason, expectedGoals: { home: 0, away: 0, total: 0 },
-    fullTime: { homeWin: 0, draw: 0, awayWin: 0, bttsYes: 0, bttsNo: 0, over: zeroLines(), under: zeroLines() },
+    fullTime: { goalRanges: { "0-1":0,"2-3":0,"4-5":0,"6-plus":0 }, homeWin: 0, draw: 0, awayWin: 0, bttsYes: 0, bttsNo: 0, over: zeroLines(), under: zeroLines() },
     firstHalf: null, secondHalf: null, halfTimeFullTime: null, bothHalvesBtts: null, homeScoresBothHalves: null, awayScoresBothHalves: null, firstHalfResultAndTotalGoals: null, firstHalfResultAndBtts: null,
     diagnostics: { homeSample: hs, awaySample: as, method: "poisson_independent_goals", maximumScoreEvaluated: MAX_GOALS },
   };
@@ -67,10 +67,12 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
     return blocked("expected_goal_rate_out_of_model_bounds", hs, as);
   const hd = poisson(lh), ad = poisson(la);
   let hw = 0, dr = 0, aw = 0, btts = 0;
+  const goalRanges = { "0-1":0,"2-3":0,"4-5":0,"6-plus":0 };
   for (let h = 0; h < hd.length; h++) for (let a = 0; a < ad.length; a++) {
     const p = hd[h]! * ad[a]!;
     if (h > a) hw += p; else if (h === a) dr += p; else aw += p;
     if (h > 0 && a > 0) btts += p;
+    const totalGoals=h+a; const bucket=totalGoals<=1?"0-1":totalGoals<=3?"2-3":totalGoals<=5?"4-5":"6-plus"; goalRanges[bucket]+=p;
   }
   const fullOver = Object.fromEntries(LINES.map(line => [line, totalOver(hd, ad, line)])) as Record<GoalLine, number>;
   const firstValues = [home.firstHalfGoalsFor, away.firstHalfGoalsFor];
@@ -131,7 +133,7 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
     status: halvesReady ? "ready" : "partial",
     reason: halvesReady ? "independent_poisson_baseline_calculated" : "full_time_only_half_goal_evidence_missing",
     expectedGoals: { home: Math.round(lh * 100) / 100, away: Math.round(la * 100) / 100, total: Math.round((lh + la) * 100) / 100 },
-    fullTime: { homeWin: round(hw), draw: round(dr), awayWin: round(aw), bttsYes: round(btts), bttsNo: round(1 - btts), over: fullOver, under: invert(fullOver) },
+    fullTime: { goalRanges: Object.fromEntries(Object.entries(goalRanges).map(([k,v])=>[k,round(v)])) as typeof goalRanges, homeWin: round(hw), draw: round(dr), awayWin: round(aw), bttsYes: round(btts), bttsNo: round(1 - btts), over: fullOver, under: invert(fullOver) },
     firstHalf: firstValid ? halfResult(firstLambda!, firstHome!, firstAway!) : null,
     secondHalf: secondValid ? halfResult(secondLambda!, secondHome!, secondAway!) : null,
     halfTimeFullTime, bothHalvesBtts, homeScoresBothHalves, awayScoresBothHalves, firstHalfResultAndTotalGoals, firstHalfResultAndBtts,
