@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { buildMatchAnalysisContext } from "../src/domain/analysis/match-analysis-context.js";
+import type { HistoricalTeamMatch } from "../src/domain/analysis/historical-profile.js";
+
+const asOf = new Date("2026-12-01T00:00:00Z");
+const fixture={matchId:"upcoming-1",competition:"League",kickoff:"2026-12-20T18:00:00Z",homeTeam:"Alpha",awayTeam:"Beta"};
+const history:HistoricalTeamMatch[]=[
+ ...[1,2,3].map((n)=>({status:"completed" as const,matchId:"a"+n,competition:"League",kickoff:`2026-11-${String(n).padStart(2,"0")}T18:00:00Z`,homeTeam:"Alpha",awayTeam:"Opponent "+n,homeGoals:2,awayGoals:1,homeFirstHalfGoals:1,awayFirstHalfGoals:0,homeXg:1.4})),
+ ...[1,2,3].map((n)=>({status:"completed" as const,matchId:"b"+n,competition:"League",kickoff:`2026-10-${String(n).padStart(2,"0")}T18:00:00Z`,homeTeam:"Opponent "+n,awayTeam:"Beta",homeGoals:1,awayGoals:1,homeFirstHalfGoals:0,awayFirstHalfGoals:1,awayXg:1.1})),
+];
+describe("match analysis context",()=>{
+ it("joins both team profiles and exposes only available evidence",()=>{
+  const r=buildMatchAnalysisContext(fixture,history,null,{asOf});
+  expect(r.status).toBe("ready");
+  expect(r.homeHistory.teamProfile?.overall.matches).toBe(3);
+  expect(r.awayHistory.teamProfile?.overall.matches).toBe(3);
+  expect(r.evidence.fullTimeGoals).toBe(true);
+  expect(r.evidence.firstHalfGoals).toBe(true);
+  expect(r.evidence.expectedGoals).toBe(true);
+  expect(r.evidence.mackolikMatchStatistics).toBe(false);
+  expect(r.mackolikStatistics).toBeNull();
+ });
+ it("marks a one-sided historical sample partial, not ready",()=>{
+  const r=buildMatchAnalysisContext(fixture,history.filter(x=>x.homeTeam==="Alpha"),null,{asOf});
+  expect(r.status).toBe("partial");
+  expect(r.awayHistory.status).toBe("insufficient_data");
+ });
+ it("rejects a fixture that is not upcoming",()=>{
+  const r=buildMatchAnalysisContext({...fixture,kickoff:"2026-11-20T18:00:00Z"},history,null,{asOf});
+  expect(r.status).toBe("invalid_fixture");
+  expect(r.evidence.fullTimeGoals).toBe(false);
+ });
+ it("does not accept unverified Maçkolik statistics",()=>{
+  const r=buildMatchAnalysisContext(fixture,history,{accepted:false,reason:"identity_not_verified"},{asOf});
+  expect(r.evidence.mackolikMatchStatistics).toBe(false);
+  expect(r.mackolikStatistics).toBeNull();
+ });
+});

@@ -1,0 +1,116 @@
+import {
+  buildHistoricalTeamProfile,
+  type HistoricalAnalysisResult,
+  type HistoricalProfileOptions,
+  type HistoricalTeamMatch,
+} from "./historical-profile.js";
+import type {
+  StatisticsAcceptanceResult,
+} from "../matches/statistics-acceptance.js";
+
+export interface UpcomingAnalysisFixture {
+  matchId: string;
+  competition: string;
+  kickoff: string;
+  homeTeam: string;
+  awayTeam: string;
+}
+export interface AnalysisEvidenceAvailability {
+  fullTimeGoals: boolean;
+  firstHalfGoals: boolean;
+  secondHalfGoals: boolean;
+  expectedGoals: boolean;
+  mackolikMatchStatistics: boolean;
+}
+export interface MatchAnalysisContext {
+  status: "ready" | "partial" | "insufficient_data" | "invalid_fixture";
+  reason: string;
+  fixture: UpcomingAnalysisFixture;
+  homeHistory: HistoricalAnalysisResult;
+  awayHistory: HistoricalAnalysisResult;
+  evidence: AnalysisEvidenceAvailability;
+  mackolikStatistics: StatisticsAcceptanceResult | null;
+}
+
+/**
+ * Joins already-validated history and already-accepted selected-match stats.
+ * This is an analysis-input assembler, not a predictor and not a data fetcher.
+ * No market probability or recommendation is produced here.
+ */
+export function buildMatchAnalysisContext(
+  fixture: UpcomingAnalysisFixture,
+  historicalMatches: HistoricalTeamMatch[],
+  mackolikStatistics: StatisticsAcceptanceResult | null = null,
+  historyOptions: HistoricalProfileOptions = {},
+): MatchAnalysisContext {
+  const validFixture = Boolean(
+    fixture && typeof fixture.matchId === "string" && fixture.matchId.trim() &&
+    typeof fixture.competition === "string" && fixture.competition.trim() &&
+    typeof fixture.homeTeam === "string" && fixture.homeTeam.trim() &&
+    typeof fixture.awayTeam === "string" && fixture.awayTeam.trim() &&
+    fixture.homeTeam.trim().toLocaleLowerCase("tr-TR") !== fixture.awayTeam.trim().toLocaleLowerCase("tr-TR") &&
+    Number.isFinite(Date.parse(fixture.kickoff)) &&
+    Date.parse(fixture.kickoff) > (historyOptions.asOf ?? new Date()).getTime()
+  );
+  const unavailable: AnalysisEvidenceAvailability = {
+    fullTimeGoals: false,
+    firstHalfGoals: false,
+    secondHalfGoals: false,
+    expectedGoals: false,
+    mackolikMatchStatistics: false,
+  };
+  if (!validFixture) {
+    const invalid: HistoricalAnalysisResult = { status: "invalid_data", reason: "invalid_upcoming_fixture" };
+    return {
+      status: "invalid_fixture",
+      reason: "invalid_upcoming_fixture",
+      fixture,
+      homeHistory: invalid,
+      awayHistory: invalid,
+      evidence: unavailable,
+      mackolikStatistics: null,
+    };
+  }
+
+  const homeHistory = buildHistoricalTeamProfile(
+    historicalMatches, fixture.homeTeam, fixture.competition, historyOptions,
+  );
+  const awayHistory = buildHistoricalTeamProfile(
+    historicalMatches, fixture.awayTeam, fixture.competition, historyOptions,
+  );
+  const homeReady = homeHistory.status === "ready";
+  const awayReady = awayHistory.status === "ready";
+  const histories = [homeHistory, awayHistory].filter(x => x.status === "ready");
+  const fullTimeGoals = histories.length > 0 &&
+    histories.every(x => (x.teamProfile?.overall.matches ?? 0) > 0);
+  const firstHalfGoals = histories.length > 0 &&
+    histories.every(x => x.teamProfile?.overall.firstHalfGoalsForPerMatch !== null &&
+      x.teamProfile?.overall.firstHalfGoalsForPerMatch !== undefined);
+  const secondHalfGoals = histories.length > 0 &&
+    histories.every(x => x.teamProfile?.overall.secondHalfGoalsForPerMatch !== null &&
+      x.teamProfile?.overall.secondHalfGoalsForPerMatch !== undefined);
+  const expectedGoals = histories.length > 0 &&
+    histories.every(x => x.teamProfile?.overall.xgForPerMatch !== null &&
+      x.teamProfile?.overall.xgForPerMatch !== undefined);
+  const acceptedStats = mackolikStatistics?.accepted === true &&
+    Array.isArray(mackolikStatistics.statistics) && mackolikStatistics.statistics.length > 0;
+  const evidence = {
+    fullTimeGoals,
+    firstHalfGoals,
+    secondHalfGoals,
+    expectedGoals,
+    mackolikMatchStatistics: acceptedStats,
+  };
+  const complete = homeReady && awayReady;
+  const anyEvidence = fullTimeGoals || firstHalfGoals || secondHalfGoals || expectedGoals || acceptedStats;
+  return {
+    status: complete ? "ready" : anyEvidence ? "partial" : "insufficient_data",
+    reason: complete ? "both_team_histories_available" :
+      anyEvidence ? "one_or_more_evidence_sources_missing" : "insufficient_historical_evidence",
+    fixture,
+    homeHistory,
+    awayHistory,
+    evidence,
+    mackolikStatistics: acceptedStats ? mackolikStatistics : null,
+  };
+}
