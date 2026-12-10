@@ -145,7 +145,7 @@ export function evaluateMarketReadiness(
     }
     const requirement = requirementRows[0]!;
     const validRequirement = Array.isArray(requirement.historical) &&
-      requirement.historical.every(field => ["full_time_goals","first_half_goals","second_half_goals","expected_goals","home_away_split","league_baseline"].includes(field)) &&
+      requirement.historical.every(field => ["full_time_goals","first_half_goals","second_half_goals","expected_goals","home_away_split","league_baseline","league_first_half_baseline","league_second_half_baseline"].includes(field)) &&
       Array.isArray(requirement.mackolikStatisticKeys) &&
       requirement.mackolikStatisticKeys.every(key => typeof key === "string" && key.trim().length > 0) &&
       new Set(requirement.historical).size === requirement.historical.length &&
