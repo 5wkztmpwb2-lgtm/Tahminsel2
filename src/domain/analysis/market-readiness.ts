@@ -4,7 +4,7 @@ import type { MatchAnalysisContext } from "./match-analysis-context.js";
 export type HistoricalEvidenceField =
   | "full_time_goals" | "first_half_goals" | "second_half_goals" | "expected_goals"
   | "home_away_split" | "league_baseline"
-  | "league_first_half_baseline" | "league_second_half_baseline";
+  | "league_first_half_baseline" | "league_second_half_baseline" | "opponent_strength";
 export interface MarketEvidenceRequirement {
   marketId: string;
   historical: HistoricalEvidenceField[];
@@ -82,6 +82,11 @@ function historicalFieldAvailable(context: MatchAnalysisContext, field: Historic
         Number.isFinite(home.leagueBaseline.firstHalfGoalsPerMatch) &&
         typeof away?.leagueBaseline?.firstHalfGoalsPerMatch === "number" &&
         Number.isFinite(away.leagueBaseline.firstHalfGoalsPerMatch));
+    case "opponent_strength":
+      return Boolean(
+        home?.overall && away?.overall &&
+        Number.isFinite(home.overall.averageOpponentStrength) &&
+        Number.isFinite(away.overall.averageOpponentStrength));
     case "league_second_half_baseline":
       return Boolean(home?.competition === context.fixture?.competition &&
         away?.competition === context.fixture?.competition &&
@@ -145,7 +150,7 @@ export function evaluateMarketReadiness(
     }
     const requirement = requirementRows[0]!;
     const validRequirement = Array.isArray(requirement.historical) &&
-      requirement.historical.every(field => ["full_time_goals","first_half_goals","second_half_goals","expected_goals","home_away_split","league_baseline","league_first_half_baseline","league_second_half_baseline"].includes(field)) &&
+      requirement.historical.every(field => ["full_time_goals","first_half_goals","second_half_goals","expected_goals","home_away_split","league_baseline","league_first_half_baseline","league_second_half_baseline","opponent_strength"].includes(field)) &&
       Array.isArray(requirement.mackolikStatisticKeys) &&
       requirement.mackolikStatisticKeys.every(key => typeof key === "string" && key.trim().length > 0) &&
       new Set(requirement.historical).size === requirement.historical.length &&
