@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { calculateGoalProbabilities } from "../src/domain/engines/goal-probability-model.js";
+import type { GoalsAndResultEvidence } from "../src/domain/engines/expert-bots.js";
+
+const evidence: GoalsAndResultEvidence = {
+  home: { matches: 8, goalsFor: 1.75, goalsAgainst: 0.875, firstHalfGoalsFor: 0.75, secondHalfGoalsFor: 1, xgFor: 1.6 },
+  away: { matches: 8, goalsFor: 1.125, goalsAgainst: 1.5, firstHalfGoalsFor: 0.375, secondHalfGoalsFor: 0.75, xgFor: 1.1 },
+  league: { goalsPerMatch: 2.7, firstHalfGoalsPerMatch: 1.1, secondHalfGoalsPerMatch: 1.6, matches: 100 },
+};
+
+describe("independent Poisson goal probability model", () => {
+  it("calculates coherent full-time and half-time probabilities", () => {
+    const result = calculateGoalProbabilities(evidence);
+    expect(result.status).toBe("ready");
+    expect(result.expectedGoals.total).toBeCloseTo(result.expectedGoals.home + result.expectedGoals.away, 2);
+    expect(result.fullTime.homeWin + result.fullTime.draw + result.fullTime.awayWin).toBeCloseTo(1, 3);
+    expect(result.fullTime.bttsYes + result.fullTime.bttsNo).toBe(1);
+    expect(result.fullTime.over["2.5"] + result.fullTime.under["2.5"]).toBe(1);
+    expect(result.firstHalf?.over["0.5"]).toBeGreaterThan(0);
+    expect(result.secondHalf?.under["1.5"]).toBeGreaterThan(0);
+  });
+
+  it("keeps full-time estimates but withholds half markets when half data is missing", () => {
+    const incomplete = {
+      ...evidence,
+      home: { ...evidence.home!, firstHalfGoalsFor: null, secondHalfGoalsFor: null },
+      away: { ...evidence.away!, firstHalfGoalsFor: null, secondHalfGoalsFor: null },
+    };
+    const result = calculateGoalProbabilities(incomplete);
+    expect(result.status).toBe("partial");
+    expect(result.fullTime.homeWin).toBeGreaterThan(0);
+    expect(result.firstHalf).toBeNull();
+    expect(result.secondHalf).toBeNull();
+  });
+
+  it("blocks small samples rather than producing a prediction", () => {
+    const small = { ...evidence, home: { ...evidence.home!, matches: 2 } };
+    expect(calculateGoalProbabilities(small).status).toBe("blocked");
+  });
+});
