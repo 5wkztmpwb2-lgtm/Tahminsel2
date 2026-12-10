@@ -169,8 +169,8 @@ export interface Tahminsel2ExpertBotRun {
 /**
  * Executes all specialist readers against one assembled fixture context.
  * Produces an initial independent-Poisson goal baseline from validated history.
- * Only verified market outcomes cross the readiness gate; market-specific
- * settlement mapping and price-edge calibration remain separate stages.
+ * Only verified market outcomes cross the readiness gate; unsupported market
+ * semantics and missing source prices are withheld rather than guessed.
  */
 export function runTahminsel2ExpertBots(
   context: MatchAnalysisContext,
@@ -186,7 +186,7 @@ export function runTahminsel2ExpertBots(
     ? "blocked"
     : goalsAndResult.status === "blocked" || goalProbabilities.status === "blocked"
       ? "blocked"
-      : goalsAndResult.status === "ready" && goalProbabilities.status === "ready" && eligibleMarketOutcomes.length > 0
+      : goalsAndResult.status === "ready" && goalProbabilities.status === "ready" && marketPredictions.predictions.length > 0
         ? "ready" : "partial";
   return {
     fixtureId: typeof context?.fixture?.matchId === "string" ? context.fixture.matchId : "",
