@@ -11,6 +11,7 @@ export interface GoalProbabilityModel {
   bothHalvesBtts: Record<"yes-yes" | "yes-no" | "no-no" | "no-yes", number> | null;
   homeScoresBothHalves: { yes: number; no: number } | null;
   awayScoresBothHalves: { yes: number; no: number } | null;
+  firstHalfResultAndBtts: Record<"1-yes" | "1-no" | "X-yes" | "X-no" | "2-yes" | "2-no", number> | null;
   firstHalfResultAndTotalGoals: Record<"1-under" | "X-under" | "2-under" | "1-over" | "X-over" | "2-over", Record<"0.5" | "1.5" | "2.5" | "3.5", number>> | null;
   diagnostics: { homeSample: number; awaySample: number; method: "poisson_independent_goals"; maximumScoreEvaluated: number };
 }
@@ -42,7 +43,7 @@ function blocked(reason: string, hs: number, as: number): GoalProbabilityModel {
   return {
     status: "blocked", reason, expectedGoals: { home: 0, away: 0, total: 0 },
     fullTime: { homeWin: 0, draw: 0, awayWin: 0, bttsYes: 0, bttsNo: 0, over: zeroLines(), under: zeroLines() },
-    firstHalf: null, secondHalf: null, halfTimeFullTime: null, bothHalvesBtts: null, homeScoresBothHalves: null, awayScoresBothHalves: null, firstHalfResultAndTotalGoals: null,
+    firstHalf: null, secondHalf: null, halfTimeFullTime: null, bothHalvesBtts: null, homeScoresBothHalves: null, awayScoresBothHalves: null, firstHalfResultAndTotalGoals: null, firstHalfResultAndBtts: null,
     diagnostics: { homeSample: hs, awaySample: as, method: "poisson_independent_goals", maximumScoreEvaluated: MAX_GOALS },
   };
 }
@@ -99,6 +100,7 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
   let homeScoresBothHalves: GoalProbabilityModel["homeScoresBothHalves"] = null;
   let awayScoresBothHalves: GoalProbabilityModel["awayScoresBothHalves"] = null;
   let firstHalfResultAndTotalGoals: GoalProbabilityModel["firstHalfResultAndTotalGoals"] = null;
+  let firstHalfResultAndBtts: GoalProbabilityModel["firstHalfResultAndBtts"] = null;
   if (firstHome !== null && firstAway !== null && secondHome !== null && secondAway !== null && firstValid && secondValid) {
     const fh = poisson(firstHome), fa = poisson(firstAway), sh = poisson(secondHome), sa = poisson(secondAway);
     const htft = { "1-1":0,"1-X":0,"1-2":0,"X-1":0,"X-X":0,"X-2":0,"2-1":0,"2-X":0,"2-2":0 } as NonNullable<GoalProbabilityModel["halfTimeFullTime"]>;
@@ -113,6 +115,9 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
     }
     halfTimeFullTime = Object.fromEntries(Object.entries(htft).map(([k,v])=>[k,round(v)])) as typeof htft;
     bothHalvesBtts = Object.fromEntries(Object.entries(both).map(([k,v])=>[k,round(v)])) as typeof both;
+    const resultBtts = { "1-yes":0,"1-no":0,"X-yes":0,"X-no":0,"2-yes":0,"2-no":0 } as NonNullable<GoalProbabilityModel["firstHalfResultAndBtts"]>;
+    for(let h=0;h<fh.length;h++) for(let a=0;a<fa.length;a++) { const p=fh[h]!*fa[a]!; const r=h>a?"1":h===a?"X":"2"; const b=h>0&&a>0?"yes":"no"; resultBtts[(r+"-"+b) as keyof typeof resultBtts]+=p; }
+    firstHalfResultAndBtts=Object.fromEntries(Object.entries(resultBtts).map(([k,v])=>[k,round(v)])) as typeof resultBtts;
     const combo = { "1-under":zeroLines(),"X-under":zeroLines(),"2-under":zeroLines(),"1-over":zeroLines(),"X-over":zeroLines(),"2-over":zeroLines() } as NonNullable<GoalProbabilityModel["firstHalfResultAndTotalGoals"]>;
     for(let h=0;h<fh.length;h++) for(let a=0;a<fa.length;a++) {
       const p=fh[h]!*fa[a]!; const result=h>a?"1":h===a?"X":"2";
@@ -129,7 +134,7 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
     fullTime: { homeWin: round(hw), draw: round(dr), awayWin: round(aw), bttsYes: round(btts), bttsNo: round(1 - btts), over: fullOver, under: invert(fullOver) },
     firstHalf: firstValid ? halfResult(firstLambda!, firstHome!, firstAway!) : null,
     secondHalf: secondValid ? halfResult(secondLambda!, secondHome!, secondAway!) : null,
-    halfTimeFullTime, bothHalvesBtts, homeScoresBothHalves, awayScoresBothHalves, firstHalfResultAndTotalGoals,
+    halfTimeFullTime, bothHalvesBtts, homeScoresBothHalves, awayScoresBothHalves, firstHalfResultAndTotalGoals, firstHalfResultAndBtts,
     diagnostics: { homeSample: hs, awaySample: as, method: "poisson_independent_goals", maximumScoreEvaluated: MAX_GOALS },
   };
 }
