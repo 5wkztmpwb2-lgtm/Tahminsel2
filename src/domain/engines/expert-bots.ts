@@ -21,7 +21,7 @@ export interface GoalsAndResultEvidence {
     firstHalfGoalsFor: number | null;
     secondHalfGoalsFor: number | null;
     xgFor: number | null;
-    xgMatches: number;
+    xgMatches?: number;
   } | null;
   away: {
     matches: number;
