@@ -27,7 +27,8 @@ describe("market probability and Nesine price comparison", () => {
       ready("match-result-and-btts", "X-no", 3.8),
       ready("match-result-and-btts", "2-yes", 4.5),
       ready("match-result-and-total-goals", "1-over", 2.2, 2.5),
-      ready("match-result-and-total-goals", "X-under", 3.5, 2.5)
+      ready("match-result-and-total-goals", "X-under", 3.5, 2.5),
+      ready("total-goals-over-under-and-btts", "over-yes", 2.15, 2.5)
       ready("which-team-scores", "home-only", 2.2),
       ready("which-team-scores", "away-only", 3.1),
       ready("which-team-scores", "both", 1.7),
@@ -57,7 +58,7 @@ describe("market probability and Nesine price comparison", () => {
       ready("home-first_half-clean-sheet", "yes", 2.2),
       ready("away-full_time-clean-sheet", "no", 1.8),
     ], model);
-    expect(result.predictions).toHaveLength(37);
+    expect(result.predictions).toHaveLength(38);
     expect(result.predictions.every(item => item.modelProbability >= 0 && item.modelProbability <= 1)).toBe(true);
     expect(result.predictions[0]?.impliedProbability).toBeCloseTo(1 / 2.4, 8);
     expect(result.predictions[0]?.expectedReturnPerUnit).toBeCloseTo(result.predictions[0]!.modelProbability * 2.4 - 1, 8);
@@ -73,6 +74,17 @@ describe("market probability and Nesine price comparison", () => {
       ready("match-result-and-btts", "2-no"),
     ], model);
     expect(result.predictions).toHaveLength(6);
+    expect(result.predictions.reduce((sum, item) => sum + item.modelProbability, 0)).toBeCloseTo(1, 3);
+  });
+
+  it("keeps total-goals-and-BTTS outcomes exhaustive per European line", () => {
+    const result = evaluateMarketPredictions([
+      ready("total-goals-over-under-and-btts", "under-yes", 2, 2.5),
+      ready("total-goals-over-under-and-btts", "over-yes", 2, 2.5),
+      ready("total-goals-over-under-and-btts", "under-no", 2, 2.5),
+      ready("total-goals-over-under-and-btts", "over-no", 2, 2.5),
+    ], model);
+    expect(result.predictions).toHaveLength(4);
     expect(result.predictions.reduce((sum, item) => sum + item.modelProbability, 0)).toBeCloseTo(1, 3);
   });
 
