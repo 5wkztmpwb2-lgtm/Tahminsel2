@@ -24,6 +24,20 @@ describe("Nesine row adapter",()=>{
    decimalOdds:1.82,
   });
  });
+ it("normalizes harmless whitespace differences without fuzzy label matching",()=>{
+  const spacedMappings=mappings.map(item=>({...item,rawMarketName:" Toplam   Gol 2,5 "}));
+  const result=normalizeNesineMarketRows([{
+   bookmaker:"nesine",marketName:"Toplam Gol 2,5",selectionName:"Üst",
+   line:2.5,decimalOdds:1.82,available:true,
+  }],spacedMappings,catalog);
+  expect(result.accepted).toHaveLength(1);
+  expect(result.rejected).toHaveLength(0);
+  const differentLabel=normalizeNesineMarketRows([{
+   bookmaker:"nesine",marketName:"Toplam Gol 2,5 ek",selectionName:"Üst",
+   line:2.5,decimalOdds:1.82,available:true,
+  }],spacedMappings,catalog);
+  expect(differentLabel.accepted).toHaveLength(0);
+ });
  it("rejects quarter lines, missing line, and unknown labels",()=>{
   const rows=[
    {bookmaker:"nesine" as const,marketName:"Toplam Gol 2,5",selectionName:"Üst",line:2.25,decimalOdds:1.8,available:true},
