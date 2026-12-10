@@ -122,6 +122,17 @@ describe("market evidence readiness",()=>{
   ]}} as unknown as MatchAnalysisContext;
   expect(evaluateMarketReadiness(enoughFirstHalf,[market],needs,[quote])[0]?.status).toBe("ready");
  });
+ it("honors minimum statistic counts without requiring every optional key",()=>{
+  const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:[],mackolikStatisticKeys:["shots","corners"],mackolikStatisticPeriod:"match",minimumStatisticCount:1}];
+  const oneAvailable={...context,mackolikStatistics:{accepted:true,statistics:[
+   {key:"shots",value:5,period:"match"}
+  ]}} as unknown as MatchAnalysisContext;
+  const result=evaluateMarketReadiness(oneAvailable,[market],needs,[quote])[0]!;
+  expect(result.status).toBe("ready");
+  expect(result.missingMackolikStatisticKeys).toEqual(["corners"]);
+  const noneAvailable=evaluateMarketReadiness(context,[market],needs,[quote])[0]!;
+  expect(noneAvailable.status).toBe("insufficient_data");
+ });
  it("rejects minimum statistic counts without an explicit reviewed key list",()=>{
   const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:[],mackolikStatisticKeys:[],mackolikStatisticPeriod:"first_half",minimumStatisticCount:1}];
   expect(evaluateMarketReadiness(context,[market],needs,[quote])[0]?.status).toBe("invalid_requirement");
