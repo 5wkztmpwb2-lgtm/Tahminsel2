@@ -30,6 +30,15 @@ function probabilityFor(item: MarketReadiness, model: GoalProbabilityModel): num
         : id === "12" ? model.fullTime.homeWin + model.fullTime.awayWin : null;
     case "both-teams-to-score":
       return id === "yes" ? model.fullTime.bttsYes : id === "no" ? model.fullTime.bttsNo : null;
+    case "first-half-result":
+      return model.firstHalf ? (id === "1" ? model.firstHalf.homeWin : id === "X" ? model.firstHalf.draw : id === "2" ? model.firstHalf.awayWin : null) : null;
+    case "first-half-result-and-btts":
+      return model.firstHalfResultAndBtts?.[id as keyof NonNullable<GoalProbabilityModel["firstHalfResultAndBtts"]>] ?? null;
+    case "first-half-result-and-total-goals": {
+      if (!model.firstHalfResultAndTotalGoals || item.line === undefined || !["0.5", "1.5", "2.5", "3.5"].includes(String(item.line))) return null;
+      const key = id as keyof NonNullable<GoalProbabilityModel["firstHalfResultAndTotalGoals"]>;
+      return model.firstHalfResultAndTotalGoals[key]?.[String(item.line) as GoalLine] ?? null;
+    }
     case "first-half-btts":
       return model.firstHalf ? (id === "yes" ? model.firstHalf.bttsYes : id === "no" ? model.firstHalf.bttsNo : null) : null;
     case "second-half-btts":
