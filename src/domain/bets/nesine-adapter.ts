@@ -147,6 +147,7 @@ export function normalizeNesineMarketRows(
         bookmaker: "nesine",
         available: row.available,
         mappingVerified: true,
+        decimalOdds: row.decimalOdds,
         ...(line === undefined ? {} : { line }),
         ...(mapping.threshold === undefined ? {} : { threshold: mapping.threshold }),
         ...(mapping.firstHalfLine === undefined ? {} : { firstHalfLine: mapping.firstHalfLine }),
