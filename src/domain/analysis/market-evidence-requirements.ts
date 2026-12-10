@@ -1,10 +1,10 @@
 import type { MarketEvidenceRequirement } from "./market-readiness.js";
 
 /**
- * Conservative, explicit historical-data contracts for goal markets.
- * Statistical markets are deliberately absent until their exact Maçkolik
- * statistic keys and period semantics are verified from the selected match.
- * Absence means the market-readiness gate blocks the market.
+ * Conservative, explicit historical-data contracts for reviewed goal and
+ * match-result markets. Scoreline, event and statistical markets stay absent
+ * until their exact evidence distributions or Maçkolik statistic semantics
+ * are implemented and verified. Absence blocks the market-readiness gate.
  */
 const GOAL_MARKET_REQUIREMENTS: Readonly<Record<string, readonly string[]>> = {
   // Match-result markets use completed-score history, venue splits and
@@ -77,7 +77,7 @@ function isRestrictedGoalLineMarket(marketId: string): boolean {
   ]).has(marketId);
 }
 
-/** Returns requirements only for explicitly reviewed goal-market IDs. */
+/** Returns requirements only for explicitly reviewed market IDs. */
 export function getHistoricalGoalMarketRequirements(
   marketIds: readonly string[],
 ): MarketEvidenceRequirement[] {
