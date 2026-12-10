@@ -80,7 +80,7 @@ describe("createMackolikPublicMatchSource", () => {
     row[4] = "Away FC";
     row[16] = "21:00";
     row[35] = "10/12/2026";
-    row[36] = [null, "England", null, "Premier League"];
+    row[36] = [null, "Premier League", null, "England"];
     const fetchImpl = vi.fn(async () => ({
       ok: true,
       json: async () => ({ m: [row] }),
