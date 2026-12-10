@@ -76,8 +76,8 @@ function historicalFieldAvailable(context: MatchAnalysisContext, field: Historic
     case "league_first_half_baseline":
       return Boolean(home?.competition === context.fixture?.competition &&
         away?.competition === context.fixture?.competition &&
-        Number.isFinite(home?.leagueBaseline?.matches) && (home?.leagueBaseline?.matches ?? 0) > 0 &&
-        Number.isFinite(away?.leagueBaseline?.matches) && (away?.leagueBaseline?.matches ?? 0) > 0 &&
+        Number.isInteger(home?.leagueBaseline?.firstHalfMatches) && (home?.leagueBaseline?.firstHalfMatches ?? 0) > 0 &&
+        Number.isInteger(away?.leagueBaseline?.firstHalfMatches) && (away?.leagueBaseline?.firstHalfMatches ?? 0) > 0 &&
         typeof home?.leagueBaseline?.firstHalfGoalsPerMatch === "number" &&
         Number.isFinite(home.leagueBaseline.firstHalfGoalsPerMatch) && home.leagueBaseline.firstHalfGoalsPerMatch >= 0 &&
         typeof away?.leagueBaseline?.firstHalfGoalsPerMatch === "number" &&
@@ -98,8 +98,8 @@ function historicalFieldAvailable(context: MatchAnalysisContext, field: Historic
     case "league_second_half_baseline":
       return Boolean(home?.competition === context.fixture?.competition &&
         away?.competition === context.fixture?.competition &&
-        Number.isFinite(home?.leagueBaseline?.matches) && (home?.leagueBaseline?.matches ?? 0) > 0 &&
-        Number.isFinite(away?.leagueBaseline?.matches) && (away?.leagueBaseline?.matches ?? 0) > 0 &&
+        Number.isInteger(home?.leagueBaseline?.secondHalfMatches) && (home?.leagueBaseline?.secondHalfMatches ?? 0) > 0 &&
+        Number.isInteger(away?.leagueBaseline?.secondHalfMatches) && (away?.leagueBaseline?.secondHalfMatches ?? 0) > 0 &&
         typeof home?.leagueBaseline?.secondHalfGoalsPerMatch === "number" &&
         Number.isFinite(home.leagueBaseline.secondHalfGoalsPerMatch) && home.leagueBaseline.secondHalfGoalsPerMatch >= 0 &&
         typeof away?.leagueBaseline?.secondHalfGoalsPerMatch === "number" &&
