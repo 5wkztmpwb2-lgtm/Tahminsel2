@@ -47,6 +47,22 @@ describe("independent Poisson goal probability model", () => {
     expect(withVenue.expectedGoals.away).not.toBe(withoutVenue.expectedGoals.away);
   });
 
+  it("uses xG only when it covers every match in both team samples", () => {
+    const complete = calculateGoalProbabilities({
+      ...evidence,
+      home: { ...evidence.home!, xgMatches: 8, xgFor: 2.4 },
+      away: { ...evidence.away!, xgMatches: 8, xgFor: 0.6 },
+    });
+    const partial = calculateGoalProbabilities({
+      ...evidence,
+      home: { ...evidence.home!, xgMatches: 2, xgFor: 2.4 },
+      away: { ...evidence.away!, xgMatches: 8, xgFor: 0.6 },
+    });
+    const noXg = calculateGoalProbabilities(evidence);
+    expect(complete.expectedGoals.home).not.toBe(noXg.expectedGoals.home);
+    expect(partial.expectedGoals.home).toBe(noXg.expectedGoals.home);
+  });
+
   it("produces coherent half results, both-halves BTTS and HTFT joint probabilities", () => {
     const result = calculateGoalProbabilities(evidence);
     expect(result.firstHalf).not.toBeNull();
