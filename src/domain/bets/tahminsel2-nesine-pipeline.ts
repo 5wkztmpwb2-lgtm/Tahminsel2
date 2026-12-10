@@ -32,7 +32,7 @@ export function processTahminsel2NesineMarkets(
   const normalization = normalizeNesineMarketRows(rows, review.approvedMappings, TAHMINSEL2_MARKET_CATALOG);
   const readiness = evaluateTahminsel2MarketReadiness(
     context,
-    normalization.accepted.map(item => item.quote),
+    normalization.accepted.map(item => ({ ...item.quote, decimalOdds: item.decimalOdds })),
   );
   const predictionEligibleOutcomes = selectPredictionEligibleOutcomes(readiness);
   return { review, normalization, readiness, predictionEligibleOutcomes };
