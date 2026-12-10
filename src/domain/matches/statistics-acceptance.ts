@@ -15,8 +15,10 @@ export interface MackolikStatistic {
 export interface SelectedMatchStatistics {
   matchId: string;
   fixture: MackolikFixture;
-  /** True only when the user opened/selected this publicly accessible match page. */
-  manuallySelected: boolean;
+  /** Legacy flag for a user-opened Maçkolik page. */
+  manuallySelected?: boolean;
+  /** True when the user initiated this lookup by clicking the Nesine fixture. */
+  selectedFromNesine?: boolean;
   /** Caller attests the data came from publicly accessible Maçkolik content. */
   publiclyAccessible: boolean;
   statistics: MackolikStatistic[];
