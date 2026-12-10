@@ -96,7 +96,8 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
       if (h > 0 && a > 0) bttsYes += p;
     }
     const over = Object.fromEntries(LINES.map(line => [line, singleOver(lambda, line)])) as Record<GoalLine, number>;
-    const homeTeamGoals = teamGoalResult(homeLambda, awayLambda); const awayTeamGoals = teamGoalResult(awayLambda, homeLambda);\n    return { teamGoals: { home: homeTeamGoals, away: awayTeamGoals }, expectedGoals: Math.round(lambda * 100) / 100, homeWin: round(homeWin), draw: round(draw), awayWin: round(awayWin), bttsYes: round(bttsYes), bttsNo: round(1 - bttsYes), over, under: invert(over) };
+    const homeTeamGoals = teamGoalResult(homeLambda, awayLambda); const awayTeamGoals = teamGoalResult(awayLambda, homeLambda);
+    return { teamGoals: { home: homeTeamGoals, away: awayTeamGoals }, expectedGoals: Math.round(lambda * 100) / 100, homeWin: round(homeWin), draw: round(draw), awayWin: round(awayWin), bttsYes: round(bttsYes), bttsNo: round(1 - bttsYes), over, under: invert(over) };
   };
   const halvesReady = firstValid && secondValid;
   const firstHome = validRate(home.firstHalfGoalsFor) ? home.firstHalfGoalsFor : null;
