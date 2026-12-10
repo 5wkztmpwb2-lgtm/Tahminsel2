@@ -21,6 +21,9 @@ export interface NesineMarketQuote {
   mappingVerified: boolean;
   /** Exact European half line for line-based markets. */
   line?: number;
+  threshold?: number;
+  firstHalfLine?: number;
+  secondHalfLine?: number;
 }
 export type MarketReadinessStatus = "ready" | "insufficient_data" | "unavailable" | "invalid_requirement";
 export interface MarketReadiness {
@@ -31,6 +34,9 @@ export interface MarketReadiness {
   missingHistoricalEvidence: HistoricalEvidenceField[];
   missingMackolikStatisticKeys: string[];
   line?: number;
+  threshold?: number;
+  firstHalfLine?: number;
+  secondHalfLine?: number;
 }
 
 function europeanHalfLine(value: unknown): value is number {
@@ -132,16 +138,33 @@ export function evaluateMarketReadiness(
     for (const quote of marketQuotes) {
       const selectionId = typeof quote.selectionId === "string" ? quote.selectionId : "";
       const lineKey = quote.line === undefined ? "no-line" : String(quote.line);
-      const identity = selectionId + "|" + lineKey;
+      const thresholdKey = quote.threshold === undefined ? "no-threshold" : String(quote.threshold);
+      const halvesKey = quote.firstHalfLine === undefined && quote.secondHalfLine === undefined
+        ? "no-halves" : String(quote.firstHalfLine) + "/" + String(quote.secondHalfLine);
+      const identity = selectionId + "|" + lineKey + "|" + thresholdKey + "|" + halvesKey;
       const duplicate = seenQuotes.has(identity);
       seenQuotes.add(identity);
       const lineValid = quote.line === undefined
         ? market.linePolicy !== "european_half"
         : europeanHalfLine(quote.line) &&
           (requirement.allowedLines === undefined || requirement.allowedLines.includes(quote.line));
+      const halfLinesValid = market.selectionModel === "both_halves_over_under"
+        ? europeanHalfLine(quote.firstHalfLine) && europeanHalfLine(quote.secondHalfLine) &&
+          quote.line === undefined && quote.threshold === undefined
+        : quote.firstHalfLine === undefined && quote.secondHalfLine === undefined;
+      const thresholdValid = market.selectionModel === undefined ||
+        market.selectionModel === "over_under_line" ||
+        market.selectionModel === "player_selection" ||
+        market.selectionModel === "both_halves_over_under"
+        ? quote.threshold === undefined
+        : market.thresholdPolicy === "integer_at_least"
+          ? Number.isSafeInteger(quote.threshold) && quote.threshold! >= 0
+          : market.thresholdPolicy === "percentage_point"
+            ? Number.isInteger(quote.threshold) && quote.threshold! >= 0 && quote.threshold! <= 100
+            : false;
       const selectionValid = Boolean(selectionId && verifiedNesineSelection(market, selectionId));
       const quoteValid = quote.bookmaker === "nesine" && quote.available === true &&
-        quote.mappingVerified === true && lineValid && selectionValid && !duplicate;
+        quote.mappingVerified === true && lineValid && halfLinesValid && thresholdValid && selectionValid && !duplicate;
       if (!quoteValid) {
         results.push({
           marketId: market.id, ...(selectionId ? { selectionId } : {}),
@@ -151,6 +174,9 @@ export function evaluateMarketReadiness(
             !lineValid ? "unsupported_or_missing_european_line" : "nesine_quote_unavailable_or_unverified",
           missingHistoricalEvidence: [], missingMackolikStatisticKeys: [],
           ...(quote.line === undefined ? {} : { line: quote.line }),
+          ...(quote.threshold === undefined ? {} : { threshold: quote.threshold }),
+          ...(quote.firstHalfLine === undefined ? {} : { firstHalfLine: quote.firstHalfLine }),
+          ...(quote.secondHalfLine === undefined ? {} : { secondHalfLine: quote.secondHalfLine }),
         });
         continue;
       }
@@ -159,12 +185,18 @@ export function evaluateMarketReadiness(
           marketId: market.id, selectionId, status: "insufficient_data",
           reason: "required_evidence_missing", missingHistoricalEvidence,
           missingMackolikStatisticKeys, ...(quote.line === undefined ? {} : { line: quote.line }),
+          ...(quote.threshold === undefined ? {} : { threshold: quote.threshold }),
+          ...(quote.firstHalfLine === undefined ? {} : { firstHalfLine: quote.firstHalfLine }),
+          ...(quote.secondHalfLine === undefined ? {} : { secondHalfLine: quote.secondHalfLine }),
         });
       } else {
         results.push({
           marketId: market.id, selectionId, status: "ready",
           reason: "all_declared_evidence_available", missingHistoricalEvidence: [],
           missingMackolikStatisticKeys: [], ...(quote.line === undefined ? {} : { line: quote.line }),
+          ...(quote.threshold === undefined ? {} : { threshold: quote.threshold }),
+          ...(quote.firstHalfLine === undefined ? {} : { firstHalfLine: quote.firstHalfLine }),
+          ...(quote.secondHalfLine === undefined ? {} : { secondHalfLine: quote.secondHalfLine }),
         });
       }
     }

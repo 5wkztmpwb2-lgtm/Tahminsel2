@@ -1,6 +1,6 @@
 import type { CanonicalMarket, SourceMarketLabel } from "./types.js";
 import { BettingMappingRegistry } from "./mapping-registry.js";
-import { normalizeEuropeanHalfLine } from "./normalize.js";
+import { normalizeDynamicThreshold, normalizeEuropeanHalfLine } from "./normalize.js";
 import type { NesineMarketQuote } from "../analysis/market-readiness.js";
 
 export interface RawNesineMarketRow {
@@ -9,6 +9,9 @@ export interface RawNesineMarketRow {
   selectionName: string;
   /** Source-provided line; required only for catalog markets with a line policy. */
   line?: string | number;
+  threshold?: string | number;
+  firstHalfLine?: string | number;
+  secondHalfLine?: string | number;
   /** Decimal odds as supplied by the selected Nesine feed. */
   decimalOdds: number;
   available: boolean;
@@ -35,12 +38,12 @@ export function normalizeNesineMarketRows(
   mappings: readonly SourceMarketLabel[],
   catalog: readonly CanonicalMarket[],
 ): NesineNormalizationResult {
-  const registry = new BettingMappingRegistry(mappings, catalog);
   const accepted: NormalizedNesineQuote[] = [];
   const rejected: RejectedNesineRow[] = [];
   if (!Array.isArray(rows) || !Array.isArray(mappings) || !Array.isArray(catalog)) {
     return { accepted, rejected: [{ index: -1, reason: "malformed_adapter_input" }] };
   }
+  const registry = new BettingMappingRegistry(mappings, catalog);
 
   rows.forEach((row, index) => {
     if (!row || row.bookmaker !== "nesine" ||
@@ -74,14 +77,51 @@ export function normalizeNesineMarketRows(
       return;
     }
 
-    const mapping = registry.resolve("nesine", row.marketName, row.selectionName, line);
+    const matchingMarketIds = [...new Set(mappings
+      .filter(item => item.bookmaker === "nesine" &&
+        item.rawMarketName.trim().toLocaleLowerCase("tr-TR") === row.marketName.trim().toLocaleLowerCase("tr-TR"))
+      .map(item => item.marketId))];
+    if (matchingMarketIds.length !== 1) {
+      rejected.push({ index, reason: matchingMarketIds.length === 0 ? "source_market_not_registered" : "source_market_mapping_conflicted" });
+      return;
+    }
+    const marketContract = catalog.find(item => item.id === matchingMarketIds[0]);
+    if (!marketContract) {
+      rejected.push({ index, reason: "canonical_market_missing" });
+      return;
+    }
+    const threshold = row.threshold === undefined
+      ? undefined
+      : marketContract.thresholdPolicy
+        ? normalizeDynamicThreshold(row.threshold, marketContract.thresholdPolicy) ?? undefined
+        : undefined;
+    if (row.threshold !== undefined && threshold === undefined) {
+      rejected.push({ index, reason: "invalid_or_unsupported_dynamic_threshold" });
+      return;
+    }
+    const firstHalfLine = row.firstHalfLine === undefined ? undefined : normalizeEuropeanHalfLine(row.firstHalfLine);
+    const secondHalfLine = row.secondHalfLine === undefined ? undefined : normalizeEuropeanHalfLine(row.secondHalfLine);
+    if ((row.firstHalfLine !== undefined && firstHalfLine === null) ||
+        (row.secondHalfLine !== undefined && secondHalfLine === null) ||
+        ((firstHalfLine === undefined) !== (secondHalfLine === undefined))) {
+      rejected.push({ index, reason: "invalid_or_incomplete_half_lines" });
+      return;
+    }
+    const mapping = registry.resolve("nesine", row.marketName, row.selectionName, line, threshold,
+      firstHalfLine !== undefined && secondHalfLine !== undefined
+        ? { firstHalf: firstHalfLine, secondHalf: secondHalfLine }
+        : undefined);
     if (mapping.status !== "matched" || !mapping.marketId || !mapping.selectionId) {
       rejected.push({ index, reason: mapping.reason ?? "source_label_not_verified" });
       return;
     }
     const market = catalog.find(item => item.id === mapping.marketId);
     if (!market || (market.linePolicy === undefined && line !== undefined) ||
-        (market.linePolicy !== undefined && line === undefined)) {
+        (market.linePolicy !== undefined && line === undefined) ||
+        (market.selectionModel === "both_halves_over_under" &&
+          (firstHalfLine === undefined || secondHalfLine === undefined)) ||
+        (market.selectionModel !== "both_halves_over_under" &&
+          (firstHalfLine !== undefined || secondHalfLine !== undefined))) {
       rejected.push({ index, reason: "line_policy_mismatch" });
       return;
     }
@@ -93,6 +133,9 @@ export function normalizeNesineMarketRows(
         available: row.available,
         mappingVerified: true,
         ...(line === undefined ? {} : { line }),
+        ...(mapping.threshold === undefined ? {} : { threshold: mapping.threshold }),
+        ...(mapping.firstHalfLine === undefined ? {} : { firstHalfLine: mapping.firstHalfLine }),
+        ...(mapping.secondHalfLine === undefined ? {} : { secondHalfLine: mapping.secondHalfLine }),
       },
       decimalOdds: row.decimalOdds,
     });
