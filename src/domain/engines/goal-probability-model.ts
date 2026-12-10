@@ -13,6 +13,7 @@ export interface GoalProbabilityModel {
   awayScoresBothHalves: { yes: number; no: number } | null;
   firstHalfScores: Record<"score-1-0" | "score-2-0" | "score-2-1" | "score-0-0" | "score-1-1" | "score-2-2" | "score-0-1" | "score-0-2" | "score-1-2" | "other", number> | null;
   firstHalfResultAndBtts: Record<"1-yes" | "1-no" | "X-yes" | "X-no" | "2-yes" | "2-no", number> | null;
+  fullTimeResultAndBtts: Record<"1-yes" | "1-no" | "X-yes" | "X-no" | "2-yes" | "2-no", number> | null;
   firstHalfResultAndTotalGoals: Record<"1-under" | "X-under" | "2-under" | "1-over" | "X-over" | "2-over", Record<"0.5" | "1.5" | "2.5" | "3.5", number>> | null;
   diagnostics: { homeSample: number; awaySample: number; method: "poisson_independent_goals"; maximumScoreEvaluated: number };
 }
@@ -44,7 +45,7 @@ function blocked(reason: string, hs: number, as: number): GoalProbabilityModel {
   return {
     status: "blocked", reason, expectedGoals: { home: 0, away: 0, total: 0 },
     fullTime: { goalRanges: { "0-1":0,"2-3":0,"4-5":0,"6-plus":0 }, teamGoals: { home: { over: zeroLines(), under: zeroLines(), cleanSheet: { yes: 0, no: 0 } }, away: { over: zeroLines(), under: zeroLines(), cleanSheet: { yes: 0, no: 0 } } }, homeWin: 0, draw: 0, awayWin: 0, bttsYes: 0, bttsNo: 0, over: zeroLines(), under: zeroLines() },
-    firstHalf: null, secondHalf: null, halfTimeFullTime: null, bothHalvesBtts: null, homeScoresBothHalves: null, awayScoresBothHalves: null, firstHalfResultAndTotalGoals: null, firstHalfResultAndBtts: null, firstHalfScores: null,
+    firstHalf: null, secondHalf: null, halfTimeFullTime: null, bothHalvesBtts: null, homeScoresBothHalves: null, awayScoresBothHalves: null, firstHalfResultAndTotalGoals: null, firstHalfResultAndBtts: null, fullTimeResultAndBtts: null, firstHalfScores: null,
     diagnostics: { homeSample: hs, awaySample: as, method: "poisson_independent_goals", maximumScoreEvaluated: MAX_GOALS },
   };
 }
@@ -78,11 +79,15 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
     return blocked("expected_goal_rate_out_of_model_bounds", hs, as);
   const hd = poisson(lh), ad = poisson(la);
   let hw = 0, dr = 0, aw = 0, btts = 0;
+  const fullTimeResultBtts = { "1-yes":0,"1-no":0,"X-yes":0,"X-no":0,"2-yes":0,"2-no":0 } as NonNullable<GoalProbabilityModel["fullTimeResultAndBtts"]>;
   const goalRanges = { "0-1":0,"2-3":0,"4-5":0,"6-plus":0 };
   for (let h = 0; h < hd.length; h++) for (let a = 0; a < ad.length; a++) {
     const p = hd[h]! * ad[a]!;
     if (h > a) hw += p; else if (h === a) dr += p; else aw += p;
     if (h > 0 && a > 0) btts += p;
+    const resultKey = h > a ? "1" : h === a ? "X" : "2";
+    const bttsKey = h > 0 && a > 0 ? "yes" : "no";
+    fullTimeResultBtts[(resultKey + "-" + bttsKey) as keyof typeof fullTimeResultBtts] += p;
     const totalGoals=h+a; const bucket=totalGoals<=1?"0-1":totalGoals<=3?"2-3":totalGoals<=5?"4-5":"6-plus"; goalRanges[bucket]+=p;
   }
   const teamGoalResult = (scoringLambda: number, concedingLambda: number) => { const over = Object.fromEntries(LINES.map(line => [line, singleOver(scoringLambda, line)])) as Record<GoalLine, number>; const yes = round(Math.exp(-concedingLambda)); return { over, under: invert(over), cleanSheet: { yes, no: round(1-yes) } }; };
@@ -163,6 +168,7 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
     reason: halvesReady ? "independent_poisson_baseline_calculated" : "full_time_only_half_goal_evidence_missing",
     expectedGoals: { home: Math.round(lh * 100) / 100, away: Math.round(la * 100) / 100, total: Math.round((lh + la) * 100) / 100 },
     fullTime: { teamGoals: { home: fullHomeTeamGoals, away: fullAwayTeamGoals }, goalRanges: Object.fromEntries(Object.entries(goalRanges).map(([k,v])=>[k,round(v)])) as typeof goalRanges, homeWin: round(hw), draw: round(dr), awayWin: round(aw), bttsYes: round(btts), bttsNo: round(1 - btts), over: fullOver, under: invert(fullOver) },
+    fullTimeResultAndBtts: Object.fromEntries(Object.entries(fullTimeResultBtts).map(([k,v]) => [k, round(v)])) as typeof fullTimeResultBtts,
     firstHalf: firstValid ? halfResult(firstLambda!, firstHome!, firstAway!) : null,
     secondHalf: secondValid ? halfResult(secondLambda!, secondHome!, secondAway!) : null,
     halfTimeFullTime, bothHalvesBtts, homeScoresBothHalves, awayScoresBothHalves, firstHalfResultAndTotalGoals, firstHalfResultAndBtts, firstHalfScores,
