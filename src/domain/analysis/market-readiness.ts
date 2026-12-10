@@ -79,9 +79,9 @@ function historicalFieldAvailable(context: MatchAnalysisContext, field: Historic
         Number.isFinite(home?.leagueBaseline?.matches) && (home?.leagueBaseline?.matches ?? 0) > 0 &&
         Number.isFinite(away?.leagueBaseline?.matches) && (away?.leagueBaseline?.matches ?? 0) > 0 &&
         typeof home?.leagueBaseline?.firstHalfGoalsPerMatch === "number" &&
-        Number.isFinite(home.leagueBaseline.firstHalfGoalsPerMatch) &&
+        Number.isFinite(home.leagueBaseline.firstHalfGoalsPerMatch) && home.leagueBaseline.firstHalfGoalsPerMatch >= 0 &&
         typeof away?.leagueBaseline?.firstHalfGoalsPerMatch === "number" &&
-        Number.isFinite(away.leagueBaseline.firstHalfGoalsPerMatch));
+        Number.isFinite(away.leagueBaseline.firstHalfGoalsPerMatch) && away.leagueBaseline.firstHalfGoalsPerMatch >= 0);
     case "opponent_strength":
       return Boolean(
         home?.overall && away?.overall &&
@@ -95,9 +95,9 @@ function historicalFieldAvailable(context: MatchAnalysisContext, field: Historic
         Number.isFinite(home?.leagueBaseline?.matches) && (home?.leagueBaseline?.matches ?? 0) > 0 &&
         Number.isFinite(away?.leagueBaseline?.matches) && (away?.leagueBaseline?.matches ?? 0) > 0 &&
         typeof home?.leagueBaseline?.secondHalfGoalsPerMatch === "number" &&
-        Number.isFinite(home.leagueBaseline.secondHalfGoalsPerMatch) &&
+        Number.isFinite(home.leagueBaseline.secondHalfGoalsPerMatch) && home.leagueBaseline.secondHalfGoalsPerMatch >= 0 &&
         typeof away?.leagueBaseline?.secondHalfGoalsPerMatch === "number" &&
-        Number.isFinite(away.leagueBaseline.secondHalfGoalsPerMatch));
+        Number.isFinite(away.leagueBaseline.secondHalfGoalsPerMatch) && away.leagueBaseline.secondHalfGoalsPerMatch >= 0);
   }
 }
 function verifiedNesineSelection(market: CanonicalMarket, selectionId: string): CanonicalSelection | undefined {
