@@ -166,9 +166,9 @@ export interface Tahminsel2ExpertBotRun {
 
 /**
  * Executes all specialist readers against one assembled fixture context.
- * This layer deliberately does not invent probabilities: only verified
- * market outcomes cross the readiness gate; pricing/model calibration follows
- * once each market has a validated statistical distribution.
+ * Produces an initial independent-Poisson goal baseline from validated history.
+ * Only verified market outcomes cross the readiness gate; market-specific
+ * settlement mapping and price-edge calibration remain separate stages.
  */
 export function runTahminsel2ExpertBots(
   context: MatchAnalysisContext,
@@ -181,9 +181,10 @@ export function runTahminsel2ExpertBots(
   const goalProbabilities = calculateGoalProbabilities(goalsAndResult.evidence);
   const status = context?.status === "invalid_fixture" || context?.status === "insufficient_data"
     ? "blocked"
-    : goalsAndResult.status === "ready" && eligibleMarketOutcomes.length > 0
-      ? "ready"
-      : goalsAndResult.status === "blocked" ? "blocked" : "partial";
+    : goalsAndResult.status === "blocked" || goalProbabilities.status === "blocked"
+      ? "blocked"
+      : goalsAndResult.status === "ready" && goalProbabilities.status === "ready" && eligibleMarketOutcomes.length > 0
+        ? "ready" : "partial";
   return {
     fixtureId: typeof context?.fixture?.matchId === "string" ? context.fixture.matchId : "",
     goalsAndResult,
