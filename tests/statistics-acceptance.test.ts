@@ -41,6 +41,12 @@ describe("Maçkolik selected statistics acceptance", () => {
     expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, changed, options).reason)
       .toBe("fixture_identity_mismatch");
   });
+  it("fails closed on missing fixture objects without throwing", () => {
+    expect(acceptSelectedMatchStatistics(null as unknown as NesineFixture, mackolik, proof, nesine, payload, options).reason)
+      .toBe("fixture_identity_mismatch");
+    expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, null as unknown as NesineFixture, payload, options).reason)
+      .toBe("fixture_identity_mismatch");
+  });
   it("rejects changed Nesine fixture identity", () => {
     expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, { ...nesine, kickoff: "2026-12-11T17:00:00Z" }, payload, options).reason)
       .toBe("fixture_identity_mismatch");
