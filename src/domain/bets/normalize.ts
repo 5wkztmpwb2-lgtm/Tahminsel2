@@ -12,6 +12,13 @@ export function normalizeEuropeanHalfLine(raw:string|number):number|null {
  const line=typeof raw==="number"?raw:Number(raw.trim().replace(",", "."));
  return isEuropeanHalfLine(line)?line:null;
 }
+/** Parses integer/half-point European handicaps, including zero and negative values. */
+export function normalizeEuropeanHandicapLine(raw:string|number):number|null {
+ if(typeof raw!=="string" && typeof raw!=="number")return null;
+ if(typeof raw==="string" && !/^-?\d+(?:[.,]\d+)?$/.test(raw.trim()))return null;
+ const line=typeof raw==="number"?raw:Number(raw.trim().replace(",", "."));
+ return Number.isFinite(line) && Number.isInteger(line*2) ? line : null;
+}
 /** Parses source-provided integer or percentage thresholds without rounding or guessing. */
 export function normalizeDynamicThreshold(raw:string|number,policy:"integer_at_least"|"percentage_point"):number|null {
  if(typeof raw==="number"){
