@@ -125,7 +125,9 @@ export function evaluateMarketReadiness(
       requirement.historical.every(field => ["full_time_goals","first_half_goals","second_half_goals","expected_goals","home_away_split","league_baseline"].includes(field)) &&
       Array.isArray(requirement.mackolikStatisticKeys) &&
       requirement.mackolikStatisticKeys.every(key => typeof key === "string" && key.trim().length > 0) &&
-      (requirement.mackolikStatisticKeys.length === 0 || ["match", "first_half", "second_half"].includes(requirement.mackolikStatisticPeriod ?? "")) &&
+      ((requirement.mackolikStatisticKeys.length === 0 &&
+        (requirement.minimumStatisticCount === undefined || requirement.minimumStatisticCount === 0)) ||
+        ["match", "first_half", "second_half"].includes(requirement.mackolikStatisticPeriod ?? "")) &&
       (requirement.minimumStatisticCount === undefined ||
         (Number.isInteger(requirement.minimumStatisticCount) && requirement.minimumStatisticCount >= 0)) &&
       (requirement.allowedLines === undefined ||
@@ -148,18 +150,25 @@ export function evaluateMarketReadiness(
     }
 
     const missingHistoricalEvidence = requirement.historical.filter(field => !historicalFieldAvailable(context, field));
+    const validPeriods = ["match", "first_half", "second_half"];
     const availableStats = new Set(
       context?.mackolikStatistics?.accepted === true && Array.isArray(context.mackolikStatistics.statistics)
         ? context.mackolikStatistics.statistics
-            .filter(item => item && typeof item.key === "string" && item.key.trim().length > 0)
+            .filter(item => item && typeof item.key === "string" && item.key.trim().length > 0 &&
+              typeof item.value === "number" && Number.isFinite(item.value) && item.value >= 0 &&
+              validPeriods.includes(item.period))
             .map(item => item.period + "::" + item.key.trim().toLocaleLowerCase("tr-TR"))
         : [],
     );
+    const requiredPeriod = requirement.mackolikStatisticPeriod;
     const missingMackolikStatisticKeys = requirement.mackolikStatisticKeys.filter(key =>
-      !availableStats.has((requirement.mackolikStatisticPeriod ?? "match") + "::" + key.trim().toLocaleLowerCase("tr-TR")),
+      !availableStats.has(requiredPeriod + "::" + key.trim().toLocaleLowerCase("tr-TR")),
     );
     const requiredCount = requirement.minimumStatisticCount ?? requirement.mackolikStatisticKeys.length;
-    const countInsufficient = availableStats.size < requiredCount;
+    const availableCountInRequiredPeriod = requiredPeriod
+      ? [...availableStats].filter(identity => identity.startsWith(requiredPeriod + "::")).length
+      : 0;
+    const countInsufficient = availableCountInRequiredPeriod < requiredCount;
 
     const quoteIdentity = (quote: NesineMarketQuote): string => {
       const selectionId = typeof quote.selectionId === "string" ? quote.selectionId : "";
