@@ -29,7 +29,7 @@ export interface NesineNormalizationResult {
   rejected: RejectedNesineRow[];
 }
 function normalizeSourceLabel(value: string): string {
-  return value.trim().toLocaleLowerCase("tr-TR").replace(/\\s+/g, " ");
+  return value.trim().toLocaleLowerCase("tr-TR").replace(/\s+/g, " ");
 }
 
 /**
