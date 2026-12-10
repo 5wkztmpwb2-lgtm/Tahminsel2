@@ -5,4 +5,5 @@ export * from "./validation.js";
 export * from "./mapping-registry.js";
 export * from "./tahminsel2-catalog.js";
 export * from "./nesine-adapter.js";
+export * from "./nesine-mapping-review.js";
 export * from "./tahminsel2-nesine-pipeline.js";
