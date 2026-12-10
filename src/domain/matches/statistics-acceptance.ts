@@ -41,7 +41,7 @@ export interface StatisticsAcceptanceResult {
 function validStatistic(item: MackolikStatistic): boolean {
   return typeof item === "object" && item !== null &&
     typeof item.key === "string" && item.key.trim().length > 0 &&
-    typeof item.value === "number" && Number.isFinite(item.value) &&
+    typeof item.value === "number" && Number.isFinite(item.value) && item.value >= 0 &&
     ["match", "first_half", "second_half"].includes(item.period);
 }
 
@@ -58,12 +58,17 @@ export function acceptSelectedMatchStatistics(
   payload: SelectedMatchStatistics,
   options: MatchIdentityOptions,
 ): StatisticsAcceptanceResult {
-  if (identityProof.status !== "verified" || !identityProof.verifiedMatchId) {
+  if (!identityProof || identityProof.status !== "verified" ||
+      typeof identityProof.verifiedMatchId !== "string" || !identityProof.verifiedMatchId.trim()) {
     return { accepted: false, reason: "identity_not_verified" };
   }
-  if (!payload.manuallySelected) return { accepted: false, reason: "manual_selection_required" };
-  if (!payload.publiclyAccessible) return { accepted: false, reason: "public_source_required" };
-  if (payload.matchId.trim() !== identityProof.verifiedMatchId ||
+  if (!payload || typeof payload !== "object" || payload.manuallySelected !== true) {
+    return { accepted: false, reason: "manual_selection_required" };
+  }
+  if (payload.publiclyAccessible !== true) return { accepted: false, reason: "public_source_required" };
+  if (typeof payload.matchId !== "string" || !payload.fixture ||
+      typeof payload.fixture.matchId !== "string" ||
+      payload.matchId.trim() !== identityProof.verifiedMatchId ||
       payload.fixture.matchId.trim() !== identityProof.verifiedMatchId) {
     return { accepted: false, reason: "match_id_mismatch" };
   }
@@ -86,6 +91,11 @@ export function acceptSelectedMatchStatistics(
   }
   if (!Array.isArray(payload.statistics) || payload.statistics.length === 0 ||
       !payload.statistics.every(validStatistic)) {
+    return { accepted: false, reason: "invalid_statistics" };
+  }
+  const statisticKeys = payload.statistics.map(item =>
+    [item.period, item.key.trim().toLocaleLowerCase("tr-TR")].join("::"));
+  if (new Set(statisticKeys).size !== statisticKeys.length) {
     return { accepted: false, reason: "invalid_statistics" };
   }
 
