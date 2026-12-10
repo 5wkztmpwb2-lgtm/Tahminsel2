@@ -33,6 +33,18 @@ describe("independent Poisson goal probability model", () => {
     expect(result.secondHalf).toBeNull();
   });
 
+  it("blends home and away venue samples into expected goals when both have at least two matches", () => {
+    const venueEvidence = {
+      ...evidence,
+      homeVenue: { matches: 4, goalsFor: 2.5, goalsAgainst: 0.5 },
+      awayVenue: { matches: 4, goalsFor: 0.5, goalsAgainst: 2 },
+    };
+    const withVenue = calculateGoalProbabilities(venueEvidence);
+    const withoutVenue = calculateGoalProbabilities(evidence);
+    expect(withVenue.expectedGoals.home).not.toBe(withoutVenue.expectedGoals.home);
+    expect(withVenue.expectedGoals.away).not.toBe(withoutVenue.expectedGoals.away);
+  });
+
   it("blocks small samples rather than producing a prediction", () => {
     const small = { ...evidence, home: { ...evidence.home!, matches: 2 } };
     expect(calculateGoalProbabilities(small).status).toBe("blocked");
