@@ -66,6 +66,12 @@ describe("market evidence readiness",()=>{
   const invalidSecond=evaluateMarketReadiness(context,[bothHalves],bothHalvesRequirement,[{...baseQuote,firstHalfLine:2.5,secondHalfLine:5.5}])[0];
   expect(invalidSecond?.status).toBe("unavailable");
  });
+ it("rejects duplicate historical fields and duplicate normalized statistic keys",()=>{
+  const duplicateHistory:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["full_time_goals","full_time_goals"],mackolikStatisticKeys:[]}];
+  expect(evaluateMarketReadiness(context,[market],duplicateHistory,[quote])[0]?.status).toBe("invalid_requirement");
+  const duplicateStats:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:[],mackolikStatisticKeys:["shots"," SHOTS "],mackolikStatisticPeriod:"match"}];
+  expect(evaluateMarketReadiness(context,[market],duplicateStats,[quote])[0]?.status).toBe("invalid_requirement");
+ });
  it("rejects malformed or duplicate allowed-line contracts",()=>{
   expect(evaluateMarketReadiness(context,[market],[{...req[0]!,allowedLines:[0.5,0.5]}],[quote])[0]?.status).toBe("invalid_requirement");
   expect(evaluateMarketReadiness(context,[market],[{...req[0]!,allowedLines:[]}],[quote])[0]?.status).toBe("invalid_requirement");
