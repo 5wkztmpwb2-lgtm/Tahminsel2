@@ -70,9 +70,9 @@ function historicalFieldAvailable(context: MatchAnalysisContext, field: Historic
         Number.isFinite(home.leagueBaseline.matches) && home.leagueBaseline.matches > 0 &&
         Number.isFinite(away.leagueBaseline.matches) && away.leagueBaseline.matches > 0 &&
         typeof home.leagueBaseline.goalsPerMatch === "number" &&
-        Number.isFinite(home.leagueBaseline.goalsPerMatch) &&
+        Number.isFinite(home.leagueBaseline.goalsPerMatch) && home.leagueBaseline.goalsPerMatch >= 0 &&
         typeof away.leagueBaseline.goalsPerMatch === "number" &&
-        Number.isFinite(away.leagueBaseline.goalsPerMatch));
+        Number.isFinite(away.leagueBaseline.goalsPerMatch) && away.leagueBaseline.goalsPerMatch >= 0);
     case "league_first_half_baseline":
       return Boolean(home?.competition === context.fixture?.competition &&
         away?.competition === context.fixture?.competition &&
@@ -86,7 +86,9 @@ function historicalFieldAvailable(context: MatchAnalysisContext, field: Historic
       return Boolean(
         home?.overall && away?.overall &&
         Number.isFinite(home.overall.averageOpponentStrength) &&
-        Number.isFinite(away.overall.averageOpponentStrength));
+        home.overall.averageOpponentStrength! >= 0 && home.overall.averageOpponentStrength! <= 100 &&
+        Number.isFinite(away.overall.averageOpponentStrength) &&
+        away.overall.averageOpponentStrength! >= 0 && away.overall.averageOpponentStrength! <= 100);
     case "league_second_half_baseline":
       return Boolean(home?.competition === context.fixture?.competition &&
         away?.competition === context.fixture?.competition &&
