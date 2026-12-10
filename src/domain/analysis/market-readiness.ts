@@ -131,7 +131,8 @@ export function evaluateMarketReadiness(
         (requirement.minimumStatisticCount === undefined || requirement.minimumStatisticCount === 0)) ||
         ["match", "first_half", "second_half"].includes(requirement.mackolikStatisticPeriod ?? "")) &&
       (requirement.minimumStatisticCount === undefined ||
-        (Number.isInteger(requirement.minimumStatisticCount) && requirement.minimumStatisticCount >= 0)) &&
+        (Number.isInteger(requirement.minimumStatisticCount) && requirement.minimumStatisticCount >= 0 &&
+          requirement.minimumStatisticCount <= requirement.mackolikStatisticKeys.length)) &&
       (requirement.allowedLines === undefined ||
         (Array.isArray(requirement.allowedLines) && requirement.allowedLines.length > 0 &&
           requirement.allowedLines.every(line => europeanHalfLine(line)) &&
@@ -167,8 +168,11 @@ export function evaluateMarketReadiness(
       !availableStats.has(requiredPeriod + "::" + key.trim().toLocaleLowerCase("tr-TR")),
     );
     const requiredCount = requirement.minimumStatisticCount ?? requirement.mackolikStatisticKeys.length;
+    // Count only explicitly reviewed keys; unrelated provider statistics cannot unlock a market.
     const availableCountInRequiredPeriod = requiredPeriod
-      ? [...availableStats].filter(identity => identity.startsWith(requiredPeriod + "::")).length
+      ? requirement.mackolikStatisticKeys.filter(key =>
+          availableStats.has(requiredPeriod + "::" + key.trim().toLocaleLowerCase("tr-TR")),
+        ).length
       : 0;
     const countInsufficient = availableCountInRequiredPeriod < requiredCount;
 
