@@ -8,6 +8,7 @@
     "src/domain/matches/match-identity.ts",
     "src/domain/matches/statistics-acceptance.ts",
     "src/domain/matches/selected-match-statistics.ts",
+    "src/domain/matches/mackolik-public-source.ts",
     "tests/selected-match-statistics.test.ts"
   ]
 }
