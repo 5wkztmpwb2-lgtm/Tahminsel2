@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { loadStatisticsForClickedNesineMatch, type MackolikPublicMatchSource } from "../src/domain/matches/selected-match-statistics.js";
 import type { MackolikFixture, NesineFixture } from "../src/domain/matches/match-identity.js";
 import { createMackolikPublicMatchSource } from "../src/domain/matches/mackolik-public-source.js";
+import { buildMatchAnalysisContext } from "../src/domain/analysis/match-analysis-context.js";
 
 const nesine: NesineFixture = {
   nesineMatchId: "nesine-1",
@@ -39,10 +40,30 @@ describe("loadStatisticsForClickedNesineMatch", () => {
   it("fetches stats for exactly one verified public fixture after a click", async () => {
     const adapter = source();
     const result = await loadStatisticsForClickedNesineMatch(nesine, true, adapter);
-    expect(result).toEqual({ status: "ready", matchId: "mackolik-123", statistics });
+    expect(result).toMatchObject({ status: "ready", matchId: "mackolik-123", statistics, acceptance: { accepted: true, matchId: "mackolik-123" } });
     expect(adapter.findFixturesForSelectedNesineMatch).toHaveBeenCalledTimes(1);
     expect(adapter.fetchStatistics).toHaveBeenCalledWith("mackolik-123");
     expect(adapter.fetchFixture).toHaveBeenCalledWith("mackolik-123");
+  });
+
+  it("passes accepted clicked-match statistics into the analysis context", async () => {
+    const result = await loadStatisticsForClickedNesineMatch(nesine, true, source());
+    expect(result.status).toBe("ready");
+    if (result.status !== "ready") throw new Error("Expected verified public statistics");
+    const context = buildMatchAnalysisContext(
+      {
+        matchId: nesine.nesineMatchId!,
+        competition: nesine.competition,
+        kickoff: nesine.kickoff,
+        homeTeam: nesine.homeTeam,
+        awayTeam: nesine.awayTeam,
+      },
+      [],
+      result.acceptance,
+      { asOf: new Date("2026-12-10T17:00:00.000Z") },
+    );
+    expect(context.evidence.mackolikMatchStatistics).toBe(true);
+    expect(context.mackolikStatistics?.matchId).toBe("mackolik-123");
   });
 
   it("rejects ambiguous fixture matches without fetching statistics", async () => {
