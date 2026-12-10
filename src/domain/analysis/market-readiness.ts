@@ -9,6 +9,8 @@ export interface MarketEvidenceRequirement {
   historical: HistoricalEvidenceField[];
   mackolikStatisticKeys: string[];
   minimumStatisticCount?: number;
+  /** Explicit permitted lines for this exact market; omitted means its reviewed policy applies. */
+  allowedLines?: readonly number[];
 }
 export interface NesineMarketQuote {
   marketId: string;
@@ -95,7 +97,11 @@ export function evaluateMarketReadiness(
       Array.isArray(requirement.mackolikStatisticKeys) &&
       requirement.mackolikStatisticKeys.every(key => typeof key === "string" && key.trim().length > 0) &&
       (requirement.minimumStatisticCount === undefined ||
-        (Number.isInteger(requirement.minimumStatisticCount) && requirement.minimumStatisticCount >= 0));
+        (Number.isInteger(requirement.minimumStatisticCount) && requirement.minimumStatisticCount >= 0)) &&
+      (requirement.allowedLines === undefined ||
+        (Array.isArray(requirement.allowedLines) && requirement.allowedLines.length > 0 &&
+          requirement.allowedLines.every(line => europeanHalfLine(line)) &&
+          new Set(requirement.allowedLines).size === requirement.allowedLines.length));
     if (!validRequirement) {
       results.push({ marketId: market.id, status: "invalid_requirement", reason: "market_requirement_malformed", missingHistoricalEvidence: [], missingMackolikStatisticKeys: [] });
       continue;
@@ -131,7 +137,8 @@ export function evaluateMarketReadiness(
       seenQuotes.add(identity);
       const lineValid = quote.line === undefined
         ? market.linePolicy !== "european_half"
-        : europeanHalfLine(quote.line);
+        : europeanHalfLine(quote.line) &&
+          (requirement.allowedLines === undefined || requirement.allowedLines.includes(quote.line));
       const selectionValid = Boolean(selectionId && verifiedNesineSelection(market, selectionId));
       const quoteValid = quote.bookmaker === "nesine" && quote.available === true &&
         quote.mappingVerified === true && lineValid && selectionValid && !duplicate;

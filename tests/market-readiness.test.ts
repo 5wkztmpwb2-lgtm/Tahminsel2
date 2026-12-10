@@ -40,6 +40,20 @@ describe("market evidence readiness",()=>{
   expect(rows.every(row=>row.status==="ready")).toBe(true);
   expect(rows.map(row=>row.line)).toEqual([0.5,1.5,2.5,3.5]);
  });
+ it("enforces the exact four permitted goal-total lines when the market contract declares them",()=>{
+  const restricted:MarketEvidenceRequirement[]=[{...req[0]!,allowedLines:[0.5,1.5,2.5,3.5]}];
+  for(const line of [0.5,1.5,2.5,3.5]){
+   expect(evaluateMarketReadiness(context,[market],restricted,[{...quote,line}])[0]?.status).toBe("ready");
+  }
+  for(const line of [4.5,5.5]){
+   expect(evaluateMarketReadiness(context,[market],restricted,[{...quote,line}])[0]?.status).toBe("unavailable");
+  }
+  expect(evaluateMarketReadiness(context,[market],restricted,[{...quote,line:2.25}])[0]?.status).toBe("unavailable");
+ });
+ it("rejects malformed or duplicate allowed-line contracts",()=>{
+  expect(evaluateMarketReadiness(context,[market],[{...req[0]!,allowedLines:[0.5,0.5]}],[quote])[0]?.status).toBe("invalid_requirement");
+  expect(evaluateMarketReadiness(context,[market],[{...req[0]!,allowedLines:[]}],[quote])[0]?.status).toBe("invalid_requirement");
+ });
  it("rejects a quote whose canonical selection is not in the verified catalog",()=>{
   expect(evaluateMarketReadiness(context,[market],req,[{...quote,selectionId:"draw"}])[0]?.status).toBe("unavailable");
  });

@@ -53,6 +53,21 @@ const GOAL_MARKET_REQUIREMENTS: Readonly<Record<string, readonly string[]>> = {
   "away-team-wins-a-half": ["first_half_goals", "second_half_goals", "home_away_split"],
 };
 
+/** Exact total-goal Alt/Üst markets with the user's restricted European line set. */
+function isRestrictedGoalLineMarket(marketId: string): boolean {
+  return new Set([
+    "total-goals-over-under",
+    "first-half-goals-over-under",
+    "second-half-goals-over-under",
+    "home-full_time-goals-over-under",
+    "away-full_time-goals-over-under",
+    "home-team-total-goals-over-under",
+    "away-team-total-goals-over-under",
+    "home-team-first-half-goals-over-under",
+    "away-team-first-half-goals-over-under",
+  ]).has(marketId);
+}
+
 /** Returns requirements only for explicitly reviewed goal-market IDs. */
 export function getHistoricalGoalMarketRequirements(
   marketIds: readonly string[],
@@ -68,6 +83,7 @@ export function getHistoricalGoalMarketRequirements(
       marketId,
       historical: [...fields] as MarketEvidenceRequirement["historical"],
       mackolikStatisticKeys: [],
+      ...(isRestrictedGoalLineMarket(marketId) ? { allowedLines: [0.5, 1.5, 2.5, 3.5] } : {}),
     });
   }
   return result;
