@@ -55,6 +55,29 @@ function probabilityFor(item: MarketReadiness, model: GoalProbabilityModel): num
       return model.homeScoresBothHalves?.[id as "yes" | "no"] ?? null;
     case "away-team-scores-both-halves":
       return model.awayScoresBothHalves?.[id as "yes" | "no"] ?? null;
+    case "home-full_time-goals-over-under":
+    case "away-full_time-goals-over-under":
+    case "home-second_half-goals-over-under":
+    case "away-second_half-goals-over-under": {
+      if (item.line === undefined || !["0.5", "1.5", "2.5", "3.5"].includes(String(item.line))) return null;
+      const line = String(item.line) as GoalLine;
+      const period = item.marketId.includes("full_time") ? model.fullTime : model.secondHalf;
+      if (!period) return null;
+      const side = item.marketId.startsWith("home-") ? period.teamGoals.home : period.teamGoals.away;
+      return id === "over" ? side.over[line] : id === "under" ? side.under[line] : null;
+    }
+    case "home-first_half-clean-sheet":
+    case "home-second_half-clean-sheet":
+    case "home-full_time-clean-sheet":
+    case "away-first_half-clean-sheet":
+    case "away-second_half-clean-sheet":
+    case "away-full_time-clean-sheet": {
+      const period = item.marketId.includes("first_half") ? model.firstHalf
+        : item.marketId.includes("second_half") ? model.secondHalf : model.fullTime;
+      if (!period || (id !== "yes" && id !== "no")) return null;
+      const side = item.marketId.startsWith("home-") ? period.teamGoals.home : period.teamGoals.away;
+      return side.cleanSheet[id];
+    }
     case "total-goals-over-under":
     case "first-half-goals-over-under":
     case "second-half-goals-over-under": {
