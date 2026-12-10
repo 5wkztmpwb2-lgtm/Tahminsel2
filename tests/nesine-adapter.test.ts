@@ -47,4 +47,26 @@ describe("Nesine row adapter",()=>{
   expect(result.accepted).toHaveLength(0);
   expect(result.rejected).toHaveLength(1);
  });
+ it("passes both independent half lines only as a complete pair",()=>{
+  const bothHalves:CanonicalMarket={...catalog[0]!,id:"both-halves",linePolicy:undefined,selectionModel:"both_halves_over_under"};
+  const bothMappings:SourceMarketLabel[]=[{...mappings[0]!,marketId:"both-halves"}];
+  const result=normalizeNesineMarketRows([{
+   bookmaker:"nesine",marketName:"Toplam Gol 2,5",selectionName:"Üst",
+   firstHalfLine:0.5,secondHalfLine:1.5,decimalOdds:1.8,available:true,
+  }],bothMappings,[bothHalves]);
+  expect(result.rejected).toHaveLength(0);
+  expect(result.accepted[0]?.quote.firstHalfLine).toBe(0.5);
+  expect(result.accepted[0]?.quote.secondHalfLine).toBe(1.5);
+ });
+ it("rejects incomplete independent half lines",()=>{
+  const bothHalves:CanonicalMarket={...catalog[0]!,id:"both-halves",linePolicy:undefined,selectionModel:"both_halves_over_under"};
+  const bothMappings:SourceMarketLabel[]=[{...mappings[0]!,marketId:"both-halves"}];
+  const result=normalizeNesineMarketRows([{
+   bookmaker:"nesine",marketName:"Toplam Gol 2,5",selectionName:"Üst",
+   firstHalfLine:0.5,decimalOdds:1.8,available:true,
+  }],bothMappings,[bothHalves]);
+  expect(result.accepted).toHaveLength(0);
+  expect(result.rejected[0]?.reason).toBe("invalid_or_incomplete_half_lines");
+ });
+
 });
