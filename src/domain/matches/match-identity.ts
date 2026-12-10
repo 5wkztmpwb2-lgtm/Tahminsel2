@@ -10,7 +10,10 @@ export interface NesineFixture extends MatchFixtureIdentity {
 }
 
 export interface MackolikFixture extends MatchFixtureIdentity {
+  /** Maçkolik feed row[0], the provider fixture identifier. */
   matchId: string;
+  /** Feed row[14] is the İddaa code, not the Maçkolik fixture identifier. */
+  iddaaCode?: string;
 }
 
 export type MatchIdentityStatus = "verified" | "rejected" | "ambiguous";
