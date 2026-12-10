@@ -23,6 +23,7 @@ export type MatchIdentityReason =
   | "missing_competition"
   | "missing_kickoff"
   | "missing_mackolik_match_id"
+  | "teams_not_distinct"
   | "home_team_mismatch"
   | "away_team_mismatch"
   | "competition_mismatch"
@@ -89,6 +90,7 @@ export function verifyManualMatchSelection(
 
   if (!homeN || !awayN) return rejected("missing_nesine_team");
   if (!homeM || !awayM) return rejected("missing_mackolik_team");
+  if (homeN === awayN || homeM === awayM) return rejected("teams_not_distinct");
   if (!normalizeLabel(nesine.competition ?? "") || !normalizeLabel(mackolik.competition ?? "")) {
     return rejected("missing_competition");
   }
