@@ -39,4 +39,26 @@ describe("match analysis context",()=>{
   expect(r.evidence.mackolikMatchStatistics).toBe(false);
   expect(r.mackolikStatistics).toBeNull();
  });
+ it("does not expose forged accepted statistics with malformed or duplicate rows",()=>{
+  const malformed=buildMatchAnalysisContext(fixture,history,{
+   accepted:true,reason:"statistics_accepted",matchId:"MK-1",
+   statistics:[{key:"shots",value:-1,period:"match"}]
+  },{asOf});
+  expect(malformed.evidence.mackolikMatchStatistics).toBe(false);
+  expect(malformed.mackolikStatistics).toBeNull();
+  const duplicate=buildMatchAnalysisContext(fixture,history,{
+   accepted:true,reason:"statistics_accepted",matchId:"MK-1",
+   statistics:[{key:"shots",value:3,period:"match"},{key:" SHOTS ",value:4,period:"match"}]
+  },{asOf});
+  expect(duplicate.evidence.mackolikMatchStatistics).toBe(false);
+  expect(duplicate.mackolikStatistics).toBeNull();
+ });
+ it("requires a non-empty verified Maçkolik match ID before exposing statistics",()=>{
+  const r=buildMatchAnalysisContext(fixture,history,{
+   accepted:true,reason:"statistics_accepted",matchId:" ",
+   statistics:[{key:"shots",value:3,period:"match"}]
+  },{asOf});
+  expect(r.evidence.mackolikMatchStatistics).toBe(false);
+  expect(r.mackolikStatistics).toBeNull();
+ });
 });
