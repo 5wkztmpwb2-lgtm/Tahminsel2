@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { acceptSelectedMatchStatistics, type SelectedMatchStatistics } from "../src/domain/matches/statistics-acceptance";
+import { verifyManualMatchSelection, type MackolikFixture, type NesineFixture } from "../src/domain/matches/match-identity";
+
+const nesine: NesineFixture = {
+  nesineMatchId: "N-100", homeTeam: "Fenerbahçe", awayTeam: "Galatasaray",
+  competition: "Türkiye Süper Lig", kickoff: "2026-12-10T17:00:00.000Z",
+};
+const mackolik: MackolikFixture = {
+  matchId: "MK-900", homeTeam: "FENERBAHCE", awayTeam: "Galatasaray",
+  competition: "Turkiye Super Lig", kickoff: "2026-12-10T17:04:00.000Z",
+};
+const options = { manualSelectionConfirmed: true };
+const proof = verifyManualMatchSelection(nesine, mackolik, options);
+const payload: SelectedMatchStatistics = {
+  matchId: "MK-900", fixture: mackolik, manuallySelected: true, publiclyAccessible: true,
+  statistics: [{ key: "shots_on_target", value: 5, period: "match" }],
+};
+
+describe("Maçkolik selected statistics acceptance", () => {
+  it("accepts statistics only for the verified, manually selected public match", () => {
+    expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, payload, options))
+      .toMatchObject({ accepted: true, reason: "statistics_accepted", matchId: "MK-900" });
+  });
+  it("rejects an unverified identity proof", () => {
+    expect(acceptSelectedMatchStatistics(nesine, mackolik, { status: "rejected", reason: "home_team_mismatch" }, nesine, payload, options).reason)
+      .toBe("identity_not_verified");
+  });
+  it("requires explicit manual selection and public accessibility", () => {
+    expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, { ...payload, manuallySelected: false }, options).reason)
+      .toBe("manual_selection_required");
+    expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, { ...payload, publiclyAccessible: false }, options).reason)
+      .toBe("public_source_required");
+  });
+  it("rejects any ID mismatch", () => {
+    expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, { ...payload, matchId: "MK-901" }, options).reason)
+      .toBe("match_id_mismatch");
+  });
+  it("rejects a changed fixture before attaching statistics", () => {
+    const changed = { ...payload, fixture: { ...mackolik, awayTeam: "Başakşehir" } };
+    expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, changed, options).reason)
+      .toBe("fixture_identity_mismatch");
+  });
+  it("rejects changed Nesine fixture identity", () => {
+    expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, { ...nesine, kickoff: "2026-12-11T17:00:00Z" }, payload, options).reason)
+      .toBe("fixture_identity_mismatch");
+  });
+  it("rejects empty, non-finite or malformed statistics", () => {
+    expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, { ...payload, statistics: [] }, options).reason)
+      .toBe("invalid_statistics");
+    expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, { ...payload, statistics: [{ key: "shots", value: Number.NaN, period: "match" }] }, options).reason)
+      .toBe("invalid_statistics");
+  });
+});
