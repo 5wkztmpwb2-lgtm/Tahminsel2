@@ -72,8 +72,8 @@ describe("Nesine row adapter",()=>{
 
   it("rejects every duplicate market/outcome/line quote instead of selecting or averaging a price", () => {
     const result = normalizeNesineMarketRows([
-      { bookmaker: "nesine", marketName: "Toplam Gol", selectionName: "Üst", line: 2.5, decimalOdds: 1.85, available: true },
-      { bookmaker: "nesine", marketName: "Toplam Gol", selectionName: "Üst", line: 2.5, decimalOdds: 1.92, available: true },
+      { bookmaker: "nesine", marketName: "Toplam Gol 2,5", selectionName: "Üst", line: 2.5, decimalOdds: 1.85, available: true },
+      { bookmaker: "nesine", marketName: "Toplam Gol 2,5", selectionName: "Üst", line: 2.5, decimalOdds: 1.92, available: true },
     ], mappings, catalog);
     expect(result.accepted).toHaveLength(0);
     expect(result.rejected.filter(item => item.reason === "duplicate_nesine_quote_identity")).toHaveLength(2);

@@ -19,8 +19,6 @@ export interface RawNesineMarketRow {
 export interface NormalizedNesineQuote {
   quote: NesineMarketQuote;
   decimalOdds: number;
-  /** Original provider row index, retained for deterministic conflict reporting. */
-  sourceRowIndex: number;
 }
 export interface RejectedNesineRow {
   index: number;
@@ -42,6 +40,7 @@ export function normalizeNesineMarketRows(
 ): NesineNormalizationResult {
   const accepted: NormalizedNesineQuote[] = [];
   const rejected: RejectedNesineRow[] = [];
+  const sourceIndexes = new Map<NormalizedNesineQuote, number>();
   if (!Array.isArray(rows) || !Array.isArray(mappings) || !Array.isArray(catalog)) {
     return { accepted, rejected: [{ index: -1, reason: "malformed_adapter_input" }] };
   }
@@ -127,8 +126,7 @@ export function normalizeNesineMarketRows(
       rejected.push({ index, reason: "line_policy_mismatch" });
       return;
     }
-    accepted.push({
-      sourceRowIndex: index,
+    const normalizedItem: NormalizedNesineQuote = {
       quote: {
         marketId: mapping.marketId,
         selectionId: mapping.selectionId,
@@ -141,7 +139,9 @@ export function normalizeNesineMarketRows(
         ...(mapping.secondHalfLine === undefined ? {} : { secondHalfLine: mapping.secondHalfLine }),
       },
       decimalOdds: row.decimalOdds,
-    });
+    };
+    accepted.push(normalizedItem);
+    sourceIndexes.set(normalizedItem, index);
   });
 
   // A single Nesine market/outcome/line identity must have one unambiguous price.
@@ -165,11 +165,12 @@ export function normalizeNesineMarketRows(
   for (const group of grouped.values()) {
     if (group.length > 1) {
       for (const item of group) {
-        conflictedRows.add(item.sourceRowIndex);
-        rejected.push({ index: item.sourceRowIndex, reason: "duplicate_nesine_quote_identity" });
+        const sourceRowIndex = sourceIndexes.get(item) ?? -1;
+        conflictedRows.add(sourceRowIndex);
+        rejected.push({ index: sourceRowIndex, reason: "duplicate_nesine_quote_identity" });
       }
     }
   }
-  const unambiguousAccepted = accepted.filter(item => !conflictedRows.has(item.sourceRowIndex));
+  const unambiguousAccepted = accepted.filter(item => !conflictedRows.has(sourceIndexes.get(item) ?? -1));
   return { accepted: unambiguousAccepted, rejected };
 }
