@@ -28,6 +28,8 @@ function probabilityFor(item: MarketReadiness, model: GoalProbabilityModel): num
       return id === "1x" ? model.fullTime.homeWin + model.fullTime.draw
         : id === "x2" ? model.fullTime.draw + model.fullTime.awayWin
         : id === "12" ? model.fullTime.homeWin + model.fullTime.awayWin : null;
+    case "total-goals-range":
+      return model.fullTime.goalRanges[id as keyof typeof model.fullTime.goalRanges] ?? null;
     case "both-teams-to-score":
       return id === "yes" ? model.fullTime.bttsYes : id === "no" ? model.fullTime.bttsNo : null;
     case "first-half-result":
