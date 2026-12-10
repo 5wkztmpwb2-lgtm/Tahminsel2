@@ -1,18 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import { loadStatisticsForClickedNesineMatch, type MackolikPublicMatchSource } from "../src/domain/matches/selected-match-statistics.js";
 import type { MackolikFixture, NesineFixture } from "../src/domain/matches/match-identity.js";
+import { createMackolikPublicMatchSource } from "../src/domain/matches/mackolik-public-source.js";
 
 const nesine: NesineFixture = {
   nesineMatchId: "nesine-1",
-  homeTeam: "Manchester City",
-  awayTeam: "Sunderland",
+  homeTeam: "Home FC",
+  awayTeam: "Away FC",
   competition: "Premier League",
   kickoff: "2026-12-10T18:00:00.000Z",
 };
 const mackolik: MackolikFixture = {
   matchId: "mackolik-123",
-  homeTeam: "Manchester City",
-  awayTeam: "Sunderland",
+  homeTeam: "Home FC",
+  awayTeam: "Away FC",
   competition: "Premier League",
   kickoff: "2026-12-10T18:02:00.000Z",
 };
@@ -68,5 +69,51 @@ describe("loadStatisticsForClickedNesineMatch", () => {
     const result = await loadStatisticsForClickedNesineMatch(nesine, true, adapter);
     expect(result).toEqual({ status: "rejected", reason: "statistics_not_public" });
     expect(adapter.fetchFixture).not.toHaveBeenCalled();
+  });
+});
+
+describe("createMackolikPublicMatchSource", () => {
+  it("looks up only the selected match's date and returns the public fixture ID", async () => {
+    const row = Array(37).fill(null) as unknown[];
+    row[0] = "mackolik-777";
+    row[2] = "Home FC";
+    row[4] = "Away FC";
+    row[16] = "21:00";
+    row[35] = "10/12/2026";
+    row[36] = [null, "England", null, "Premier League"];
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ m: [row] }),
+    })) as unknown as typeof fetch;
+    const adapter = createMackolikPublicMatchSource({
+      fetchImpl,
+      now: () => new Date("2026-12-10T10:00:00.000Z"),
+    });
+    const candidates = await adapter.findFixturesForSelectedNesineMatch(nesine);
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0].matchId).toBe("mackolik-777");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const refreshed = await adapter.fetchFixture("mackolik-777");
+    expect(refreshed?.matchId).toBe("mackolik-777");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not invent detailed statistics absent from the public fixture feed", async () => {
+    const row = Array(37).fill(null) as unknown[];
+    row[0] = "mackolik-778";
+    row[2] = "Home FC";
+    row[4] = "Away FC";
+    row[16] = "21:00";
+    row[35] = "10/12/2026";
+    row[36] = [null, "England", null, "Premier League"];
+    const adapter = createMackolikPublicMatchSource({
+      fetchImpl: vi.fn(async () => ({ ok: true, json: async () => ({ m: [row] }) })) as unknown as typeof fetch,
+      now: () => new Date("2026-12-10T10:00:00.000Z"),
+    });
+    await adapter.findFixturesForSelectedNesineMatch(nesine);
+    await expect(adapter.fetchStatistics("mackolik-778")).resolves.toEqual({
+      publiclyAccessible: false,
+      statistics: [],
+    });
   });
 });
