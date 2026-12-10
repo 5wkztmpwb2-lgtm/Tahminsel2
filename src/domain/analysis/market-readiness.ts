@@ -134,16 +134,22 @@ export function evaluateMarketReadiness(
     const requiredCount = requirement.minimumStatisticCount ?? requirement.mackolikStatisticKeys.length;
     const countInsufficient = availableStats.size < requiredCount;
 
-    const seenQuotes = new Set<string>();
-    for (const quote of marketQuotes) {
+    const quoteIdentity = (quote: NesineMarketQuote): string => {
       const selectionId = typeof quote.selectionId === "string" ? quote.selectionId : "";
       const lineKey = quote.line === undefined ? "no-line" : String(quote.line);
       const thresholdKey = quote.threshold === undefined ? "no-threshold" : String(quote.threshold);
       const halvesKey = quote.firstHalfLine === undefined && quote.secondHalfLine === undefined
         ? "no-halves" : String(quote.firstHalfLine) + "/" + String(quote.secondHalfLine);
-      const identity = selectionId + "|" + lineKey + "|" + thresholdKey + "|" + halvesKey;
-      const duplicate = seenQuotes.has(identity);
-      seenQuotes.add(identity);
+      return selectionId + "|" + lineKey + "|" + thresholdKey + "|" + halvesKey;
+    };
+    const quoteIdentityCounts = new Map<string, number>();
+    for (const quote of marketQuotes) {
+      const identity = quoteIdentity(quote);
+      quoteIdentityCounts.set(identity, (quoteIdentityCounts.get(identity) ?? 0) + 1);
+    }
+    for (const quote of marketQuotes) {
+      const selectionId = typeof quote.selectionId === "string" ? quote.selectionId : "";
+      const duplicate = (quoteIdentityCounts.get(quoteIdentity(quote)) ?? 0) > 1;
       const lineValid = quote.line === undefined
         ? market.linePolicy !== "european_half"
         : europeanHalfLine(quote.line) &&

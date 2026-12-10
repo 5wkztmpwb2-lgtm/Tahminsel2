@@ -20,7 +20,10 @@ describe("market evidence readiness",()=>{
  });
  it("rejects unverified quotes and duplicate selection/line identities",()=>{
   expect(evaluateMarketReadiness(context,[market],req,[{...quote,mappingVerified:false}])[0]?.status).toBe("unavailable");
-  expect(evaluateMarketReadiness(context,[market],req,[quote,quote]).every(row=>row.status==="unavailable")).toBe(true);
+  const duplicateRows=evaluateMarketReadiness(context,[market],req,[quote,quote]);
+  expect(duplicateRows).toHaveLength(2);
+  expect(duplicateRows.every(row=>row.status==="unavailable" && row.reason==="duplicate_selection_line_quote")).toBe(true);
+  expect(evaluateMarketReadiness(context,[market],req,[quote,{...quote}]).every(row=>row.status==="unavailable")).toBe(true);
  });
  it("requires exact Maçkolik statistic keys when a contract declares them",()=>{
   const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:[],mackolikStatisticKeys:["shots_on_target"]}];
