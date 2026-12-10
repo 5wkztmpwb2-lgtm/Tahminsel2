@@ -51,7 +51,8 @@ function normalizeLabel(value: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .trim()
     .replace(/\s+/g, " ")
-    .toLocaleLowerCase("tr-TR");
+    .toLocaleLowerCase("tr-TR")
+    .replace(/ı/g, "i");
 }
 
 function parseKickoff(value: string): number | null {
