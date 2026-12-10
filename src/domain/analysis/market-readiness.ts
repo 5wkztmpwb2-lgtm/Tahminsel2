@@ -175,6 +175,9 @@ export function evaluateMarketReadiness(
         ).length
       : 0;
     const countInsufficient = availableCountInRequiredPeriod < requiredCount;
+    const statisticEvidenceMissing = requirement.minimumStatisticCount === undefined
+      ? missingMackolikStatisticKeys.length > 0
+      : countInsufficient;
 
     const quoteIdentity = (quote: NesineMarketQuote): string => {
       const selectionId = typeof quote.selectionId === "string" ? quote.selectionId : "";
@@ -236,7 +239,7 @@ export function evaluateMarketReadiness(
         });
         continue;
       }
-      if (missingHistoricalEvidence.length || missingMackolikStatisticKeys.length || countInsufficient) {
+      if (missingHistoricalEvidence.length || statisticEvidenceMissing) {
         results.push({
           marketId: market.id, selectionId, status: "insufficient_data",
           reason: "required_evidence_missing", missingHistoricalEvidence,
