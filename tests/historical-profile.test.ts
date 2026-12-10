@@ -22,6 +22,8 @@ describe("historical team profile",()=>{
   expect(r.teamProfile?.overall.xgForPerMatch).toBe(1.5);
   expect(r.teamProfile?.overall.xgMatches).toBe(2);
   expect(r.teamProfile?.home.averageOpponentStrength).toBe(70);
+  expect(r.teamProfile?.home.opponentStrengthMatches).toBe(1);
+  expect(r.teamProfile?.overall.opponentStrengthMatches).toBe(2);
   expect(r.teamProfile?.away.secondHalfGoalsForPerMatch).toBe(0);
   expect(r.teamProfile?.evidenceMatchIds).toEqual(["3","2","1"]);
   expect(r.leagueBaseline?.matches).toBe(4);
