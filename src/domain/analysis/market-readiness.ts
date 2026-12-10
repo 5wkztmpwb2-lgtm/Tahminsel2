@@ -85,6 +85,12 @@ function historicalFieldAvailable(context: MatchAnalysisContext, field: Historic
     case "opponent_strength":
       return Boolean(
         home?.overall && away?.overall &&
+        Number.isFinite(home.overall.matches) && home.overall.matches > 0 &&
+        Number.isInteger(home.overall.opponentStrengthMatches) &&
+        home.overall.opponentStrengthMatches === home.overall.matches &&
+        Number.isFinite(away.overall.matches) && away.overall.matches > 0 &&
+        Number.isInteger(away.overall.opponentStrengthMatches) &&
+        away.overall.opponentStrengthMatches === away.overall.matches &&
         Number.isFinite(home.overall.averageOpponentStrength) &&
         home.overall.averageOpponentStrength! >= 0 && home.overall.averageOpponentStrength! <= 100 &&
         Number.isFinite(away.overall.averageOpponentStrength) &&
