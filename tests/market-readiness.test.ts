@@ -15,6 +15,11 @@ describe("market evidence readiness",()=>{
  it("opens an outcome only with an explicit contract and verified Nesine quote",()=>{
   expect(evaluateMarketReadiness(context,[market],req,[quote])[0]?.status).toBe("ready");
  });
+ it("preserves the exact source price on a ready market outcome",()=>{
+  const priced=evaluateMarketReadiness(context,[market],req,[{...quote,decimalOdds:1.87}])[0]!;
+  expect(priced.status).toBe("ready");
+  expect(priced.decimalOdds).toBe(1.87);
+ });
  it("fails closed when the market evidence contract is absent",()=>{
   expect(evaluateMarketReadiness(context,[market],[],[quote])[0]?.status).toBe("invalid_requirement");
  });
