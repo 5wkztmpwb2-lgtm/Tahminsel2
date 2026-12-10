@@ -30,6 +30,8 @@ export interface GoalsAndResultEvidence {
     secondHalfGoalsFor: number | null;
     xgFor: number | null;
   } | null;
+  homeVenue?: { matches: number; goalsFor: number | null; goalsAgainst: number | null } | null;
+  awayVenue?: { matches: number; goalsFor: number | null; goalsAgainst: number | null } | null;
   league: {
     goalsPerMatch: number | null;
     firstHalfGoalsPerMatch: number | null;
@@ -85,6 +87,8 @@ export function runGoalsAndResultBot(context: MatchAnalysisContext): ExpertBotRe
       secondHalfGoalsFor: numberOrNull(away.overall.secondHalfGoalsForPerMatch),
       xgFor: numberOrNull(away.overall.xgForPerMatch),
     } : null,
+    homeVenue: home?.home ? { matches: home.home.matches, goalsFor: numberOrNull(home.home.goalsForPerMatch), goalsAgainst: numberOrNull(home.home.goalsAgainstPerMatch) } : null,
+    awayVenue: away?.away ? { matches: away.away.matches, goalsFor: numberOrNull(away.away.goalsForPerMatch), goalsAgainst: numberOrNull(away.away.goalsAgainstPerMatch) } : null,
     league: home?.leagueBaseline ? {
       goalsPerMatch: numberOrNull(home.leagueBaseline.goalsPerMatch),
       firstHalfGoalsPerMatch: numberOrNull(home.leagueBaseline.firstHalfGoalsPerMatch),
