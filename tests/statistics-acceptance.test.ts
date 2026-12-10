@@ -55,6 +55,11 @@ describe("Maçkolik selected statistics acceptance", () => {
     expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, { ...payload, fixture: { ...mackolik, matchId: 5 } } as unknown as SelectedMatchStatistics, options).reason)
       .toBe("match_id_mismatch");
   });
+  it("trims accepted statistic keys before exposing evidence", () => {
+    const padded = { ...payload, statistics: [{ key: "  shots_on_target  ", value: 5, period: "match" as const }] };
+    expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, padded, options).statistics)
+      .toEqual([{ key: "shots_on_target", value: 5, period: "match" }]);
+  });
   it("rejects empty, non-finite or malformed statistics", () => {
     expect(acceptSelectedMatchStatistics(nesine, mackolik, proof, nesine, { ...payload, statistics: [] }, options).reason)
       .toBe("invalid_statistics");
