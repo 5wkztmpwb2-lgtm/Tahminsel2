@@ -16,9 +16,16 @@ describe("match analysis context",()=>{
   expect(r.awayHistory.teamProfile?.overall.matches).toBe(3);
   expect(r.evidence.fullTimeGoals).toBe(true);
   expect(r.evidence.firstHalfGoals).toBe(true);
-  expect(r.evidence.expectedGoals).toBe(true);
+  expect(r.evidence.expectedGoals).toBe(false);
   expect(r.evidence.mackolikMatchStatistics).toBe(false);
   expect(r.mackolikStatistics).toBeNull();
+ });
+ it("enables xG evidence only when every sampled match has xG for both teams",()=>{
+  const completeXg=history.map(row=>({...row,homeXg:row.homeXg ?? 1.0,awayXg:row.awayXg ?? 1.0}));
+  const r=buildMatchAnalysisContext(fixture,completeXg,null,{asOf});
+  expect(r.evidence.expectedGoals).toBe(true);
+  const partial=buildMatchAnalysisContext(fixture,history,null,{asOf});
+  expect(partial.evidence.expectedGoals).toBe(false);
  });
  it("marks a one-sided historical sample partial, not ready",()=>{
   const r=buildMatchAnalysisContext(fixture,history.filter(x=>x.homeTeam==="Alpha"),null,{asOf});
