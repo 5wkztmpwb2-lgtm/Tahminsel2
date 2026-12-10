@@ -1,6 +1,6 @@
 import type { CanonicalMarket, SourceMarketLabel } from "./types.js";
 import { BettingMappingRegistry } from "./mapping-registry.js";
-import { normalizeDynamicThreshold, normalizeEuropeanHalfLine } from "./normalize.js";
+import { normalizeDynamicThreshold, normalizeEuropeanHalfLine, normalizeEuropeanHandicapLine } from "./normalize.js";
 import type { NesineMarketQuote } from "../analysis/market-readiness.js";
 
 export interface RawNesineMarketRow {
@@ -75,9 +75,11 @@ export function normalizeNesineMarketRows(
         mapping.marketId === item.id));
     let line: number | undefined;
     if (row.line !== undefined) {
-      const parsed = normalizeEuropeanHalfLine(row.line);
+      // Parse exact integer/half-point candidates first; the canonical market
+      // policy is enforced by the mapping registry. Quarter lines never pass.
+      const parsed = normalizeEuropeanHalfLine(row.line) ?? normalizeEuropeanHandicapLine(row.line);
       if (parsed === null) {
-        rejected.push({ index, reason: "invalid_european_half_line" });
+        rejected.push({ index, reason: "invalid_european_line" });
         return;
       }
       line = parsed;
