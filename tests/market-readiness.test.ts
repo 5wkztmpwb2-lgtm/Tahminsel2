@@ -162,8 +162,8 @@ describe("market evidence readiness",()=>{
  it("rejects impossible negative and out-of-range historical evidence values",()=>{
   const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["opponent_strength"],mackolikStatisticKeys:[]}];
   const invalidStrength={...context,
-    homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,overall:{...context.homeHistory.teamProfile.overall,averageOpponentStrength:-1}}},
-    awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,overall:{...context.awayHistory.teamProfile.overall,averageOpponentStrength:101}}}
+    homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,overall:{...context.homeHistory.teamProfile.overall,averageOpponentStrength:-1,opponentStrengthMatches:context.homeHistory.teamProfile.overall.matches}}},
+    awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,overall:{...context.awayHistory.teamProfile.overall,averageOpponentStrength:101,opponentStrengthMatches:context.awayHistory.teamProfile.overall.matches}}}
   } as unknown as MatchAnalysisContext;
   expect(evaluateMarketReadiness(invalidStrength,[market],needs,[quote])[0]?.status).toBe("insufficient_data");
   const invalidBaseline={...context,
@@ -188,10 +188,18 @@ describe("market evidence readiness",()=>{
   const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["opponent_strength"],mackolikStatisticKeys:[]}];
   expect(evaluateMarketReadiness(context,[market],needs,[quote])[0]?.status).toBe("insufficient_data");
   const measured={...context,
-    homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,overall:{...context.homeHistory.teamProfile.overall,averageOpponentStrength:62}}},
-    awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,overall:{...context.awayHistory.teamProfile.overall,averageOpponentStrength:58}}}
+    homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,overall:{...context.homeHistory.teamProfile.overall,averageOpponentStrength:62,opponentStrengthMatches:context.homeHistory.teamProfile.overall.matches}}},
+    awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,overall:{...context.awayHistory.teamProfile.overall,averageOpponentStrength:58,opponentStrengthMatches:context.awayHistory.teamProfile.overall.matches}}}
   } as unknown as MatchAnalysisContext;
   expect(evaluateMarketReadiness(measured,[market],needs,[quote])[0]?.status).toBe("ready");
+ });
+ it("blocks opponent-strength evidence when its sample does not cover every historical match",()=>{
+  const sparse={...context,
+   homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,overall:{...context.homeHistory.teamProfile.overall,averageOpponentStrength:62,opponentStrengthMatches:1}}},
+   awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,overall:{...context.awayHistory.teamProfile.overall,averageOpponentStrength:58,opponentStrengthMatches:context.awayHistory.teamProfile.overall.matches}}}
+  } as unknown as MatchAnalysisContext;
+  const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["opponent_strength"],mackolikStatisticKeys:[]}];
+  expect(evaluateMarketReadiness(sparse,[market],needs,[quote])[0]?.status).toBe("insufficient_data");
  });
  it("blocks markets when the matching league-period baseline is absent",()=>{
   const noFullTimeBaseline={...context,homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:null}}}} as unknown as MatchAnalysisContext;
