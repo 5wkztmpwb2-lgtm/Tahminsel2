@@ -8,7 +8,7 @@ const market:CanonicalMarket={id:"total-goals",family:"goals",labelTr:"Toplam Go
  {id:"over",labelTr:"Üst",verification:"verified",evidence:[evidence]},
  {id:"under",labelTr:"Alt",verification:"verified",evidence:[evidence]},
 ]};
-const context={fixture:{matchId:"m1",competition:"League",kickoff:"2026-12-20T18:00:00Z",homeTeam:"A",awayTeam:"B"},status:"ready",reason:"ok",homeHistory:{status:"ready",reason:"ok",teamProfile:{team:"A",competition:"League",overall:{matches:5,firstHalfGoalsForPerMatch:1,secondHalfGoalsForPerMatch:1,xgForPerMatch:1.2},home:{matches:3},away:{matches:2},leagueBaseline:{matches:20}}},awayHistory:{status:"ready",reason:"ok",teamProfile:{team:"B",competition:"League",overall:{matches:5,firstHalfGoalsForPerMatch:1,secondHalfGoalsForPerMatch:1,xgForPerMatch:1.1},home:{matches:2},away:{matches:3},leagueBaseline:{matches:20}}},evidence:{fullTimeGoals:true,firstHalfGoals:true,secondHalfGoals:true,expectedGoals:true,mackolikMatchStatistics:false},mackolikStatistics:null} as unknown as MatchAnalysisContext;
+const context={fixture:{matchId:"m1",competition:"League",kickoff:"2026-12-20T18:00:00Z",homeTeam:"A",awayTeam:"B"},status:"ready",reason:"ok",homeHistory:{status:"ready",reason:"ok",teamProfile:{team:"A",competition:"League",overall:{matches:5,firstHalfGoalsForPerMatch:1,secondHalfGoalsForPerMatch:1,xgForPerMatch:1.2},home:{matches:3},away:{matches:2},leagueBaseline:{matches:20,goalsPerMatch:2.6,firstHalfGoalsPerMatch:1.1,secondHalfGoalsPerMatch:1.5}}},awayHistory:{status:"ready",reason:"ok",teamProfile:{team:"B",competition:"League",overall:{matches:5,firstHalfGoalsForPerMatch:1,secondHalfGoalsForPerMatch:1,xgForPerMatch:1.1},home:{matches:2},away:{matches:3},leagueBaseline:{matches:20}}},evidence:{fullTimeGoals:true,firstHalfGoals:true,secondHalfGoals:true,expectedGoals:true,mackolikMatchStatistics:false},mackolikStatistics:null} as unknown as MatchAnalysisContext;
 const req:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["full_time_goals","first_half_goals"],mackolikStatisticKeys:[]}];
 const quote={marketId:"total-goals",selectionId:"over",bookmaker:"nesine" as const,available:true,mappingVerified:true,line:2.5};
 describe("market evidence readiness",()=>{
@@ -159,6 +159,13 @@ describe("market evidence readiness",()=>{
   expect(evaluateMarketReadiness(context,null as unknown as CanonicalMarket[],req,[quote])).toEqual([]);
  });
 
+ it("blocks markets when the matching league-period baseline is absent",()=>{
+  const noFullTimeBaseline={...context,homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:null}}}} as unknown as MatchAnalysisContext;
+  expect(evaluateMarketReadiness(noFullTimeBaseline,[market],[{...req[0]!,historical:["league_baseline"]}],[quote])[0]?.status).toBe("insufficient_data");
+  const firstHalfRequirement:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["league_first_half_baseline"],mackolikStatisticKeys:[]}];
+  const noFirstHalfBaseline={...context,awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:2.5,firstHalfGoalsPerMatch:null,secondHalfGoalsPerMatch:1.2}}}} as unknown as MatchAnalysisContext;
+  expect(evaluateMarketReadiness(noFirstHalfBaseline,[market],firstHalfRequirement,[quote])[0]?.status).toBe("insufficient_data");
+ });
  it("fails closed when analysis context or nested requirement records are malformed",()=>{
   const withoutContext=evaluateMarketReadiness(null as unknown as MatchAnalysisContext,[market],req,[quote]);
   expect(withoutContext[0]?.status).toBe("insufficient_data");
