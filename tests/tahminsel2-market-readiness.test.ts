@@ -67,6 +67,29 @@ describe("Tahminsel2 market readiness integration", () => {
     expect(blocked.every(row => row.status === "invalid_requirement")).toBe(true);
   });
 
+  it("does not let generic Maçkolik statistics unlock uncontracted statistical markets", () => {
+    const withGenericStatistics = {
+      ...context,
+      evidence: { ...context.evidence, mackolikMatchStatistics: true },
+      mackolikStatistics: {
+        accepted: true,
+        reason: "statistics_accepted",
+        matchId: "mackolik-verified-1",
+        statistics: [{ key: "shots", value: 9, period: "match" }],
+      },
+    } as unknown as MatchAnalysisContext;
+    const result = evaluateTahminsel2MarketReadiness(withGenericStatistics, []);
+    const statisticalMarkets = TAHMINSEL2_MARKET_CATALOG.filter(market =>
+      ["corners", "cards", "offsides", "shots", "throw_ins", "fouls", "passes", "possession", "team_stats"].includes(market.family)
+    );
+    const rows = result.filter(row => statisticalMarkets.some(market => market.id === row.marketId));
+    expect(rows).toHaveLength(statisticalMarkets.length);
+    expect(rows.every(row =>
+      row.status === "invalid_requirement" &&
+      row.reason === "market_requirement_missing_or_ambiguous"
+    )).toBe(true);
+  });
+
   it("never marks a market ready without an explicit verified Nesine quote", () => {
     const result = evaluateTahminsel2MarketReadiness(context, []);
     expect(result.every(row => row.status !== "ready")).toBe(true);
