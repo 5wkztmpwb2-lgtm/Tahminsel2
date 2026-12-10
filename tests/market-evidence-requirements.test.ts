@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getHistoricalGoalMarketRequirements, HISTORICAL_GOAL_MARKET_IDS } from "../src/domain/analysis/market-evidence-requirements.js";
+import { INITIAL_MARKET_CATALOG } from "../src/domain/bets/catalog.js";
+import { TAHMINSEL2_MARKET_CATALOG } from "../src/domain/bets/tahminsel2-catalog.js";
 
 describe("explicit historical market requirements",()=>{
  it("returns contracts only for reviewed exact goal-market IDs",()=>{
@@ -13,6 +15,13 @@ describe("explicit historical market requirements",()=>{
  });
  it("keeps requirements unique and stable",()=>{
   expect(new Set(HISTORICAL_GOAL_MARKET_IDS).size).toBe(HISTORICAL_GOAL_MARKET_IDS.length);
+ });
+ it("maps every reviewed requirement to an exact canonical catalog ID",()=>{
+  const catalogIds=new Set(INITIAL_MARKET_CATALOG.map(market=>market.id));
+  expect(HISTORICAL_GOAL_MARKET_IDS.filter(id=>!catalogIds.has(id))).toEqual([]);
+ });
+ it("never publishes player markets in the personal Tahminsel2 catalog",()=>{
+  expect(TAHMINSEL2_MARKET_CATALOG.some(market=>market.family==="player_stats")).toBe(false);
  });
  it("restricts every declared European goal-total contract to the four approved values",()=>{
   const ids=[
