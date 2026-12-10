@@ -58,6 +58,17 @@ describe("market probability and Nesine price comparison", () => {
     expect(result.predictions[0]?.expectedReturnPerUnit).toBeCloseTo(result.predictions[0]!.modelProbability * 2.4 - 1, 8);
   });
 
+  it("keeps which-team-scores outcomes mutually exhaustive", () => {
+    const result = evaluateMarketPredictions([
+      ready("which-team-scores", "home-only"),
+      ready("which-team-scores", "away-only"),
+      ready("which-team-scores", "both"),
+      ready("which-team-scores", "none"),
+    ], model);
+    expect(result.predictions).toHaveLength(4);
+    expect(result.predictions.reduce((sum, item) => sum + item.modelProbability, 0)).toBeCloseTo(1, 3);
+  });
+
   it("withholds unmodeled markets and odds that are absent", () => {
     const result = evaluateMarketPredictions([
       ready("first-half-result", "1", 2.1),
