@@ -56,6 +56,7 @@ describe("Tahminsel2 market readiness integration", () => {
     const blocked = evaluateTahminsel2MarketReadiness(context, []).filter(row =>
       ["match-score", "first-half-score", "winning-margin", "team-to-qualify", "penalty-shootout-winner"].includes(row.marketId)
     );
+    expect(blocked).toHaveLength(5);
     expect(blocked.every(row => row.status === "invalid_requirement")).toBe(true);
   });
 
