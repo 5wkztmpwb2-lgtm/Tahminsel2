@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TAHMINSEL2_MARKET_CATALOG } from "../src/domain/bets/tahminsel2-catalog.js";
+import { getHistoricalGoalMarketRequirements } from "../src/domain/analysis/market-evidence-requirements.js";
 import { INITIAL_MARKET_CATALOG } from "../src/domain/bets/catalog.js";
 import { evaluateTahminsel2MarketReadiness } from "../src/domain/analysis/tahminsel2-market-readiness.js";
 import type { MatchAnalysisContext } from "../src/domain/analysis/match-analysis-context.js";
@@ -25,6 +26,22 @@ describe("Tahminsel2 market readiness integration", () => {
     const unsupported = result.filter(row => row.reason === "market_requirement_missing_or_ambiguous");
     expect(unsupported.length).toBeGreaterThan(0);
     expect(unsupported.every(row => row.status === "invalid_requirement")).toBe(true);
+  });
+
+
+  it("accounts for every public market as contracted or explicitly blocked", () => {
+    const catalogIds = TAHMINSEL2_MARKET_CATALOG.map(market => market.id);
+    const contractIds = getHistoricalGoalMarketRequirements(catalogIds).map(row => row.marketId);
+    const expectedBlockedIds = catalogIds.filter(id => !contractIds.includes(id)).sort();
+    const actualBlockedIds = evaluateTahminsel2MarketReadiness(context, [])
+      .filter(row => row.status === "invalid_requirement")
+      .map(row => row.marketId)
+      .sort();
+
+    expect(new Set(contractIds).size).toBe(contractIds.length);
+    expect(actualBlockedIds).toEqual(expectedBlockedIds);
+    expect(evaluateTahminsel2MarketReadiness(context, []).map(row => row.marketId).sort())
+      .toEqual([...catalogIds].sort());
   });
 
   it("never marks a market ready without an explicit verified Nesine quote", () => {
