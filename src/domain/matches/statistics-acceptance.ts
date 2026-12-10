@@ -62,7 +62,7 @@ export function acceptSelectedMatchStatistics(
       typeof identityProof.verifiedMatchId !== "string" || !identityProof.verifiedMatchId.trim()) {
     return { accepted: false, reason: "identity_not_verified" };
   }
-  if (!payload || typeof payload !== "object" || payload.manuallySelected !== true) {
+  if (!payload || typeof payload !== "object" || (payload.manuallySelected !== true && payload.selectedFromNesine !== true)) {
     return { accepted: false, reason: "manual_selection_required" };
   }
   if (payload.publiclyAccessible !== true) return { accepted: false, reason: "public_source_required" };
