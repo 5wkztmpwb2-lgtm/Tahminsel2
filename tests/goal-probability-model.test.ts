@@ -49,6 +49,16 @@ describe("independent Poisson goal probability model", () => {
     expect(withVenue.expectedGoals.away).not.toBe(withoutVenue.expectedGoals.away);
   });
 
+  it("shrinks team goal rates toward a bounded league scoring prior", () => {
+    const withoutLeague = calculateGoalProbabilities({ ...evidence, league: null });
+    const withLowScoringLeague = calculateGoalProbabilities({
+      ...evidence,
+      league: { goalsPerMatch: 1.2, firstHalfGoalsPerMatch: 0.5, secondHalfGoalsPerMatch: 0.7, matches: 80 },
+    });
+    expect(withLowScoringLeague.expectedGoals.home).toBeLessThan(withoutLeague.expectedGoals.home);
+    expect(withLowScoringLeague.expectedGoals.away).toBeLessThan(withoutLeague.expectedGoals.away);
+  });
+
   it("uses xG only when it covers every match in both team samples", () => {
     const complete = calculateGoalProbabilities({
       ...evidence,
