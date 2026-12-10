@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { evaluateMarketPredictions } from "../src/domain/engines/market-prediction-engine.js";
+import { calculateGoalProbabilities } from "../src/domain/engines/goal-probability-model.js";
+import type { GoalsAndResultEvidence } from "../src/domain/engines/expert-bots.js";
+import type { MarketReadiness } from "../src/domain/analysis/market-readiness.js";
+
+const model = calculateGoalProbabilities({
+  home: { matches: 8, goalsFor: 1.75, goalsAgainst: 0.875, firstHalfGoalsFor: 0.75, secondHalfGoalsFor: 1, xgFor: 1.6 },
+  away: { matches: 8, goalsFor: 1.125, goalsAgainst: 1.5, firstHalfGoalsFor: 0.375, secondHalfGoalsFor: 0.75, xgFor: 1.1 },
+  league: { goalsPerMatch: 2.7, firstHalfGoalsPerMatch: 1.1, secondHalfGoalsPerMatch: 1.6, matches: 100 },
+} satisfies GoalsAndResultEvidence);
+
+const ready = (marketId: string, selectionId: string, decimalOdds = 2, line?: number): MarketReadiness => ({
+  marketId, selectionId, status: "ready", reason: "test",
+  missingHistoricalEvidence: [], missingMackolikStatisticKeys: [], decimalOdds,
+  ...(line === undefined ? {} : { line }),
+});
+
+describe("market probability and Nesine price comparison", () => {
+  it("prices only supported result, double-chance, BTTS and European goal-line outcomes", () => {
+    const result = evaluateMarketPredictions([
+      ready("match-result", "1", 2.4),
+      ready("match-result", "X", 3.1),
+      ready("double-chance", "1x", 1.4),
+      ready("both-teams-to-score", "yes", 1.8),
+      ready("total-goals-over-under", "over", 1.9, 2.5),
+      ready("first-half-goals-over-under", "under", 1.7, 1.5),
+      ready("second-half-goals-over-under", "over", 2.1, 0.5),
+    ], model);
+    expect(result.predictions).toHaveLength(7);
+    expect(result.predictions.every(item => item.modelProbability >= 0 && item.modelProbability <= 1)).toBe(true);
+    expect(result.predictions[0]?.impliedProbability).toBeCloseTo(1 / 2.4, 8);
+    expect(result.predictions[0]?.expectedReturnPerUnit).toBeCloseTo(result.predictions[0]!.modelProbability * 2.4 - 1, 8);
+  });
+
+  it("withholds unmodeled markets and odds that are absent", () => {
+    const result = evaluateMarketPredictions([
+      ready("first-half-result", "1", 2.1),
+      { ...ready("match-result", "1"), decimalOdds: undefined },
+    ], model);
+    expect(result.predictions).toHaveLength(0);
+    expect(result.withheld.map(item => item.reason)).toEqual([
+      "market_semantics_not_supported_by_current_model",
+      "verified_nesine_decimal_odds_missing",
+    ]);
+  });
+
+  it("never prices blocked or insufficient-data market rows", () => {
+    const result = evaluateMarketPredictions([
+      { ...ready("match-result", "1", 2.2), status: "insufficient_data" },
+      { ...ready("match-result", "2", 2.2), status: "unavailable" },
+    ], model);
+    expect(result.predictions).toHaveLength(0);
+    expect(result.withheld).toHaveLength(0);
+  });
+
+  it("rejects quarter goal lines rather than interpreting Asian lines", () => {
+    const result = evaluateMarketPredictions([
+      ready("total-goals-over-under", "over", 2, 1.75),
+    ], model);
+    expect(result.predictions).toHaveLength(0);
+    expect(result.withheld[0]?.reason).toBe("market_semantics_not_supported_by_current_model");
+  });
+});
