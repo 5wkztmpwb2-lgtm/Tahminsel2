@@ -57,12 +57,14 @@ export function normalizeNesineMarketRows(
       return;
     }
     const rawMarket = catalog.filter(item =>
+      item && typeof item.id === "string" &&
+      typeof item.labelTr === "string" && item.labelTr.trim().length > 0 &&
       item.verification === "verified" &&
-      item.evidence?.some(evidence => evidence.bookmaker === "nesine") &&
-      item.labelTr.length > 0
+      Array.isArray(item.evidence) && item.evidence.some(evidence => evidence?.bookmaker === "nesine")
     );
     const hasLineMarket = rawMarket.some(item => item.linePolicy !== undefined &&
-      mappings.some(mapping => mapping.bookmaker === "nesine" &&
+      mappings.some(mapping => mapping && mapping.bookmaker === "nesine" &&
+        typeof mapping.rawMarketName === "string" &&
         mapping.rawMarketName.trim().toLocaleLowerCase("tr-TR") === row.marketName.trim().toLocaleLowerCase("tr-TR") &&
         mapping.marketId === item.id));
     let line: number | undefined;
@@ -79,7 +81,8 @@ export function normalizeNesineMarketRows(
     }
 
     const matchingMarketIds = [...new Set(mappings
-      .filter(item => item.bookmaker === "nesine" &&
+      .filter(item => item && item.bookmaker === "nesine" &&
+        typeof item.rawMarketName === "string" && typeof item.marketId === "string" &&
         item.rawMarketName.trim().toLocaleLowerCase("tr-TR") === row.marketName.trim().toLocaleLowerCase("tr-TR"))
       .map(item => item.marketId))];
     if (matchingMarketIds.length !== 1) {
