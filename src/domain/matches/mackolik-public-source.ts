@@ -55,13 +55,14 @@ export function createMackolikPublicMatchSource(
   function parse(row: FeedRow): MackolikFixture | null {
     if (!Array.isArray(row) || row.length < 37) return null;
     const matchId = String(row[0] ?? "").trim();
+    const iddaaCode = String(row[14] ?? "").trim();
     const homeTeam = String(row[2] ?? "").trim();
     const awayTeam = String(row[4] ?? "").trim();
     const group = Array.isArray(row[36]) ? row[36] as unknown[] : [];
     const competition = String(group[1] ?? "").trim();
     const date = kickoff(row[35], row[16]);
     if (!matchId || !homeTeam || !awayTeam || !competition || !date) return null;
-    return { matchId, homeTeam, awayTeam, competition, kickoff: date };
+    return { matchId, ...(iddaaCode ? { iddaaCode } : {}), homeTeam, awayTeam, competition, kickoff: date };
   }
 
   async function rowsForDate(date: string, forceRefresh = false): Promise<FeedRow[]> {
