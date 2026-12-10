@@ -40,5 +40,6 @@ describe("Tahminsel2 Nesine pipeline review gate", () => {
   expect(result.normalization.accepted).toHaveLength(0);
   expect(result.normalization.rejected).toHaveLength(1);
   expect(result.readiness.every(item => item.status !== "ready")).toBe(true);
+  expect(result.predictionEligibleOutcomes).toEqual([]);
  });
 });
