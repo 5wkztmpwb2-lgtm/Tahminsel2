@@ -7,6 +7,27 @@ import type { MarketEvidenceRequirement } from "./market-readiness.js";
  * Absence means the market-readiness gate blocks the market.
  */
 const GOAL_MARKET_REQUIREMENTS: Readonly<Record<string, readonly string[]>> = {
+  // Match-result markets use completed-score history, venue splits and
+  // fully-covered opponent-strength observations before they can be assessed.
+  "match-result": ["full_time_goals", "home_away_split", "opponent_strength"],
+  "double-chance": ["full_time_goals", "home_away_split", "opponent_strength"],
+  "draw-no-bet": ["full_time_goals", "home_away_split", "opponent_strength"],
+  "handicap-match-result": ["full_time_goals", "home_away_split", "opponent_strength"],
+  "second-half-result": ["second_half_goals", "home_away_split", "opponent_strength"],
+  "first-half-double-chance": ["first_half_goals", "home_away_split", "opponent_strength"],
+  "second-half-double-chance": ["second_half_goals", "home_away_split", "opponent_strength"],
+  "first-half-score": ["first_half_goals", "league_first_half_baseline"],
+  "match-score": ["full_time_goals", "league_baseline"],
+  "winning-margin": ["full_time_goals", "home_away_split", "opponent_strength"],
+  "match-result-and-total-goals": ["full_time_goals", "league_baseline", "opponent_strength"],
+  "match-result-and-btts": ["full_time_goals", "home_away_split", "opponent_strength"],
+  "which-team-scores": ["full_time_goals", "home_away_split"],
+  "home-team-win-to-nil": ["full_time_goals", "home_away_split", "opponent_strength"],
+  "away-team-win-to-nil": ["full_time_goals", "home_away_split", "opponent_strength"],
+  "team-to-qualify": ["full_time_goals", "opponent_strength"],
+  "extra-time-result": ["full_time_goals", "opponent_strength"],
+  "penalty-shootout-winner": ["full_time_goals", "opponent_strength"],
+
   "both-teams-to-score": ["full_time_goals", "home_away_split"],
   "first-half-btts": ["first_half_goals"],
   "second-half-btts": ["second_half_goals"],
