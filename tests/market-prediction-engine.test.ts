@@ -25,7 +25,13 @@ describe("market probability and Nesine price comparison", () => {
       ready("both-teams-to-score", "yes", 1.8),
       ready("total-goals-over-under", "over", 1.9, 2.5),
       ready("first-half-goals-over-under", "under", 1.7, 1.5),
-      ready("second-half-goals-over-under", "over", 2.1, 0.5),\n      ready("first-half-btts", "yes", 2.15),\n      ready("second-half-btts", "no", 1.75),\n      ready("both-halves-btts", "yes-yes", 3.2),\n      ready("half-time-full-time", "1-X", 6.5),\n      ready("home-team-scores-both-halves", "yes", 2.4),\n      ready("away-team-scores-both-halves", "no", 1.6),
+      ready("second-half-goals-over-under", "over", 2.1, 0.5),
+      ready("first-half-btts", "yes", 2.15),
+      ready("second-half-btts", "no", 1.75),
+      ready("both-halves-btts", "yes-yes", 3.2),
+      ready("half-time-full-time", "1-X", 6.5),
+      ready("home-team-scores-both-halves", "yes", 2.4),
+      ready("away-team-scores-both-halves", "no", 1.6),
     ], model);
     expect(result.predictions).toHaveLength(13);
     expect(result.predictions.every(item => item.modelProbability >= 0 && item.modelProbability <= 1)).toBe(true);
