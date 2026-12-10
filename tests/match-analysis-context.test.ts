@@ -20,6 +20,13 @@ describe("match analysis context",()=>{
   expect(r.evidence.mackolikMatchStatistics).toBe(false);
   expect(r.mackolikStatistics).toBeNull();
  });
+ it("does not enable half-goal evidence when even one sampled match lacks half-time scores",()=>{
+  const partialHalfHistory=history.map((row,index)=>index===0?{...row,homeFirstHalfGoals:undefined,awayFirstHalfGoals:undefined}:row);
+  const r=buildMatchAnalysisContext(fixture,partialHalfHistory,null,{asOf});
+  expect(r.status).toBe("ready");
+  expect(r.evidence.firstHalfGoals).toBe(false);
+  expect(r.evidence.secondHalfGoals).toBe(false);
+ });
  it("enables xG evidence only when every sampled match has xG for both teams",()=>{
   const completeXg=history.map(row=>({...row,homeXg:row.homeXg ?? 1.0,awayXg:row.awayXg ?? 1.0}));
   const r=buildMatchAnalysisContext(fixture,completeXg,null,{asOf});
