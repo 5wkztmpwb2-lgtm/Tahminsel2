@@ -22,6 +22,8 @@ export interface TeamSplitMetrics {
   firstHalfGoalsForPerMatch: number | null;
   secondHalfGoalsForPerMatch: number | null;
   xgForPerMatch: number | null;
+  /** Number of included matches with a recorded xG value. */
+  xgMatches: number;
   averageOpponentStrength: number | null;
 }
 export interface TeamHistoricalProfile {
@@ -92,6 +94,7 @@ function splitMetrics(rows: Row[]): TeamSplitMetrics {
     firstHalfGoalsForPerMatch: average(rows.flatMap(x => x.fh === undefined ? [] : [x.fh])),
     secondHalfGoalsForPerMatch: average(rows.flatMap(x => x.sh === undefined ? [] : [x.sh])),
     xgForPerMatch: average(rows.flatMap(x => x.xg === undefined ? [] : [x.xg])),
+    xgMatches: rows.filter(x => x.xg !== undefined).length,
     averageOpponentStrength: average(rows.flatMap(x => x.opponent === undefined ? [] : [x.opponent])),
   };
 }
