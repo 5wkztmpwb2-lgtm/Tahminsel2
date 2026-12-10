@@ -47,28 +47,37 @@ function europeanHandicapLine(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && Number.isInteger(value * 2);
 }
 function historicalFieldAvailable(context: MatchAnalysisContext, field: HistoricalEvidenceField): boolean {
-  const home = context.homeHistory.teamProfile;
-  const away = context.awayHistory.teamProfile;
+  if (!context || typeof context !== "object") return false;
+  const home = context.homeHistory?.teamProfile;
+  const away = context.awayHistory?.teamProfile;
+  const evidence = context.evidence;
   switch (field) {
-    case "full_time_goals": return context.evidence.fullTimeGoals && Boolean(home && away);
-    case "first_half_goals": return context.evidence.firstHalfGoals;
-    case "second_half_goals": return context.evidence.secondHalfGoals;
-    case "expected_goals": return context.evidence.expectedGoals;
-    case "home_away_split": return Boolean(home && away && home.home.matches > 0 && away.away.matches > 0);
+    case "full_time_goals": return evidence?.fullTimeGoals === true && Boolean(home && away);
+    case "first_half_goals": return evidence?.firstHalfGoals === true;
+    case "second_half_goals": return evidence?.secondHalfGoals === true;
+    case "expected_goals": return evidence?.expectedGoals === true;
+    case "home_away_split":
+      return Boolean(home?.home && away?.away &&
+        Number.isFinite(home.home.matches) && home.home.matches > 0 &&
+        Number.isFinite(away.away.matches) && away.away.matches > 0);
     case "league_baseline":
-      return Boolean(home?.competition === context.fixture.competition &&
-        away?.competition === context.fixture.competition &&
+      return Boolean(home?.competition === context.fixture?.competition &&
+        away?.competition === context.fixture?.competition &&
         home.leagueBaseline && away.leagueBaseline &&
-        home.leagueBaseline.matches > 0 && away.leagueBaseline.matches > 0);
+        Number.isFinite(home.leagueBaseline.matches) && home.leagueBaseline.matches > 0 &&
+        Number.isFinite(away.leagueBaseline.matches) && away.leagueBaseline.matches > 0);
   }
 }
 function verifiedNesineSelection(market: CanonicalMarket, selectionId: string): CanonicalSelection | undefined {
+  if (!market || !Array.isArray(market.selections) ||
+      (market.selectionTemplates !== undefined && !Array.isArray(market.selectionTemplates))) return undefined;
   const candidates = [...market.selections, ...(market.selectionTemplates ?? [])];
-  const matches = candidates.filter(selection => selection.id === selectionId);
+  const matches = candidates.filter(selection => selection && typeof selection.id === "string" && selection.id === selectionId);
   if (matches.length !== 1) return undefined;
   const selection = matches[0]!;
   return selection.verification === "verified" &&
-    selection.evidence.some(evidence => evidence.bookmaker === "nesine")
+    Array.isArray(selection.evidence) &&
+    selection.evidence.some(evidence => evidence?.bookmaker === "nesine")
     ? selection : undefined;
 }
 
@@ -115,7 +124,8 @@ export function evaluateMarketReadiness(
       results.push({ marketId: market.id, status: "invalid_requirement", reason: "market_requirement_malformed", missingHistoricalEvidence: [], missingMackolikStatisticKeys: [] });
       continue;
     }
-    if (market.verification !== "verified" || !market.evidence?.some(evidence => evidence.bookmaker === "nesine")) {
+    if (!market || typeof market.id !== "string" || market.verification !== "verified" ||
+        !Array.isArray(market.evidence) || !market.evidence.some(evidence => evidence?.bookmaker === "nesine")) {
       results.push({ marketId: market.id, status: "unavailable", reason: "nesine_market_semantics_not_verified", missingHistoricalEvidence: [], missingMackolikStatisticKeys: [] });
       continue;
     }
@@ -127,8 +137,10 @@ export function evaluateMarketReadiness(
 
     const missingHistoricalEvidence = requirement.historical.filter(field => !historicalFieldAvailable(context, field));
     const availableStats = new Set(
-      context.mackolikStatistics?.accepted
-        ? (context.mackolikStatistics.statistics ?? []).map(item => item.key.trim().toLocaleLowerCase("tr-TR"))
+      context?.mackolikStatistics?.accepted === true && Array.isArray(context.mackolikStatistics.statistics)
+        ? context.mackolikStatistics.statistics
+            .filter(item => item && typeof item.key === "string" && item.key.trim().length > 0)
+            .map(item => item.key.trim().toLocaleLowerCase("tr-TR"))
         : [],
     );
     const missingMackolikStatisticKeys = requirement.mackolikStatisticKeys.filter(key =>
