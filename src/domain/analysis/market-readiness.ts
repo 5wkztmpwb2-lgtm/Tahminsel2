@@ -61,8 +61,8 @@ function historicalFieldAvailable(context: MatchAnalysisContext, field: Historic
     case "expected_goals": return evidence?.expectedGoals === true;
     case "home_away_split":
       return Boolean(home?.home && away?.away &&
-        Number.isFinite(home.home.matches) && home.home.matches > 0 &&
-        Number.isFinite(away.away.matches) && away.away.matches > 0);
+        Number.isInteger(home.home.matches) && home.home.matches >= 2 &&
+        Number.isInteger(away.away.matches) && away.away.matches >= 2);
     case "league_baseline":
       return Boolean(home?.competition === context.fixture?.competition &&
         away?.competition === context.fixture?.competition &&
