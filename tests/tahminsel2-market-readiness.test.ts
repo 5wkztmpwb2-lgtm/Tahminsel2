@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TAHMINSEL2_MARKET_CATALOG } from "../src/domain/bets/tahminsel2-catalog.js";
-import { getHistoricalGoalMarketRequirements } from "../src/domain/analysis/market-evidence-requirements.js";
+import { getHistoricalGoalMarketRequirements, HISTORICAL_GOAL_MARKET_IDS } from "../src/domain/analysis/market-evidence-requirements.js";
 import { INITIAL_MARKET_CATALOG } from "../src/domain/bets/catalog.js";
 import { evaluateTahminsel2MarketReadiness } from "../src/domain/analysis/tahminsel2-market-readiness.js";
 import type { MatchAnalysisContext } from "../src/domain/analysis/match-analysis-context.js";
@@ -15,6 +15,13 @@ const context = {
 } as unknown as MatchAnalysisContext;
 
 describe("Tahminsel2 market readiness integration", () => {
+  it("keeps the historical contract registry unique and non-empty", () => {
+    expect(new Set(HISTORICAL_GOAL_MARKET_IDS).size).toBe(HISTORICAL_GOAL_MARKET_IDS.length);
+    const contracts = getHistoricalGoalMarketRequirements(HISTORICAL_GOAL_MARKET_IDS);
+    expect(contracts).toHaveLength(HISTORICAL_GOAL_MARKET_IDS.length);
+    expect(contracts.every(row => row.historical.length > 0 || row.mackolikStatisticKeys.length > 0)).toBe(true);
+  });
+
   it("evaluates the exact public catalog without requiring callers to rebuild contracts", () => {
     const result = evaluateTahminsel2MarketReadiness(context, []);
     expect(result.map(row => row.marketId)).toEqual(TAHMINSEL2_MARKET_CATALOG.map(market => market.id));
