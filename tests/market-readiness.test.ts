@@ -97,10 +97,28 @@ describe("market evidence readiness",()=>{
   expect(evaluateMarketReadiness(context,[market],needs,[quote])[0]?.status).toBe("invalid_requirement");
  });
 
- it("ignores malformed Maçkolik statistic rows without throwing",()=>{
-  const malformedContext={...context,mackolikStatistics:{accepted:true,statistics:[null,{key:42},{key:" shots_on_target ",period:"match"}]}} as unknown as MatchAnalysisContext;
+ it("ignores malformed Maçkolik statistic rows without throwing or satisfying evidence",()=>{
+  const malformedContext={...context,mackolikStatistics:{accepted:true,statistics:[null,{key:42},{key:" shots_on_target ",period:"match"},{key:"shots_on_target",value:-1,period:"match"},{key:"shots_on_target",value:5,period:"invalid"}]}} as unknown as MatchAnalysisContext;
   const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:[],mackolikStatisticKeys:["shots_on_target"],mackolikStatisticPeriod:"match"}];
-  expect(evaluateMarketReadiness(malformedContext,[market],needs,[quote])[0]?.status).toBe("ready");
+  const result=evaluateMarketReadiness(malformedContext,[market],needs,[quote])[0]!;
+  expect(result.status).toBe("insufficient_data");
+  expect(result.missingMackolikStatisticKeys).toEqual(["shots_on_target"]);
+ });
+ it("counts only valid statistics from the contract's exact period",()=>{
+  const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:[],mackolikStatisticKeys:[],mackolikStatisticPeriod:"first_half",minimumStatisticCount:2}];
+  const onlyMatchStats={...context,mackolikStatistics:{accepted:true,statistics:[
+   {key:"shots",value:5,period:"match"},{key:"corners",value:3,period:"match"},
+   {key:"fouls",value:7,period:"first_half"}
+  ]}} as unknown as MatchAnalysisContext;
+  expect(evaluateMarketReadiness(onlyMatchStats,[market],needs,[quote])[0]?.status).toBe("insufficient_data");
+  const enoughFirstHalf={...onlyMatchStats,mackolikStatistics:{accepted:true,statistics:[
+   {key:"shots",value:5,period:"first_half"},{key:"corners",value:3,period:"first_half"}
+  ]}} as unknown as MatchAnalysisContext;
+  expect(evaluateMarketReadiness(enoughFirstHalf,[market],needs,[quote])[0]?.status).toBe("ready");
+ });
+ it("requires a period when a minimum statistic count is declared",()=>{
+  const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:[],mackolikStatisticKeys:[],minimumStatisticCount:1}];
+  expect(evaluateMarketReadiness(context,[market],needs,[quote])[0]?.status).toBe("invalid_requirement");
  });
  it("fails closed when canonical selections are malformed",()=>{
   const malformedMarket={...market,selections:null} as unknown as CanonicalMarket;
