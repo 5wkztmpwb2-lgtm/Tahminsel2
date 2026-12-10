@@ -107,6 +107,28 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
   let firstHalfResultAndTotalGoals: GoalProbabilityModel["firstHalfResultAndTotalGoals"] = null;
   let firstHalfResultAndBtts: GoalProbabilityModel["firstHalfResultAndBtts"] = null;
   let firstHalfScores: GoalProbabilityModel["firstHalfScores"] = null;
+  // First-half-only markets must not depend on second-half evidence being present.
+  if (firstHome !== null && firstAway !== null && firstValid) {
+    const fhOnly = poisson(firstHome), faOnly = poisson(firstAway);
+    const scores = { "score-1-0":0,"score-2-0":0,"score-2-1":0,"score-0-0":0,"score-1-1":0,"score-2-2":0,"score-0-1":0,"score-0-2":0,"score-1-2":0,"other":0 } as NonNullable<GoalProbabilityModel["firstHalfScores"]>;
+    const resultBtts = { "1-yes":0,"1-no":0,"X-yes":0,"X-no":0,"2-yes":0,"2-no":0 } as NonNullable<GoalProbabilityModel["firstHalfResultAndBtts"]>;
+    const combo = { "1-under":zeroLines(),"X-under":zeroLines(),"2-under":zeroLines(),"1-over":zeroLines(),"X-over":zeroLines(),"2-over":zeroLines() } as NonNullable<GoalProbabilityModel["firstHalfResultAndTotalGoals"]>;
+    for (let h=0;h<fhOnly.length;h++) for (let a=0;a<faOnly.length;a++) {
+      const p=fhOnly[h]!*faOnly[a]!;
+      const score=`score-${h}-${a}`;
+      if (score in scores && score !== "other") scores[score as keyof typeof scores] += p; else scores.other += p;
+      const result=h>a?"1":h===a?"X":"2";
+      const btts=h>0&&a>0?"yes":"no";
+      resultBtts[(result+"-"+btts) as keyof typeof resultBtts] += p;
+      for (const line of LINES) {
+        const side=h+a>Number(line)?"over":"under";
+        combo[(result+"-"+side) as keyof typeof combo][line] += p;
+      }
+    }
+    firstHalfScores=Object.fromEntries(Object.entries(scores).map(([k,v])=>[k,round(v)])) as typeof scores;
+    firstHalfResultAndBtts=Object.fromEntries(Object.entries(resultBtts).map(([k,v])=>[k,round(v)])) as typeof resultBtts;
+    firstHalfResultAndTotalGoals=Object.fromEntries(Object.entries(combo).map(([k,v])=>[k,Object.fromEntries(LINES.map(line=>[line,round(v[line])]))])) as typeof combo;
+  }
   if (firstHome !== null && firstAway !== null && secondHome !== null && secondAway !== null && firstValid && secondValid) {
     const fh = poisson(firstHome), fa = poisson(firstAway), sh = poisson(secondHome), sa = poisson(secondAway);
     const htft = { "1-1":0,"1-X":0,"1-2":0,"X-1":0,"X-X":0,"X-2":0,"2-1":0,"2-X":0,"2-2":0 } as NonNullable<GoalProbabilityModel["halfTimeFullTime"]>;
@@ -121,18 +143,6 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
     }
     halfTimeFullTime = Object.fromEntries(Object.entries(htft).map(([k,v])=>[k,round(v)])) as typeof htft;
     bothHalvesBtts = Object.fromEntries(Object.entries(both).map(([k,v])=>[k,round(v)])) as typeof both;
-    const exactScores = { "score-1-0":0,"score-2-0":0,"score-2-1":0,"score-0-0":0,"score-1-1":0,"score-2-2":0,"score-0-1":0,"score-0-2":0,"score-1-2":0,"other":0 } as NonNullable<GoalProbabilityModel["firstHalfScores"]>;
-    for(let h=0;h<fh.length;h++) for(let a=0;a<fa.length;a++) { const score=`score-${h}-${a}`; if(score in exactScores && score!=="other") exactScores[score as keyof typeof exactScores]+=fh[h]!*fa[a]!; else exactScores.other+=fh[h]!*fa[a]!; }
-    firstHalfScores=Object.fromEntries(Object.entries(exactScores).map(([k,v])=>[k,round(v)])) as typeof exactScores;
-    const resultBtts = { "1-yes":0,"1-no":0,"X-yes":0,"X-no":0,"2-yes":0,"2-no":0 } as NonNullable<GoalProbabilityModel["firstHalfResultAndBtts"]>;
-    for(let h=0;h<fh.length;h++) for(let a=0;a<fa.length;a++) { const p=fh[h]!*fa[a]!; const r=h>a?"1":h===a?"X":"2"; const b=h>0&&a>0?"yes":"no"; resultBtts[(r+"-"+b) as keyof typeof resultBtts]+=p; }
-    firstHalfResultAndBtts=Object.fromEntries(Object.entries(resultBtts).map(([k,v])=>[k,round(v)])) as typeof resultBtts;
-    const combo = { "1-under":zeroLines(),"X-under":zeroLines(),"2-under":zeroLines(),"1-over":zeroLines(),"X-over":zeroLines(),"2-over":zeroLines() } as NonNullable<GoalProbabilityModel["firstHalfResultAndTotalGoals"]>;
-    for(let h=0;h<fh.length;h++) for(let a=0;a<fa.length;a++) {
-      const p=fh[h]!*fa[a]!; const result=h>a?"1":h===a?"X":"2";
-      for(const line of LINES) { const side=h+a>Number(line)?"over":"under"; combo[(result+"-"+side) as keyof typeof combo][line]+=p; }
-    }
-    firstHalfResultAndTotalGoals=Object.fromEntries(Object.entries(combo).map(([k,v])=>[k,Object.fromEntries(LINES.map(line=>[line,round(v[line])]))])) as typeof combo;
     homeScoresBothHalves = { yes: round((1-fh[0]!)*(1-sh[0]!)), no: round(1-(1-fh[0]!)*(1-sh[0]!)) };
     awayScoresBothHalves = { yes: round((1-fa[0]!)*(1-sa[0]!)), no: round(1-(1-fa[0]!)*(1-sa[0]!)) };
   }
