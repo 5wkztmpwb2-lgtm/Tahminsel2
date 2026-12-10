@@ -107,7 +107,7 @@ describe("market evidence readiness",()=>{
 
  it("fails closed when analysis context or nested requirement records are malformed",()=>{
   const withoutContext=evaluateMarketReadiness(null as unknown as MatchAnalysisContext,[market],req,[quote]);
-  expect(withoutContext[0]?.status).toBe("ready");
+  expect(withoutContext[0]?.status).toBe("insufficient_data");
   const malformedRequirement=[{marketId:"total-goals",historical:null,mackolikStatisticKeys:[]}] as unknown as MarketEvidenceRequirement[];
   expect(evaluateMarketReadiness(context,[market],malformedRequirement,[quote])[0]?.status).toBe("invalid_requirement");
   const malformedQuoteRows=[null,{...quote}] as unknown as typeof quote[];
