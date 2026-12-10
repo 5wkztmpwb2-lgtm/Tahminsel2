@@ -58,7 +58,7 @@ export function createMackolikPublicMatchSource(
     const homeTeam = String(row[2] ?? "").trim();
     const awayTeam = String(row[4] ?? "").trim();
     const group = Array.isArray(row[36]) ? row[36] as unknown[] : [];
-    const competition = String(group[3] ?? "").trim();
+    const competition = String(group[1] ?? "").trim();
     const date = kickoff(row[35], row[16]);
     if (!matchId || !homeTeam || !awayTeam || !competition || !date) return null;
     return { matchId, homeTeam, awayTeam, competition, kickoff: date };
