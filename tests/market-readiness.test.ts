@@ -89,6 +89,19 @@ describe("market evidence readiness",()=>{
   expect(evaluateMarketReadiness(context,[handicap],handicapRequirement,[{...handicapQuote,line:0.25}])[0]?.status).toBe("unavailable");
  });
 
+ it("blocks home-away split evidence when either venue sample has fewer than two matches",()=>{
+  const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["home_away_split"],mackolikStatisticKeys:[]}];
+  const sparseHome={...context,
+   homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,home:{matches:1}}},
+   awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,away:{matches:3}}}
+  } as unknown as MatchAnalysisContext;
+  expect(evaluateMarketReadiness(sparseHome,[market],needs,[quote])[0]?.status).toBe("insufficient_data");
+  const sparseAway={...context,
+   homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,home:{matches:3}}},
+   awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,away:{matches:1}}}
+  } as unknown as MatchAnalysisContext;
+  expect(evaluateMarketReadiness(sparseAway,[market],needs,[quote])[0]?.status).toBe("insufficient_data");
+ });
  it("requires the exact Maçkolik statistic period declared by the contract",()=>{
   const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:[],mackolikStatisticKeys:["shots_on_target"],mackolikStatisticPeriod:"first_half"}];
   const wrongPeriod={...context,mackolikStatistics:{accepted:true,statistics:[{key:"shots_on_target",value:5,period:"match"}]}} as unknown as MatchAnalysisContext;
