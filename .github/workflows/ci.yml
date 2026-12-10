@@ -19,4 +19,4 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm run typecheck:matches
-      - run: npm test
+      - run: npm run test:matches
