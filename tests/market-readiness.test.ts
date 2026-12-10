@@ -70,6 +70,18 @@ describe("market evidence readiness",()=>{
   expect(evaluateMarketReadiness(context,[market],[{...req[0]!,allowedLines:[0.5,0.5]}],[quote])[0]?.status).toBe("invalid_requirement");
   expect(evaluateMarketReadiness(context,[market],[{...req[0]!,allowedLines:[]}],[quote])[0]?.status).toBe("invalid_requirement");
  });
+ it("rejects lines on static markets and enforces handicap-line semantics",()=>{
+  const staticMarket:CanonicalMarket={...market,id:"static-result",linePolicy:undefined};
+  const staticRequirement:MarketEvidenceRequirement[]=[{marketId:"static-result",historical:[],mackolikStatisticKeys:[]}];
+  const staticQuote={...quote,marketId:"static-result",line:undefined};
+  expect(evaluateMarketReadiness(context,[staticMarket],staticRequirement,[{...staticQuote,line:1.5}])[0]?.status).toBe("unavailable");
+  const handicap:CanonicalMarket={...market,id:"handicap-result",linePolicy:"european_handicap"};
+  const handicapRequirement:MarketEvidenceRequirement[]=[{marketId:"handicap-result",historical:[],mackolikStatisticKeys:[]}];
+  const handicapQuote={...quote,marketId:"handicap-result",line:0.5};
+  expect(evaluateMarketReadiness(context,[handicap],handicapRequirement,[handicapQuote])[0]?.status).toBe("ready");
+  expect(evaluateMarketReadiness(context,[handicap],handicapRequirement,[{...handicapQuote,selectionId:"X",line:0.5}])[0]?.status).toBe("unavailable");
+  expect(evaluateMarketReadiness(context,[handicap],handicapRequirement,[{...handicapQuote,line:0.25}])[0]?.status).toBe("unavailable");
+ });
  it("rejects a quote whose canonical selection is not in the verified catalog",()=>{
   expect(evaluateMarketReadiness(context,[market],req,[{...quote,selectionId:"draw"}])[0]?.status).toBe("unavailable");
  });

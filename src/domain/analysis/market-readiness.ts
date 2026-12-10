@@ -43,6 +43,9 @@ function europeanHalfLine(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) &&
     value >= 0.5 && Number.isInteger(value * 2) && Math.abs(value * 2 % 2) === 1;
 }
+function europeanHandicapLine(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && Number.isInteger(value * 2);
+}
 function historicalFieldAvailable(context: MatchAnalysisContext, field: HistoricalEvidenceField): boolean {
   const home = context.homeHistory.teamProfile;
   const away = context.awayHistory.teamProfile;
@@ -150,10 +153,15 @@ export function evaluateMarketReadiness(
     for (const quote of marketQuotes) {
       const selectionId = typeof quote.selectionId === "string" ? quote.selectionId : "";
       const duplicate = (quoteIdentityCounts.get(quoteIdentity(quote)) ?? 0) > 1;
-      const lineValid = quote.line === undefined
-        ? market.linePolicy !== "european_half"
-        : europeanHalfLine(quote.line) &&
-          (requirement.allowedLines === undefined || requirement.allowedLines.includes(quote.line));
+      const lineValid = market.selectionModel === "both_halves_over_under"
+        ? quote.line === undefined
+        : market.linePolicy === "european_half"
+          ? europeanHalfLine(quote.line) &&
+            (requirement.allowedLines === undefined || requirement.allowedLines.includes(quote.line))
+          : market.linePolicy === "european_handicap"
+            ? europeanHandicapLine(quote.line) &&
+              (selectionId !== "X" || Number.isInteger(quote.line))
+            : quote.line === undefined;
       const halfLinesValid = market.selectionModel === "both_halves_over_under"
         ? europeanHalfLine(quote.firstHalfLine) && europeanHalfLine(quote.secondHalfLine) &&
           (requirement.allowedLines === undefined ||
