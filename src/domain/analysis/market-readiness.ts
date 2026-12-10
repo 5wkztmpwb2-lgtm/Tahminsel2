@@ -22,6 +22,8 @@ export interface NesineMarketQuote {
   bookmaker: "nesine";
   available: boolean;
   mappingVerified: boolean;
+  /** Decimal price copied from the exact Nesine source row. */
+  decimalOdds?: number;
   /** Exact European half line for line-based markets. */
   line?: number;
   threshold?: number;
@@ -34,6 +36,7 @@ export interface MarketReadiness {
   selectionId?: string;
   status: MarketReadinessStatus;
   reason: string;
+  decimalOdds?: number;
   missingHistoricalEvidence: HistoricalEvidenceField[];
   missingMackolikStatisticKeys: string[];
   line?: number;
@@ -278,7 +281,7 @@ export function evaluateMarketReadiness(
       if (missingHistoricalEvidence.length || statisticEvidenceMissing) {
         results.push({
           marketId: market.id, selectionId, status: "insufficient_data",
-          reason: "required_evidence_missing", missingHistoricalEvidence,
+          reason: "required_evidence_missing", ...(typeof quote.decimalOdds === "number" ? { decimalOdds: quote.decimalOdds } : {}), missingHistoricalEvidence,
           missingMackolikStatisticKeys, ...(quote.line === undefined ? {} : { line: quote.line }),
           ...(quote.threshold === undefined ? {} : { threshold: quote.threshold }),
           ...(quote.firstHalfLine === undefined ? {} : { firstHalfLine: quote.firstHalfLine }),
@@ -287,7 +290,7 @@ export function evaluateMarketReadiness(
       } else {
         results.push({
           marketId: market.id, selectionId, status: "ready",
-          reason: "all_declared_evidence_available", missingHistoricalEvidence: [],
+          reason: "all_declared_evidence_available", ...(typeof quote.decimalOdds === "number" ? { decimalOdds: quote.decimalOdds } : {}), missingHistoricalEvidence: [],
           missingMackolikStatisticKeys: [], ...(quote.line === undefined ? {} : { line: quote.line }),
           ...(quote.threshold === undefined ? {} : { threshold: quote.threshold }),
           ...(quote.firstHalfLine === undefined ? {} : { firstHalfLine: quote.firstHalfLine }),
