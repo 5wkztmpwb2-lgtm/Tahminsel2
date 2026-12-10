@@ -1,3 +1,4 @@
+import { evaluateMarketPredictions, type MarketPredictionResult } from "./market-prediction-engine.js";
 import { calculateGoalProbabilities, type GoalProbabilityModel } from "./goal-probability-model.js";
 import type { MatchAnalysisContext } from "../analysis/match-analysis-context.js";
 import type { MarketReadiness } from "../analysis/market-readiness.js";
@@ -161,6 +162,7 @@ export interface Tahminsel2ExpertBotRun {
   teamPerformance: ExpertBotResult<TeamPerformanceEvidence>;
   eligibleMarketOutcomes: MarketReadiness[];
   goalProbabilities: GoalProbabilityModel;
+  marketPredictions: MarketPredictionResult;
   status: "ready" | "partial" | "blocked";
 }
 
@@ -179,6 +181,7 @@ export function runTahminsel2ExpertBots(
   const teamPerformance = runTeamPerformanceBot(context);
   const eligibleMarketOutcomes = selectPredictionEligibleOutcomes(readiness);
   const goalProbabilities = calculateGoalProbabilities(goalsAndResult.evidence);
+  const marketPredictions = evaluateMarketPredictions(eligibleMarketOutcomes, goalProbabilities);
   const status = context?.status === "invalid_fixture" || context?.status === "insufficient_data"
     ? "blocked"
     : goalsAndResult.status === "blocked" || goalProbabilities.status === "blocked"
@@ -192,6 +195,7 @@ export function runTahminsel2ExpertBots(
     teamPerformance,
     eligibleMarketOutcomes,
     goalProbabilities,
+    marketPredictions,
     status,
   };
 }
