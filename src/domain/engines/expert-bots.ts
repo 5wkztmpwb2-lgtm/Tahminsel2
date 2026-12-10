@@ -30,7 +30,7 @@ export interface GoalsAndResultEvidence {
     firstHalfGoalsFor: number | null;
     secondHalfGoalsFor: number | null;
     xgFor: number | null;
-    xgMatches: number;
+    xgMatches?: number;
   } | null;
   homeVenue?: { matches: number; goalsFor: number | null; goalsAgainst: number | null } | null;
   awayVenue?: { matches: number; goalsFor: number | null; goalsAgainst: number | null } | null;
