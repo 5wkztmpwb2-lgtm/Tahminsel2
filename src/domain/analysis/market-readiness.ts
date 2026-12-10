@@ -88,14 +88,23 @@ export function evaluateMarketReadiness(
   requirements: readonly MarketEvidenceRequirement[],
   quotes: readonly NesineMarketQuote[],
 ): MarketReadiness[] {
+  if (!Array.isArray(catalog)) return [];
+  const safeCatalog = catalog.filter((market): market is CanonicalMarket =>
+    market !== null && typeof market === "object" &&
+    typeof market.id === "string" && market.id.trim().length > 0);
+  const safeRequirements: readonly MarketEvidenceRequirement[] =
+    Array.isArray(requirements) ? requirements : [];
+  const safeQuotes: readonly NesineMarketQuote[] =
+    Array.isArray(quotes) ? quotes : [];
+
   const requirementCounts = new Map<string, number>();
-  for (const requirement of requirements) {
+  for (const requirement of safeRequirements) {
     if (requirement && typeof requirement.marketId === "string") {
       requirementCounts.set(requirement.marketId, (requirementCounts.get(requirement.marketId) ?? 0) + 1);
     }
   }
   const quoteByMarket = new Map<string, NesineMarketQuote[]>();
-  for (const quote of quotes) {
+  for (const quote of safeQuotes) {
     if (!quote || typeof quote.marketId !== "string") continue;
     const rows = quoteByMarket.get(quote.marketId) ?? [];
     rows.push(quote);
@@ -103,8 +112,8 @@ export function evaluateMarketReadiness(
   }
 
   const results: MarketReadiness[] = [];
-  for (const market of catalog) {
-    const requirementRows = requirements.filter(item => item?.marketId === market.id);
+  for (const market of safeCatalog) {
+    const requirementRows = safeRequirements.filter(item => item?.marketId === market.id);
     if (requirementCounts.get(market.id) !== 1 || requirementRows.length !== 1) {
       results.push({ marketId: market.id, status: "invalid_requirement", reason: "market_requirement_missing_or_ambiguous", missingHistoricalEvidence: [], missingMackolikStatisticKeys: [] });
       continue;
