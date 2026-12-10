@@ -45,7 +45,8 @@ export interface MatchIdentityOptions {
 
 const DEFAULT_KICKOFF_TOLERANCE_MS = 5 * 60 * 1000;
 
-function normalizeLabel(value: string): string {
+function normalizeLabel(value: unknown): string {
+  if (typeof value !== "string") return "";
   return value
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -55,7 +56,8 @@ function normalizeLabel(value: string): string {
     .replace(/ı/g, "i");
 }
 
-function parseKickoff(value: string): number | null {
+function parseKickoff(value: unknown): number | null {
+  if (typeof value !== "string" || !value.trim()) return null;
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -73,7 +75,10 @@ export function verifyManualMatchSelection(
   mackolik: MackolikFixture,
   options: MatchIdentityOptions,
 ): MatchIdentityResult {
-  if (!options.manualSelectionConfirmed) {
+  if (!nesine || typeof nesine !== "object" || !mackolik || typeof mackolik !== "object") {
+    return rejected("missing_kickoff");
+  }
+  if (!options || typeof options !== "object" || options.manualSelectionConfirmed !== true) {
     return { status: "ambiguous", reason: "manual_selection_not_confirmed" };
   }
 
@@ -87,7 +92,10 @@ export function verifyManualMatchSelection(
   if (!normalizeLabel(nesine.competition ?? "") || !normalizeLabel(mackolik.competition ?? "")) {
     return rejected("missing_competition");
   }
-  if (!nesine.kickoff || !mackolik.kickoff) return rejected("missing_kickoff");
+  if (typeof nesine.kickoff !== "string" || !nesine.kickoff.trim() ||
+      typeof mackolik.kickoff !== "string" || !mackolik.kickoff.trim()) {
+    return rejected("missing_kickoff");
+  }
 
   const matchId = typeof mackolik.matchId === "string" ? mackolik.matchId.trim() : "";
   if (!matchId) return rejected("missing_mackolik_match_id");
@@ -104,7 +112,7 @@ export function verifyManualMatchSelection(
 
   const kickoffDifferenceMs = Math.abs(nesineKickoff - mackolikKickoff);
   const tolerance = options.kickoffToleranceMs ?? DEFAULT_KICKOFF_TOLERANCE_MS;
-  if (!Number.isFinite(tolerance) || tolerance < 0 || kickoffDifferenceMs > tolerance) {
+  if (typeof tolerance !== "number" || !Number.isFinite(tolerance) || tolerance < 0 || kickoffDifferenceMs > tolerance) {
     return { ...rejected("kickoff_outside_tolerance"), kickoffDifferenceMs };
   }
 
