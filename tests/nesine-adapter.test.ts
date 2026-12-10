@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { normalizeNesineMarketRows } from "../src/domain/bets/nesine-adapter.js";
+import type { CanonicalMarket, SourceMarketLabel } from "../src/domain/bets/types.js";
+
+const evidence={bookmaker:"nesine" as const,sourceUrl:"https://nesine.com",checkedAt:"2026-12-01T00:00:00Z"};
+const catalog:CanonicalMarket[]=[{
+ id:"total-goals-over-under",family:"goals",labelTr:"Toplam Gol Alt/Üst",
+ verification:"verified",linePolicy:"european_half",evidence:[evidence],
+ selections:[
+  {id:"over",labelTr:"Üst",verification:"verified",evidence:[evidence]},
+  {id:"under",labelTr:"Alt",verification:"verified",evidence:[evidence]},
+ ],
+}];
+const mappings:SourceMarketLabel[]=[
+ {bookmaker:"nesine",rawMarketName:"Toplam Gol 2,5",rawSelectionName:"Üst",marketId:"total-goals-over-under",selectionId:"over",verification:"verified",evidence:[evidence]},
+ {bookmaker:"nesine",rawMarketName:"Toplam Gol 2,5",rawSelectionName:"Alt",marketId:"total-goals-over-under",selectionId:"under",verification:"verified",evidence:[evidence]},
+];
+describe("Nesine row adapter",()=>{
+ it("resolves exact reviewed labels and preserves the source decimal odds",()=>{
+  const result=normalizeNesineMarketRows([{bookmaker:"nesine",marketName:"Toplam Gol 2,5",selectionName:"Üst",line:2.5,decimalOdds:1.82,available:true}],mappings,catalog);
+  expect(result.rejected).toHaveLength(0);
+  expect(result.accepted[0]).toEqual({
+   quote:{marketId:"total-goals-over-under",selectionId:"over",bookmaker:"nesine",available:true,mappingVerified:true,line:2.5},
+   decimalOdds:1.82,
+  });
+ });
+ it("rejects quarter lines, missing line, and unknown labels",()=>{
+  const rows=[
+   {bookmaker:"nesine" as const,marketName:"Toplam Gol 2,5",selectionName:"Üst",line:2.25,decimalOdds:1.8,available:true},
+   {bookmaker:"nesine" as const,marketName:"Toplam Gol 2,5",selectionName:"Üst",decimalOdds:1.8,available:true},
+   {bookmaker:"nesine" as const,marketName:"Bilinmeyen",selectionName:"Üst",line:2.5,decimalOdds:1.8,available:true},
+  ];
+  expect(normalizeNesineMarketRows(rows,mappings,catalog).accepted).toHaveLength(0);
+  expect(normalizeNesineMarketRows(rows,mappings,catalog).rejected).toHaveLength(3);
+ });
+ it("rejects invalid odds and malformed rows",()=>{
+  const rows=[
+   {bookmaker:"nesine" as const,marketName:"Toplam Gol 2,5",selectionName:"Üst",line:2.5,decimalOdds:1,available:true},
+   {bookmaker:"nesine" as const,marketName:"Toplam Gol 2,5",selectionName:"Üst",line:2.5,decimalOdds:1.8,available:true},
+  ];
+  const result=normalizeNesineMarketRows(rows,mappings,catalog);
+  expect(result.accepted).toHaveLength(1);
+  expect(result.rejected).toHaveLength(1);
+ });
+ it("fails closed when no reviewed mappings exist",()=>{
+  const result=normalizeNesineMarketRows([{bookmaker:"nesine",marketName:"Toplam Gol 2,5",selectionName:"Üst",line:2.5,decimalOdds:1.8,available:true}],[],catalog);
+  expect(result.accepted).toHaveLength(0);
+  expect(result.rejected).toHaveLength(1);
+ });
+});
