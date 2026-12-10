@@ -27,6 +27,8 @@ describe("historical team profile",()=>{
   expect(r.teamProfile?.away.secondHalfGoalsForPerMatch).toBe(0);
   expect(r.teamProfile?.evidenceMatchIds).toEqual(["3","2","1"]);
   expect(r.leagueBaseline?.matches).toBe(4);
+  expect(r.leagueBaseline?.firstHalfMatches).toBe(3);
+  expect(r.leagueBaseline?.secondHalfMatches).toBe(3);
  });
  it("returns insufficient data below minimum",()=>expect(build(rows.slice(0,2)).status).toBe("insufficient_data"));
  it("rejects duplicate IDs",()=>expect(build([...rows,{...rows[0]}]).reason).toBe("duplicate_match_id"));
