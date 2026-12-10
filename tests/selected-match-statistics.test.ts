@@ -76,6 +76,7 @@ describe("createMackolikPublicMatchSource", () => {
   it("looks up only the selected match's date and returns the public fixture ID", async () => {
     const row = Array(37).fill(null) as unknown[];
     row[0] = "mackolik-777";
+    row[14] = "iddaa-code-777";
     row[2] = "Home FC";
     row[4] = "Away FC";
     row[16] = "21:00";
@@ -92,6 +93,8 @@ describe("createMackolikPublicMatchSource", () => {
     const candidates = await adapter.findFixturesForSelectedNesineMatch(nesine);
     expect(candidates).toHaveLength(1);
     expect(candidates[0].matchId).toBe("mackolik-777");
+    expect(candidates[0].matchId).not.toBe("iddaa-code-777");
+    expect(candidates[0].competition).toBe("Premier League");
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const refreshed = await adapter.fetchFixture("mackolik-777");
     expect(refreshed?.matchId).toBe("mackolik-777");
@@ -105,7 +108,8 @@ describe("createMackolikPublicMatchSource", () => {
     row[4] = "Away FC";
     row[16] = "21:00";
     row[35] = "10/12/2026";
-    row[36] = [null, "England", null, "Premier League"];
+    row[14] = "iddaa-code-778";
+    row[36] = [null, "Premier League", null, "England"];
     const adapter = createMackolikPublicMatchSource({
       fetchImpl: vi.fn(async () => ({ ok: true, json: async () => ({ m: [row] }) })) as unknown as typeof fetch,
       now: () => new Date("2026-12-10T10:00:00.000Z"),
