@@ -49,8 +49,14 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
   if (!home || !away || hs < 3 || as < 3) return blocked("minimum_three_match_team_samples_required", hs, as);
   if (![home.goalsFor, home.goalsAgainst, away.goalsFor, away.goalsAgainst].every(validRate))
     return blocked("complete_finite_goal_rates_required", hs, as);
-  const lh = (home.goalsFor + away.goalsAgainst) / 2;
-  const la = (away.goalsFor + home.goalsAgainst) / 2;
+  const overallHomeRate = (home.goalsFor + away.goalsAgainst) / 2;
+  const overallAwayRate = (away.goalsFor + home.goalsAgainst) / 2;
+  const homeVenue = evidence.homeVenue;
+  const awayVenue = evidence.awayVenue;
+  const homeVenueReady = Boolean(homeVenue && homeVenue.matches >= 2 && validRate(homeVenue.goalsFor) && validRate(awayVenue?.goalsAgainst ?? null));
+  const awayVenueReady = Boolean(awayVenue && awayVenue.matches >= 2 && validRate(awayVenue.goalsFor) && validRate(homeVenue?.goalsAgainst ?? null));
+  const lh = homeVenueReady ? (overallHomeRate + (homeVenue!.goalsFor! + awayVenue!.goalsAgainst!) / 2) / 2 : overallHomeRate;
+  const la = awayVenueReady ? (overallAwayRate + (awayVenue!.goalsFor! + homeVenue!.goalsAgainst!) / 2) / 2 : overallAwayRate;
   if (![lh, la].every(v => Number.isFinite(v) && v > 0 && v <= 6))
     return blocked("expected_goal_rate_out_of_model_bounds", hs, as);
   const hd = poisson(lh), ad = poisson(la);
