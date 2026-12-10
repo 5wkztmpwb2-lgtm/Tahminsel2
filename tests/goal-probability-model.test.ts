@@ -45,6 +45,17 @@ describe("independent Poisson goal probability model", () => {
     expect(withVenue.expectedGoals.away).not.toBe(withoutVenue.expectedGoals.away);
   });
 
+  it("produces coherent half results, both-halves BTTS and HTFT joint probabilities", () => {
+    const result = calculateGoalProbabilities(evidence);
+    expect(result.firstHalf).not.toBeNull();
+    expect(result.secondHalf).not.toBeNull();
+    expect(result.halfTimeFullTime).not.toBeNull();
+    expect(result.bothHalvesBtts).not.toBeNull();
+    expect(Object.values(result.halfTimeFullTime ?? {}).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 3);
+    expect(Object.values(result.bothHalvesBtts ?? {}).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 3);
+    expect((result.firstHalf?.homeWin ?? 0) + (result.firstHalf?.draw ?? 0) + (result.firstHalf?.awayWin ?? 0)).toBeCloseTo(1, 3);
+  });
+
   it("blocks small samples rather than producing a prediction", () => {
     const small = { ...evidence, home: { ...evidence.home!, matches: 2 } };
     expect(calculateGoalProbabilities(small).status).toBe("blocked");
