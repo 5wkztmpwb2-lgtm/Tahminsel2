@@ -82,6 +82,7 @@ describe("Tahminsel2 market readiness integration", () => {
     const statisticalMarkets = TAHMINSEL2_MARKET_CATALOG.filter(market =>
       ["corners", "cards", "offsides", "shots", "throw_ins", "fouls", "passes", "possession", "team_stats"].includes(market.family)
     );
+    expect(statisticalMarkets.length).toBeGreaterThan(0);
     const rows = result.filter(row => statisticalMarkets.some(market => market.id === row.marketId));
     expect(rows).toHaveLength(statisticalMarkets.length);
     expect(rows.every(row =>
