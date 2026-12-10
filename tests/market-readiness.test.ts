@@ -3,28 +3,44 @@ import { evaluateMarketReadiness, type MarketEvidenceRequirement } from "../src/
 import type { MatchAnalysisContext } from "../src/domain/analysis/match-analysis-context.js";
 import type { CanonicalMarket } from "../src/domain/bets/types.js";
 
-const market:CanonicalMarket={id:"total-goals",family:"goals",labelTr:"Toplam Gol",verification:"verified",evidence:[{bookmaker:"nesine",sourceUrl:"https://nesine.com",checkedAt:"2026-12-01T00:00:00Z"}],selections:[{id:"over",labelTr:"Üst",verification:"verified",evidence:[{bookmaker:"nesine",sourceUrl:"https://nesine.com",checkedAt:"2026-12-01T00:00:00Z"}]}]};
+const evidence={bookmaker:"nesine" as const,sourceUrl:"https://nesine.com",checkedAt:"2026-12-01T00:00:00Z"};
+const market:CanonicalMarket={id:"total-goals",family:"goals",labelTr:"Toplam Gol",verification:"verified",evidence:[evidence],linePolicy:"european_half",selections:[
+ {id:"over",labelTr:"Üst",verification:"verified",evidence:[evidence]},
+ {id:"under",labelTr:"Alt",verification:"verified",evidence:[evidence]},
+]};
 const context={fixture:{matchId:"m1",competition:"League",kickoff:"2026-12-20T18:00:00Z",homeTeam:"A",awayTeam:"B"},status:"ready",reason:"ok",homeHistory:{status:"ready",reason:"ok",teamProfile:{team:"A",competition:"League",overall:{matches:5,firstHalfGoalsForPerMatch:1,secondHalfGoalsForPerMatch:1,xgForPerMatch:1.2},home:{matches:3},away:{matches:2},leagueBaseline:{matches:20}}},awayHistory:{status:"ready",reason:"ok",teamProfile:{team:"B",competition:"League",overall:{matches:5,firstHalfGoalsForPerMatch:1,secondHalfGoalsForPerMatch:1,xgForPerMatch:1.1},home:{matches:2},away:{matches:3},leagueBaseline:{matches:20}}},evidence:{fullTimeGoals:true,firstHalfGoals:true,secondHalfGoals:true,expectedGoals:true,mackolikMatchStatistics:false},mackolikStatistics:null} as unknown as MatchAnalysisContext;
 const req:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["full_time_goals","first_half_goals"],mackolikStatisticKeys:[]}];
-const quote=[{marketId:"total-goals",bookmaker:"nesine" as const,available:true,mappingVerified:true,line:2.5}];
+const quote={marketId:"total-goals",selectionId:"over",bookmaker:"nesine" as const,available:true,mappingVerified:true,line:2.5};
 describe("market evidence readiness",()=>{
- it("opens only markets with an explicit evidence contract and verified Nesine quote",()=>{
-  expect(evaluateMarketReadiness(context,[market],req,quote)[0]?.status).toBe("ready");
+ it("opens an outcome only with an explicit contract and verified Nesine quote",()=>{
+  expect(evaluateMarketReadiness(context,[market],req,[quote])[0]?.status).toBe("ready");
  });
  it("fails closed when the market evidence contract is absent",()=>{
-  expect(evaluateMarketReadiness(context,[market],[],quote)[0]?.status).toBe("invalid_requirement");
+  expect(evaluateMarketReadiness(context,[market],[],[quote])[0]?.status).toBe("invalid_requirement");
  });
- it("does not accept unverified or ambiguous quotes",()=>{
-  expect(evaluateMarketReadiness(context,[market],req,[{...quote[0]!,mappingVerified:false}])[0]?.status).toBe("unavailable");
-  expect(evaluateMarketReadiness(context,[market],req,[quote[0]!,quote[0]!])[0]?.status).toBe("unavailable");
+ it("rejects unverified quotes and duplicate selection/line identities",()=>{
+  expect(evaluateMarketReadiness(context,[market],req,[{...quote,mappingVerified:false}])[0]?.status).toBe("unavailable");
+  expect(evaluateMarketReadiness(context,[market],req,[quote,quote]).every(row=>row.status==="unavailable")).toBe(true);
  });
- it("requires exact Maçkolik statistic keys when a market contract declares them",()=>{
+ it("requires exact Maçkolik statistic keys when a contract declares them",()=>{
   const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:[],mackolikStatisticKeys:["shots_on_target"]}];
-  const r=evaluateMarketReadiness(context,[market],needs,quote)[0]!;
+  const r=evaluateMarketReadiness(context,[market],needs,[quote])[0]!;
   expect(r.status).toBe("insufficient_data");
   expect(r.missingMackolikStatisticKeys).toEqual(["shots_on_target"]);
  });
- it("rejects quarter lines and permits only European half lines",()=>{
-  expect(evaluateMarketReadiness(context,[market],req,[{...quote[0]!,line:2.25}])[0]?.status).toBe("unavailable");
+ it("rejects quarter lines and requires a line for European half-line markets",()=>{
+  expect(evaluateMarketReadiness(context,[market],req,[{...quote,line:2.25}])[0]?.status).toBe("unavailable");
+  expect(evaluateMarketReadiness(context,[market],req,[{...quote,line:undefined}])[0]?.status).toBe("unavailable");
+ });
+ it("evaluates multiple outcomes and European lines independently",()=>{
+  const rows=evaluateMarketReadiness(context,[market],req,[
+   {...quote,line:0.5},{...quote,line:1.5},{...quote,selectionId:"under",line:2.5},{...quote,selectionId:"under",line:3.5},
+  ]);
+  expect(rows).toHaveLength(4);
+  expect(rows.every(row=>row.status==="ready")).toBe(true);
+  expect(rows.map(row=>row.line)).toEqual([0.5,1.5,2.5,3.5]);
+ });
+ it("rejects a quote whose canonical selection is not in the verified catalog",()=>{
+  expect(evaluateMarketReadiness(context,[market],req,[{...quote,selectionId:"draw"}])[0]?.status).toBe("unavailable");
  });
 });

@@ -1,4 +1,4 @@
-import type { CanonicalMarket } from "../bets/types.js";
+import type { CanonicalMarket, CanonicalSelection } from "../bets/types.js";
 import type { MatchAnalysisContext } from "./match-analysis-context.js";
 
 export type HistoricalEvidenceField =
@@ -6,24 +6,24 @@ export type HistoricalEvidenceField =
   | "home_away_split" | "league_baseline";
 export interface MarketEvidenceRequirement {
   marketId: string;
-  /** Explicitly authored per-market; no inference from a Turkish display label. */
   historical: HistoricalEvidenceField[];
-  /** Exact Maçkolik statistic keys, case-insensitive after trim. */
   mackolikStatisticKeys: string[];
   minimumStatisticCount?: number;
 }
 export interface NesineMarketQuote {
   marketId: string;
+  /** Exact canonical outcome ID, never a display label. */
+  selectionId: string;
   bookmaker: "nesine";
   available: boolean;
-  /** Must be true only after the feed label/outcome has passed registry validation. */
   mappingVerified: boolean;
-  /** European half-goal line when this market is line-based. */
+  /** Exact European half line for line-based markets. */
   line?: number;
 }
 export type MarketReadinessStatus = "ready" | "insufficient_data" | "unavailable" | "invalid_requirement";
 export interface MarketReadiness {
   marketId: string;
+  selectionId?: string;
   status: MarketReadinessStatus;
   reason: string;
   missingHistoricalEvidence: HistoricalEvidenceField[];
@@ -39,16 +39,11 @@ function historicalFieldAvailable(context: MatchAnalysisContext, field: Historic
   const home = context.homeHistory.teamProfile;
   const away = context.awayHistory.teamProfile;
   switch (field) {
-    case "full_time_goals":
-      return context.evidence.fullTimeGoals && Boolean(home && away);
-    case "first_half_goals":
-      return context.evidence.firstHalfGoals;
-    case "second_half_goals":
-      return context.evidence.secondHalfGoals;
-    case "expected_goals":
-      return context.evidence.expectedGoals;
-    case "home_away_split":
-      return Boolean(home && away && home.home.matches > 0 && away.away.matches > 0);
+    case "full_time_goals": return context.evidence.fullTimeGoals && Boolean(home && away);
+    case "first_half_goals": return context.evidence.firstHalfGoals;
+    case "second_half_goals": return context.evidence.secondHalfGoals;
+    case "expected_goals": return context.evidence.expectedGoals;
+    case "home_away_split": return Boolean(home && away && home.home.matches > 0 && away.away.matches > 0);
     case "league_baseline":
       return Boolean(home?.competition === context.fixture.competition &&
         away?.competition === context.fixture.competition &&
@@ -56,12 +51,17 @@ function historicalFieldAvailable(context: MatchAnalysisContext, field: Historic
         home.leagueBaseline.matches > 0 && away.leagueBaseline.matches > 0);
   }
 }
+function verifiedNesineSelection(market: CanonicalMarket, selectionId: string): CanonicalSelection | undefined {
+  const candidates = [...market.selections, ...(market.selectionTemplates ?? [])];
+  const matches = candidates.filter(selection => selection.id === selectionId);
+  if (matches.length !== 1) return undefined;
+  const selection = matches[0]!;
+  return selection.verification === "verified" &&
+    selection.evidence.some(evidence => evidence.bookmaker === "nesine")
+    ? selection : undefined;
+}
 
-/**
- * Fails closed for every market unless an explicit requirement, an available
- * Nesine quote, and verified market mapping all exist. Market semantics are
- * never inferred from labels/family names. This reports readiness only.
- */
+/** Evaluates every distinct Nesine outcome/line independently; never collapses a market to one quote. */
 export function evaluateMarketReadiness(
   context: MatchAnalysisContext,
   catalog: readonly CanonicalMarket[],
@@ -81,10 +81,13 @@ export function evaluateMarketReadiness(
     rows.push(quote);
     quoteByMarket.set(quote.marketId, rows);
   }
-  return catalog.map((market) => {
+
+  const results: MarketReadiness[] = [];
+  for (const market of catalog) {
     const requirementRows = requirements.filter(item => item?.marketId === market.id);
     if (requirementCounts.get(market.id) !== 1 || requirementRows.length !== 1) {
-      return { marketId: market.id, status: "invalid_requirement", reason: "market_requirement_missing_or_ambiguous", missingHistoricalEvidence: [], missingMackolikStatisticKeys: [] };
+      results.push({ marketId: market.id, status: "invalid_requirement", reason: "market_requirement_missing_or_ambiguous", missingHistoricalEvidence: [], missingMackolikStatisticKeys: [] });
+      continue;
     }
     const requirement = requirementRows[0]!;
     const validRequirement = Array.isArray(requirement.historical) &&
@@ -94,22 +97,19 @@ export function evaluateMarketReadiness(
       (requirement.minimumStatisticCount === undefined ||
         (Number.isInteger(requirement.minimumStatisticCount) && requirement.minimumStatisticCount >= 0));
     if (!validRequirement) {
-      return { marketId: market.id, status: "invalid_requirement", reason: "market_requirement_malformed", missingHistoricalEvidence: [], missingMackolikStatisticKeys: [] };
+      results.push({ marketId: market.id, status: "invalid_requirement", reason: "market_requirement_malformed", missingHistoricalEvidence: [], missingMackolikStatisticKeys: [] });
+      continue;
+    }
+    if (market.verification !== "verified" || !market.evidence?.some(evidence => evidence.bookmaker === "nesine")) {
+      results.push({ marketId: market.id, status: "unavailable", reason: "nesine_market_semantics_not_verified", missingHistoricalEvidence: [], missingMackolikStatisticKeys: [] });
+      continue;
     }
     const marketQuotes = quoteByMarket.get(market.id) ?? [];
-    const validQuotes = marketQuotes.filter(quote =>
-      quote.bookmaker === "nesine" && quote.available === true && quote.mappingVerified === true &&
-      (quote.line === undefined || europeanHalfLine(quote.line))
-    );
-    if (marketQuotes.length !== 1 || validQuotes.length !== 1) {
-      return { marketId: market.id, status: "unavailable", reason: "nesine_quote_missing_ambiguous_or_unverified", missingHistoricalEvidence: [], missingMackolikStatisticKeys: [] };
+    if (marketQuotes.length === 0) {
+      results.push({ marketId: market.id, status: "unavailable", reason: "nesine_quote_missing", missingHistoricalEvidence: [], missingMackolikStatisticKeys: [] });
+      continue;
     }
-    if (market.verification !== "verified" ||
-        !market.evidence?.some(evidence => evidence.bookmaker === "nesine") ||
-        !market.selections.some(selection => selection.verification === "verified" && selection.evidence.some(evidence => evidence.bookmaker === "nesine")) &&
-        !market.selectionTemplates?.some(selection => selection.verification === "verified" && selection.evidence.some(evidence => evidence.bookmaker === "nesine"))) {
-      return { marketId: market.id, status: "unavailable", reason: "nesine_catalog_semantics_not_verified", missingHistoricalEvidence: [], missingMackolikStatisticKeys: [] };
-    }
+
     const missingHistoricalEvidence = requirement.historical.filter(field => !historicalFieldAvailable(context, field));
     const availableStats = new Set(
       context.mackolikStatistics?.accepted
@@ -121,18 +121,46 @@ export function evaluateMarketReadiness(
     );
     const requiredCount = requirement.minimumStatisticCount ?? requirement.mackolikStatisticKeys.length;
     const countInsufficient = availableStats.size < requiredCount;
-    if (missingHistoricalEvidence.length || missingMackolikStatisticKeys.length || countInsufficient) {
-      return {
-        marketId: market.id, status: "insufficient_data",
-        reason: "required_evidence_missing",
-        missingHistoricalEvidence, missingMackolikStatisticKeys,
-        line: validQuotes[0]!.line,
-      };
+
+    const seenQuotes = new Set<string>();
+    for (const quote of marketQuotes) {
+      const selectionId = typeof quote.selectionId === "string" ? quote.selectionId : "";
+      const lineKey = quote.line === undefined ? "no-line" : String(quote.line);
+      const identity = selectionId + "|" + lineKey;
+      const duplicate = seenQuotes.has(identity);
+      seenQuotes.add(identity);
+      const lineValid = quote.line === undefined
+        ? market.linePolicy !== "european_half"
+        : europeanHalfLine(quote.line);
+      const selectionValid = Boolean(selectionId && verifiedNesineSelection(market, selectionId));
+      const quoteValid = quote.bookmaker === "nesine" && quote.available === true &&
+        quote.mappingVerified === true && lineValid && selectionValid && !duplicate;
+      if (!quoteValid) {
+        results.push({
+          marketId: market.id, ...(selectionId ? { selectionId } : {}),
+          status: "unavailable",
+          reason: duplicate ? "duplicate_selection_line_quote" :
+            !selectionValid ? "nesine_selection_mapping_not_verified" :
+            !lineValid ? "unsupported_or_missing_european_line" : "nesine_quote_unavailable_or_unverified",
+          missingHistoricalEvidence: [], missingMackolikStatisticKeys: [],
+          ...(quote.line === undefined ? {} : { line: quote.line }),
+        });
+        continue;
+      }
+      if (missingHistoricalEvidence.length || missingMackolikStatisticKeys.length || countInsufficient) {
+        results.push({
+          marketId: market.id, selectionId, status: "insufficient_data",
+          reason: "required_evidence_missing", missingHistoricalEvidence,
+          missingMackolikStatisticKeys, ...(quote.line === undefined ? {} : { line: quote.line }),
+        });
+      } else {
+        results.push({
+          marketId: market.id, selectionId, status: "ready",
+          reason: "all_declared_evidence_available", missingHistoricalEvidence: [],
+          missingMackolikStatisticKeys: [], ...(quote.line === undefined ? {} : { line: quote.line }),
+        });
+      }
     }
-    return {
-      marketId: market.id, status: "ready", reason: "all_declared_evidence_available",
-      missingHistoricalEvidence: [], missingMackolikStatisticKeys: [],
-      line: validQuotes[0]!.line,
-    };
-  });
+  }
+  return results;
 }
