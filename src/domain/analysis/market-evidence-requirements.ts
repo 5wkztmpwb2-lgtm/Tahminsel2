@@ -40,17 +40,17 @@ const GOAL_MARKET_REQUIREMENTS: Readonly<Record<string, readonly string[]>> = {
   "away-second_half-clean-sheet": ["second_half_goals", "home_away_split"],
   "away-full_time-to-score": ["full_time_goals", "home_away_split"],
   "away-full_time-clean-sheet": ["full_time_goals", "home_away_split"],
-  "match-result-and-total-goals": ["full_time_goals", "league_baseline"],
-  "match-result-and-btts": ["full_time_goals", "home_away_split"],
+  "match-result-and-total-goals": ["full_time_goals", "league_baseline", "opponent_strength"],
+  "match-result-and-btts": ["full_time_goals", "home_away_split", "opponent_strength"],
   "total-goals-over-under-and-btts": ["full_time_goals", "league_baseline"],
   "which-team-scores": ["full_time_goals", "home_away_split"],
   "most-goals-half": ["first_half_goals", "second_half_goals"],
   "home-team-most-goals-half": ["first_half_goals", "second_half_goals", "home_away_split"],
   "away-team-most-goals-half": ["first_half_goals", "second_half_goals", "home_away_split"],
-  "home-team-wins-both-halves": ["first_half_goals", "second_half_goals", "home_away_split"],
-  "away-team-wins-both-halves": ["first_half_goals", "second_half_goals", "home_away_split"],
-  "home-team-wins-a-half": ["first_half_goals", "second_half_goals", "home_away_split"],
-  "away-team-wins-a-half": ["first_half_goals", "second_half_goals", "home_away_split"],
+  "home-team-wins-both-halves": ["first_half_goals", "second_half_goals", "home_away_split", "opponent_strength"],
+  "away-team-wins-both-halves": ["first_half_goals", "second_half_goals", "home_away_split", "opponent_strength"],
+  "home-team-wins-a-half": ["first_half_goals", "second_half_goals", "home_away_split", "opponent_strength"],
+  "away-team-wins-a-half": ["first_half_goals", "second_half_goals", "home_away_split", "opponent_strength"],
 };
 
 /** Exact total-goal Alt/Üst markets with the user's restricted European line set. */
