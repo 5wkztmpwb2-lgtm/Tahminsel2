@@ -33,6 +33,13 @@ describe("Nesine row adapter",()=>{
   expect(normalizeNesineMarketRows(rows,mappings,catalog).accepted).toHaveLength(0);
   expect(normalizeNesineMarketRows(rows,mappings,catalog).rejected).toHaveLength(3);
  });
+ it("rejects malformed catalog and mapping entries without throwing",()=>{
+  const malformedCatalog=[null,{id:"broken",labelTr:42,verification:"verified",evidence:[]}] as unknown as CanonicalMarket[];
+  const malformedMappings=[null,{bookmaker:"nesine",rawMarketName:42,rawSelectionName:"Üst",marketId:"x",selectionId:"over"}] as unknown as SourceMarketLabel[];
+  const rows=[{bookmaker:"nesine" as const,marketName:"Toplam Gol 2,5",selectionName:"Üst",line:2.5,decimalOdds:1.8,available:true}];
+  expect(()=>normalizeNesineMarketRows(rows,malformedMappings,malformedCatalog)).not.toThrow();
+  expect(normalizeNesineMarketRows(rows,malformedMappings,malformedCatalog).accepted).toHaveLength(0);
+ });
  it("rejects invalid odds and malformed rows",()=>{
   const rows=[
    {bookmaker:"nesine" as const,marketName:"Toplam Gol 2,5",selectionName:"Üst",line:2.5,decimalOdds:1,available:true},
