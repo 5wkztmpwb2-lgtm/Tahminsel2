@@ -94,4 +94,34 @@ describe("manual Nesine–Maçkolik identity verification", () => {
     expect(result.status).toBe("rejected");
     expect(result.verifiedMatchId).toBeUndefined();
   });
+  it("fails closed on null fixtures and malformed runtime options", () => {
+    expect(verifyManualMatchSelection(null as unknown as NesineFixture, mackolik, confirmed).status)
+      .toBe("rejected");
+    expect(verifyManualMatchSelection(nesine, null as unknown as MackolikFixture, confirmed).status)
+      .toBe("rejected");
+    expect(verifyManualMatchSelection(nesine, mackolik, null as never).reason)
+      .toBe("manual_selection_not_confirmed");
+  });
+
+  it("rejects non-string identity fields without throwing", () => {
+    const malformed = { ...mackolik, homeTeam: 42 } as unknown as MackolikFixture;
+    expect(verifyManualMatchSelection(nesine, malformed, confirmed).reason)
+      .toBe("missing_mackolik_team");
+    const badKickoff = { ...mackolik, kickoff: 42 } as unknown as MackolikFixture;
+    expect(verifyManualMatchSelection(nesine, badKickoff, confirmed).reason)
+      .toBe("missing_kickoff");
+  });
+
+  it("rejects invalid kickoff tolerances", () => {
+    expect(verifyManualMatchSelection(nesine, mackolik, {
+      manualSelectionConfirmed: true, kickoffToleranceMs: Number.NaN,
+    }).status).toBe("rejected");
+    expect(verifyManualMatchSelection(nesine, mackolik, {
+      manualSelectionConfirmed: true, kickoffToleranceMs: -1,
+    }).status).toBe("rejected");
+    expect(verifyManualMatchSelection(nesine, mackolik, {
+      manualSelectionConfirmed: true, kickoffToleranceMs: "300000" as unknown as number,
+    }).status).toBe("rejected");
+  });
+
 });
