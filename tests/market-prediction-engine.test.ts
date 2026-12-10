@@ -28,7 +28,7 @@ describe("market probability and Nesine price comparison", () => {
       ready("match-result-and-btts", "2-yes", 4.5),
       ready("match-result-and-total-goals", "1-over", 2.2, 2.5),
       ready("match-result-and-total-goals", "X-under", 3.5, 2.5),
-      ready("total-goals-over-under-and-btts", "over-yes", 2.15, 2.5)
+      ready("total-goals-over-under-and-btts", "over-yes", 2.15, 2.5),
       ready("which-team-scores", "home-only", 2.2),
       ready("which-team-scores", "away-only", 3.1),
       ready("which-team-scores", "both", 1.7),
