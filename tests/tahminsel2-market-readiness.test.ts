@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TAHMINSEL2_MARKET_CATALOG } from "../src/domain/bets/tahminsel2-catalog.js";
+import { INITIAL_MARKET_CATALOG } from "../src/domain/bets/catalog.js";
 import { evaluateTahminsel2MarketReadiness } from "../src/domain/analysis/tahminsel2-market-readiness.js";
 import type { MatchAnalysisContext } from "../src/domain/analysis/match-analysis-context.js";
 
@@ -29,5 +30,16 @@ describe("Tahminsel2 market readiness integration", () => {
   it("never marks a market ready without an explicit verified Nesine quote", () => {
     const result = evaluateTahminsel2MarketReadiness(context, []);
     expect(result.every(row => row.status !== "ready")).toBe(true);
+  });
+
+  it("publishes only verified non-player markets with market-level Nesine evidence", () => {
+    expect(TAHMINSEL2_MARKET_CATALOG.length).toBeGreaterThan(0);
+    expect(TAHMINSEL2_MARKET_CATALOG.every(market =>
+      market.family !== "player_stats" &&
+      market.verification === "verified" &&
+      market.evidence?.some(item => item.bookmaker === "nesine") === true
+    )).toBe(true);
+    expect(TAHMINSEL2_MARKET_CATALOG.some(market => market.family === "player_stats")).toBe(false);
+    expect(TAHMINSEL2_MARKET_CATALOG.length).toBeLessThanOrEqual(INITIAL_MARKET_CATALOG.length);
   });
 });
