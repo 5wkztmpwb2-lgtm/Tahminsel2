@@ -4,7 +4,6 @@ import type { MackolikPublicMatchSource, PublicStatisticsResponse } from "./sele
 const FEED_URL = "https://vd.mackolik.com/livedata";
 const MACKOLIK_BASE_URL = "https://www.mackolik.com";
 const REQUEST_TIMEOUT_MS = 12_000;
-const STAT_TAB_KEYS = ["general", "distribution", "attack", "defence", "discipline"];
 
 type FeedRow = unknown[];
 type FeedPayload = { m?: FeedRow[] };
@@ -20,8 +19,8 @@ export interface MackolikPublicSourceOptions {
  * in memory only, and returns only the row matching the clicked fixture.
  * No other fixture is persisted or imported into the app.
  *
- * The public feed contains fixtures/scores, not match statistics. Until a
- * public statistics endpoint is verified, fetchStatistics fails closed.
+ * Detailed statistics are fetched only from the selected fixture’s public
+ * Maçkolik match-statistics page. No bulk match-page requests are performed.
  */
 
 /** Parse the server-rendered, publicly viewable Maçkolik match-statistics page. */
@@ -59,7 +58,7 @@ export function parseMackolikStatisticsHtml(html: string): import("./statistics-
       [/kirmizi kart|red cards/, "red_cards"],
     ];
     return known.find(([pattern]) => pattern.test(normalized))?.[1] ??
-      normalized.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "unknown_stat";
+      (normalized.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "unknown_stat");
   };
   const tabs = /<li\b[^>]*nav-item=["'](\d+)["'][^>]*>([\s\S]*?)<\/li>/gi;
   let tab: RegExpExecArray | null;
