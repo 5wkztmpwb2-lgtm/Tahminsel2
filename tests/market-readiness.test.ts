@@ -53,6 +53,19 @@ describe("market evidence readiness",()=>{
   }
   expect(evaluateMarketReadiness(context,[market],restricted,[{...quote,line:2.25}])[0]?.status).toBe("unavailable");
  });
+
+ it("applies the reviewed goal-line allowlist to both halves independently",()=>{
+  const bothHalves:CanonicalMarket={...market,id:"both-halves",linePolicy:undefined,selectionModel:"both_halves_over_under"};
+  const bothHalvesRequirement:MarketEvidenceRequirement[]=[{marketId:"both-halves",historical:["first_half_goals","second_half_goals"],mackolikStatisticKeys:[],allowedLines:[0.5,1.5,2.5,3.5]}];
+  const baseQuote={marketId:"both-halves",selectionId:"over",bookmaker:"nesine" as const,available:true,mappingVerified:true};
+  expect(evaluateMarketReadiness(context,[bothHalves],bothHalvesRequirement,[{...baseQuote,firstHalfLine:1.5,secondHalfLine:3.5}])[0]?.status).toBe("ready");
+  for(const invalidLine of [4.5,2.25]){
+   const row=evaluateMarketReadiness(context,[bothHalves],bothHalvesRequirement,[{...baseQuote,firstHalfLine:invalidLine,secondHalfLine:2.5}])[0];
+   expect(row?.status).toBe("unavailable");
+  }
+  const invalidSecond=evaluateMarketReadiness(context,[bothHalves],bothHalvesRequirement,[{...baseQuote,firstHalfLine:2.5,secondHalfLine:5.5}])[0];
+  expect(invalidSecond?.status).toBe("unavailable");
+ });
  it("rejects malformed or duplicate allowed-line contracts",()=>{
   expect(evaluateMarketReadiness(context,[market],[{...req[0]!,allowedLines:[0.5,0.5]}],[quote])[0]?.status).toBe("invalid_requirement");
   expect(evaluateMarketReadiness(context,[market],[{...req[0]!,allowedLines:[]}],[quote])[0]?.status).toBe("invalid_requirement");

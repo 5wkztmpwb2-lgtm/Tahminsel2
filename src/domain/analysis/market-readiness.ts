@@ -156,6 +156,9 @@ export function evaluateMarketReadiness(
           (requirement.allowedLines === undefined || requirement.allowedLines.includes(quote.line));
       const halfLinesValid = market.selectionModel === "both_halves_over_under"
         ? europeanHalfLine(quote.firstHalfLine) && europeanHalfLine(quote.secondHalfLine) &&
+          (requirement.allowedLines === undefined ||
+            (requirement.allowedLines.includes(quote.firstHalfLine) &&
+             requirement.allowedLines.includes(quote.secondHalfLine))) &&
           quote.line === undefined && quote.threshold === undefined
         : quote.firstHalfLine === undefined && quote.secondHalfLine === undefined;
       const thresholdValid = market.selectionModel === undefined ||
