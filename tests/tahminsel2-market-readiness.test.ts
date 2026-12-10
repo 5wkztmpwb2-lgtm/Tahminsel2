@@ -44,6 +44,21 @@ describe("Tahminsel2 market readiness integration", () => {
       .toEqual([...catalogIds].sort());
   });
 
+  it("contracts reviewed match-result markets but leaves unsupported scoreline and event markets blocked", () => {
+    const requirements = getHistoricalGoalMarketRequirements([
+      "match-result", "double-chance", "draw-no-bet", "handicap-match-result",
+      "match-score", "first-half-score", "winning-margin", "team-to-qualify",
+      "penalty-shootout-winner",
+    ]);
+    expect(requirements.map(row => row.marketId).sort()).toEqual([
+      "draw-no-bet", "double-chance", "handicap-match-result", "match-result",
+    ]);
+    const blocked = evaluateTahminsel2MarketReadiness(context, []).filter(row =>
+      ["match-score", "first-half-score", "winning-margin", "team-to-qualify", "penalty-shootout-winner"].includes(row.marketId)
+    );
+    expect(blocked.every(row => row.status === "invalid_requirement")).toBe(true);
+  });
+
   it("never marks a market ready without an explicit verified Nesine quote", () => {
     const result = evaluateTahminsel2MarketReadiness(context, []);
     expect(result.every(row => row.status !== "ready")).toBe(true);
