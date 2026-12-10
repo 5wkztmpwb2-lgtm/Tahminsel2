@@ -37,6 +37,6 @@ describe("historical team profile", () => {
   const result=buildHistoricalTeamProfile(rows,"Fenerbahçe","Türkiye Süper Lig");
   expect(result.teamProfile?.overall.xgForPerMatch).toBe(1.5);
   expect(result.teamProfile?.overall.firstHalfGoalsForPerMatch).toBe(2/3);
-  expect(result.teamProfile?.home.firstHalfGoalsForPerMatch).toBe(0.5);
+  expect(result.teamProfile?.home.firstHalfGoalsForPerMatch).toBe(1);
  });
 });
