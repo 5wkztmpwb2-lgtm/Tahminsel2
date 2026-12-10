@@ -25,6 +25,8 @@ export interface TeamSplitMetrics {
   /** Number of included matches with a recorded xG value. */
   xgMatches: number;
   averageOpponentStrength: number | null;
+  /** Number of included matches with a recorded opponent-strength rating. */
+  opponentStrengthMatches: number;
 }
 export interface TeamHistoricalProfile {
   team: string;
@@ -96,6 +98,7 @@ function splitMetrics(rows: Row[]): TeamSplitMetrics {
     xgForPerMatch: average(rows.flatMap(x => x.xg === undefined ? [] : [x.xg])),
     xgMatches: rows.filter(x => x.xg !== undefined).length,
     averageOpponentStrength: average(rows.flatMap(x => x.opponent === undefined ? [] : [x.opponent])),
+    opponentStrengthMatches: rows.filter(x => x.opponent !== undefined).length,
   };
 }
 
