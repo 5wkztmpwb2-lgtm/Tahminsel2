@@ -40,6 +40,22 @@ describe("Nesine row adapter",()=>{
   expect(()=>normalizeNesineMarketRows(rows,malformedMappings,malformedCatalog)).not.toThrow();
   expect(normalizeNesineMarketRows(rows,malformedMappings,malformedCatalog).accepted).toHaveLength(0);
  });
+ it("accepts integer and negative European handicap lines but never quarter lines",()=>{
+  const handicapCatalog:CanonicalMarket[]=[{
+   id:"handicap-result",family:"match_result",labelTr:"Handikap sonucu",
+   verification:"verified",linePolicy:"european_handicap",selectionModel:"handicap_result",
+   evidence:[evidence],selections:[],
+   selectionTemplates:["1","X","2"].map(id=>({id,labelTr:id,verification:"verified" as const,evidence:[evidence]})),
+  }];
+  const handicapMappings:SourceMarketLabel[]=["1","X","2"].map(selectionId=>({
+   bookmaker:"nesine",rawMarketName:"Handikap sonucu",rawSelectionName:selectionId,
+   marketId:"handicap-result",selectionId,verification:"verified",evidence:[evidence],
+  }));
+  const makeRow=(line:number)=>({bookmaker:"nesine" as const,marketName:"Handikap sonucu",selectionName:"1",line,decimalOdds:1.8,available:true});
+  const valid=normalizeNesineMarketRows([makeRow(0),makeRow(-0.5)],handicapMappings,handicapCatalog);
+  expect(valid.accepted.map(item=>item.quote.line)).toEqual([0,-0.5]);
+  expect(normalizeNesineMarketRows([makeRow(0.25)],handicapMappings,handicapCatalog).accepted).toHaveLength(0);
+ });
  it("rejects invalid odds and malformed rows",()=>{
   const rows=[
    {bookmaker:"nesine" as const,marketName:"Toplam Gol 2,5",selectionName:"Üst",line:2.5,decimalOdds:1,available:true},
