@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { loadStatisticsForClickedNesineMatch, type MackolikPublicMatchSource } from "../src/domain/matches/selected-match-statistics.js";
 import type { MackolikFixture, NesineFixture } from "../src/domain/matches/match-identity.js";
-import { createMackolikPublicMatchSource } from "../src/domain/matches/mackolik-public-source.js";
+import { createMackolikPublicMatchSource, parseMackolikStatisticsHtml } from "../src/domain/matches/mackolik-public-source.js";
 import { buildMatchAnalysisContext } from "../src/domain/analysis/match-analysis-context.js";
 
 const nesine: NesineFixture = {
@@ -123,7 +123,29 @@ describe("createMackolikPublicMatchSource", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
-  it("does not invent detailed statistics absent from the public fixture feed", async () => {
+  it("parses paired home/away statistics from the public stats page", () => {
+    const html = `
+      <li nav-item="0">
+        <table class="Opta-Stats-Bars">
+          <tr><th>Topa sahip olma</th></tr>
+          <tr><td>61%</td><td><div class="bar"></div></td><td>39%</td></tr>
+          <tr><th>Toplam Şut</th></tr>
+          <tr><td>14</td><td><div class="bar"></div></td><td>8</td></tr>
+          <tr><th>İsabetli Şut</th></tr>
+          <tr><td>5</td><td><div class="bar"></div></td><td>2</td></tr>
+        </table>
+      </li>`;
+    expect(parseMackolikStatisticsHtml(html)).toEqual([
+      { key: "possession_home", value: 61, period: "match" },
+      { key: "possession_away", value: 39, period: "match" },
+      { key: "shots_home", value: 14, period: "match" },
+      { key: "shots_away", value: 8, period: "match" },
+      { key: "shots_on_target_home", value: 5, period: "match" },
+      { key: "shots_on_target_away", value: 2, period: "match" },
+    ]);
+  });
+
+  it("requests stats only for a previously selected public fixture", async () => {
     const row = Array(37).fill(null) as unknown[];
     row[0] = "mackolik-778";
     row[2] = "Home FC";
@@ -132,14 +154,36 @@ describe("createMackolikPublicMatchSource", () => {
     row[35] = "10/12/2026";
     row[14] = "iddaa-code-778";
     row[36] = [null, "Premier League", null, "England"];
+    const html = `<li nav-item="0"><table class="Opta-Stats-Bars">
+      <tr><th>Korner</th></tr><tr><td>6</td><td></td><td>4</td></tr>
+    </table></li>`;
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("vd.mackolik.com/livedata")) {
+        return { ok: true, json: async () => ({ m: [row] }) } as Response;
+      }
+      if (url.endsWith("/canli-sonuclar")) {
+        return { ok: true, headers: { getSetCookie: () => ["laravel_session=public-session; Path=/"] } } as unknown as Response;
+      }
+      if (url.includes("/istatistik/")) {
+        return { ok: true, text: async () => html } as Response;
+      }
+      return { ok: false, status: 404 } as Response;
+    }) as unknown as typeof fetch;
     const adapter = createMackolikPublicMatchSource({
-      fetchImpl: vi.fn(async () => ({ ok: true, json: async () => ({ m: [row] }) })) as unknown as typeof fetch,
+      fetchImpl,
       now: () => new Date("2026-12-10T10:00:00.000Z"),
     });
     await adapter.findFixturesForSelectedNesineMatch(nesine);
     await expect(adapter.fetchStatistics("mackolik-778")).resolves.toEqual({
-      publiclyAccessible: false,
-      statistics: [],
+      publiclyAccessible: true,
+      statistics: [
+        { key: "corners_home", value: 6, period: "match" },
+        { key: "corners_away", value: 4, period: "match" },
+      ],
     });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(String(vi.mocked(fetchImpl).mock.calls[2]?.[0])).toContain("/mac/mac/istatistik/mackolik-778");
+    expect(vi.mocked(fetchImpl).mock.calls[2]?.[1]?.headers).toMatchObject({ Cookie: "laravel_session=public-session" });
   });
 });
