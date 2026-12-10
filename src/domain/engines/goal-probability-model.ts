@@ -9,72 +9,76 @@ export interface GoalProbabilityModel {
   secondHalf: { expectedGoals: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number> } | null;
   diagnostics: { homeSample: number; awaySample: number; method: "poisson_independent_goals"; maximumScoreEvaluated: number };
 }
-
 type GoalLine = "0.5" | "1.5" | "2.5" | "3.5";
-const GOAL_LINES: GoalLine[] = ["0.5", "1.5", "2.5", "3.5"];
+const LINES: GoalLine[] = ["0.5", "1.5", "2.5", "3.5"];
 const MAX_GOALS = 12;
-
-function validRate(value: number | null): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 8;
-}
+const zeroLines = (): Record<GoalLine, number> => ({ "0.5": 0, "1.5": 0, "2.5": 0, "3.5": 0 });
+const validRate = (v: number | null): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 8;
+const round = (v: number): number => Math.round(Math.max(0, Math.min(1, v)) * 10000) / 10000;
 function poisson(lambda: number): number[] {
-  const probabilities = [Math.exp(-lambda)];
-  for (let goals = 1; goals <= MAX_GOALS; goals++) probabilities.push(probabilities[goals - 1]! * lambda / goals);
-  const sum = probabilities.reduce((total, value) => total + value, 0);
-  return probabilities.map(value => value / sum);
+  const p = [Math.exp(-lambda)];
+  for (let k = 1; k <= MAX_GOALS; k++) p.push(p[k - 1]! * lambda / k);
+  const total = p.reduce((a, b) => a + b, 0);
+  return p.map(x => x / total);
 }
-function roundProbability(value: number): number { return Math.round(Math.max(0, Math.min(1, value)) * 10000) / 10000; }
-function overProbability(home: number[], away: number[], line: GoalLine): number {
-  const threshold = Number(line);
-  let probability = 0;
-  for (let h = 0; h < home.length; h++) for (let a = 0; a < away.length; a++) if (h + a > threshold) probability += home[h]! * away[a]!;
-  return roundProbability(probability);
+function totalOver(home: number[], away: number[], line: GoalLine): number {
+  let result = 0;
+  for (let h = 0; h < home.length; h++) for (let a = 0; a < away.length; a++)
+    if (h + a > Number(line)) result += home[h]! * away[a]!;
+  return round(result);
 }
-function halfOverProbability(lambda: number, line: GoalLine): number {
-  const distribution = poisson(lambda);
-  return roundProbability(distribution.reduce((sum, probability, goals) => sum + (goals > Number(line) ? probability : 0), 0));
+function singleOver(lambda: number, line: GoalLine): number {
+  return round(poisson(lambda).reduce((sum, p, goals) => sum + (goals > Number(line) ? p : 0), 0));
 }
-function blocked(reason: string, homeSample = 0, awaySample = 0): GoalProbabilityModel {
-  return { status: "blocked", reason, expectedGoals: { home: 0, away: 0, total: 0 },
-    fullTime: { homeWin: 0, draw: 0, awayWin: 0, bttsYes: 0, bttsNo: 0, over: { "0.5": 0, "1.5": 0, "2.5": 0, "3.5": 0 }, under: { "0.5": 0, "1.5": 0, "2.5": 0, "3.5": 0 } },
-    firstHalf: null,
-    secondHalf: null,
-    diagnostics: { homeSample, awaySample, method: "poisson_independent_goals", maximumScoreEvaluated: MAX_GOALS } };
+function invert(over: Record<GoalLine, number>): Record<GoalLine, number> {
+  return Object.fromEntries(LINES.map(line => [line, round(1 - over[line])])) as Record<GoalLine, number>;
+}
+function blocked(reason: string, hs: number, as: number): GoalProbabilityModel {
+  return {
+    status: "blocked", reason, expectedGoals: { home: 0, away: 0, total: 0 },
+    fullTime: { homeWin: 0, draw: 0, awayWin: 0, bttsYes: 0, bttsNo: 0, over: zeroLines(), under: zeroLines() },
+    firstHalf: null, secondHalf: null,
+    diagnostics: { homeSample: hs, awaySample: as, method: "poisson_independent_goals", maximumScoreEvaluated: MAX_GOALS },
+  };
 }
 
-/** Evidence-backed independent-Poisson baseline. These are model probabilities, not calibrated betting edges. */
+/** Baseline independent-Poisson probabilities; not yet calibrated into betting edges. */
 export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): GoalProbabilityModel {
-  const home = evidence?.home;
-  const away = evidence?.away;
-  const homeSample = home?.matches ?? 0;
-  const awaySample = away?.matches ?? 0;
-  if (!home || !away || homeSample < 3 || awaySample < 3) return blocked("minimum_three_match_team_samples_required", homeSample, awaySample);
-  if (![home.goalsFor, home.goalsAgainst, away.goalsFor, away.goalsAgainst].every(validRate)) return blocked("complete_finite_goal_rates_required", homeSample, awaySample);
-  const lambdaHome = (home.goalsFor + away.goalsAgainst) / 2;
-  const lambdaAway = (away.goalsFor + home.goalsAgainst) / 2;
-  if (![lambdaHome, lambdaAway].every(value => Number.isFinite(value) && value > 0 && value <= 6)) return blocked("expected_goal_rate_out_of_model_bounds", homeSample, awaySample);
-  const homeDist = poisson(lambdaHome);
-  const awayDist = poisson(lambdaAway);
-  let homeWin = 0, draw = 0, awayWin = 0, bttsYes = 0;
-  for (let h = 0; h < homeDist.length; h++) for (let a = 0; a < awayDist.length; a++) {
-    const p = homeDist[h]! * awayDist[a]!;
-    if (h > a) homeWin += p; else if (h === a) draw += p; else awayWin += p;
-    if (h > 0 && a > 0) bttsYes += p;
+  const home = evidence?.home, away = evidence?.away;
+  const hs = home?.matches ?? 0, as = away?.matches ?? 0;
+  if (!home || !away || hs < 3 || as < 3) return blocked("minimum_three_match_team_samples_required", hs, as);
+  if (![home.goalsFor, home.goalsAgainst, away.goalsFor, away.goalsAgainst].every(validRate))
+    return blocked("complete_finite_goal_rates_required", hs, as);
+  const lh = (home.goalsFor + away.goalsAgainst) / 2;
+  const la = (away.goalsFor + home.goalsAgainst) / 2;
+  if (![lh, la].every(v => Number.isFinite(v) && v > 0 && v <= 6))
+    return blocked("expected_goal_rate_out_of_model_bounds", hs, as);
+  const hd = poisson(lh), ad = poisson(la);
+  let hw = 0, dr = 0, aw = 0, btts = 0;
+  for (let h = 0; h < hd.length; h++) for (let a = 0; a < ad.length; a++) {
+    const p = hd[h]! * ad[a]!;
+    if (h > a) hw += p; else if (h === a) dr += p; else aw += p;
+    if (h > 0 && a > 0) btts += p;
   }
-  const fullOver = Object.fromEntries(GOAL_LINES.map(line => [line, overProbability(homeDist, awayDist, line)])) as Record<GoalLine, number>;
-  const firstHome = home.firstHalfGoalsFor, firstAway = away.firstHalfGoalsFor;
-  const secondHome = home.secondHalfGoalsFor, secondAway = away.secondHalfGoalsFor;
-  if (![firstHome, firstAway, secondHome, secondAway].every(validRate)) return blocked("complete_first_and_second_half_goal_rates_required", homeSample, awaySample);
-  const firstLambda = firstHome + firstAway;
-  const secondLambda = secondHome + secondAway;
-  if (![firstLambda, secondLambda].every(value => Number.isFinite(value) && value >= 0 && value <= 6)) return blocked("half_expected_goal_rate_out_of_model_bounds", homeSample, awaySample);
-  const firstOver = Object.fromEntries(GOAL_LINES.map(line => [line, halfOverProbability(firstLambda, line)])) as Record<GoalLine, number>;
-  const secondOver = Object.fromEntries(GOAL_LINES.map(line => [line, halfOverProbability(secondLambda, line)])) as Record<GoalLine, number>;
-  const invert = (over: Record<GoalLine, number>) => Object.fromEntries(GOAL_LINES.map(line => [line, roundProbability(1 - over[line])])) as Record<GoalLine, number>;
-  return { status: halvesInBounds ? "ready" : "partial", reason: halvesInBounds ? "independent_poisson_baseline_calculated" : "full_time_only_half_goal_evidence_missing",
-    expectedGoals: { home: Math.round(lambdaHome * 100) / 100, away: Math.round(lambdaAway * 100) / 100, total: Math.round((lambdaHome + lambdaAway) * 100) / 100 },
-    fullTime: { homeWin: roundProbability(homeWin), draw: roundProbability(draw), awayWin: roundProbability(awayWin), bttsYes: roundProbability(bttsYes), bttsNo: roundProbability(1 - bttsYes), over: fullOver, under: invert(fullOver) },
-    firstHalf: { expectedGoals: Math.round(firstLambda * 100) / 100, over: firstOver, under: invert(firstOver) },
-    secondHalf: { expectedGoals: Math.round(secondLambda * 100) / 100, over: secondOver, under: invert(secondOver) },
-    diagnostics: { homeSample, awaySample, method: "poisson_independent_goals", maximumScoreEvaluated: MAX_GOALS } };
+  const fullOver = Object.fromEntries(LINES.map(line => [line, totalOver(hd, ad, line)])) as Record<GoalLine, number>;
+  const firstValues = [home.firstHalfGoalsFor, away.firstHalfGoalsFor];
+  const secondValues = [home.secondHalfGoalsFor, away.secondHalfGoalsFor];
+  const firstLambda = firstValues.every(validRate) ? firstValues[0]! + firstValues[1]! : null;
+  const secondLambda = secondValues.every(validRate) ? secondValues[0]! + secondValues[1]! : null;
+  const firstValid = firstLambda !== null && firstLambda <= 6;
+  const secondValid = secondLambda !== null && secondLambda <= 6;
+  const halfResult = (lambda: number) => {
+    const over = Object.fromEntries(LINES.map(line => [line, singleOver(lambda, line)])) as Record<GoalLine, number>;
+    return { expectedGoals: Math.round(lambda * 100) / 100, over, under: invert(over) };
+  };
+  const halvesReady = firstValid && secondValid;
+  return {
+    status: halvesReady ? "ready" : "partial",
+    reason: halvesReady ? "independent_poisson_baseline_calculated" : "full_time_only_half_goal_evidence_missing",
+    expectedGoals: { home: Math.round(lh * 100) / 100, away: Math.round(la * 100) / 100, total: Math.round((lh + la) * 100) / 100 },
+    fullTime: { homeWin: round(hw), draw: round(dr), awayWin: round(aw), bttsYes: round(btts), bttsNo: round(1 - btts), over: fullOver, under: invert(fullOver) },
+    firstHalf: firstValid ? halfResult(firstLambda!) : null,
+    secondHalf: secondValid ? halfResult(secondLambda!) : null,
+    diagnostics: { homeSample: hs, awaySample: as, method: "poisson_independent_goals", maximumScoreEvaluated: MAX_GOALS },
+  };
 }
