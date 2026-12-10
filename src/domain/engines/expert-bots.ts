@@ -99,9 +99,10 @@ export function runGoalsAndResultBot(context: MatchAnalysisContext): ExpertBotRe
 }
 
 export function runMatchStatisticsBot(context: MatchAnalysisContext): ExpertBotResult<MatchStatisticsEvidence> {
-  const accepted = context?.mackolikStatistics?.accepted === true;
-  const rows = accepted && Array.isArray(context.mackolikStatistics?.statistics)
-    ? context.mackolikStatistics.statistics
+  const stats = context?.mackolikStatistics;
+  const accepted = stats?.accepted === true;
+  const rows = accepted && Array.isArray(stats.statistics)
+    ? stats.statistics
         .filter(row => row && typeof row.key === "string" && row.key.trim().length > 0 &&
           typeof row.value === "number" && Number.isFinite(row.value) && row.value >= 0 &&
           ["match", "first_half", "second_half"].includes(row.period))
@@ -109,14 +110,14 @@ export function runMatchStatisticsBot(context: MatchAnalysisContext): ExpertBotR
     : [];
   const unique = new Set(rows.map(row => row.period + "::" + row.key.toLocaleLowerCase("tr-TR")));
   const valid = accepted && rows.length > 0 && unique.size === rows.length &&
-    typeof context.mackolikStatistics?.matchId === "string" &&
-    context.mackolikStatistics.matchId.trim().length > 0;
+    typeof stats?.matchId === "string" &&
+    stats.matchId.trim().length > 0;
   return {
     bot: "match_statistics",
     status: valid ? "ready" : "blocked",
     reason: valid ? "verified_selected_match_statistics_loaded" : "verified_selected_match_statistics_required",
     evidence: {
-      matchId: valid ? context.mackolikStatistics!.matchId : null,
+      matchId: valid ? stats!.matchId! : null,
       statistics: valid ? rows : [],
     },
   };
