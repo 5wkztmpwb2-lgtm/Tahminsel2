@@ -56,8 +56,10 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
   if (!home || !away || hs < 3 || as < 3) return blocked("minimum_three_match_team_samples_required", hs, as);
   if (![home.goalsFor, home.goalsAgainst, away.goalsFor, away.goalsAgainst].every(validRate))
     return blocked("complete_finite_goal_rates_required", hs, as);
-  const overallHomeRate = (home.goalsFor + away.goalsAgainst) / 2;
-  const overallAwayRate = (away.goalsFor + home.goalsAgainst) / 2;
+  const homeAttackRate = home.xgMatches !== undefined && home.xgMatches >= hs && validRate(home.xgFor) ? (home.goalsFor + home.xgFor) / 2 : home.goalsFor;
+  const awayAttackRate = away.xgMatches !== undefined && away.xgMatches >= as && validRate(away.xgFor) ? (away.goalsFor + away.xgFor) / 2 : away.goalsFor;
+  const overallHomeRate = (homeAttackRate + away.goalsAgainst) / 2;
+  const overallAwayRate = (awayAttackRate + home.goalsAgainst) / 2;
   const homeVenue = evidence.homeVenue;
   const awayVenue = evidence.awayVenue;
   const homeVenueReady = Boolean(homeVenue && homeVenue.matches >= 2 && validRate(homeVenue.goalsFor) && validRate(awayVenue?.goalsAgainst ?? null));
