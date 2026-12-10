@@ -76,6 +76,20 @@ describe("independent Poisson goal probability model", () => {
     expect((result.firstHalf?.homeWin ?? 0) + (result.firstHalf?.draw ?? 0) + (result.firstHalf?.awayWin ?? 0)).toBeCloseTo(1, 3);
   });
 
+  it("keeps first-half markets available when second-half history is missing", () => {
+    const result = calculateGoalProbabilities({
+      ...evidence,
+      home: { ...evidence.home!, secondHalfGoalsFor: null },
+      away: { ...evidence.away!, secondHalfGoalsFor: null },
+    });
+    expect(result.firstHalf).not.toBeNull();
+    expect(result.firstHalfScores).not.toBeNull();
+    expect(result.firstHalfResultAndBtts).not.toBeNull();
+    expect(result.firstHalfResultAndTotalGoals).not.toBeNull();
+    expect(result.secondHalf).toBeNull();
+    expect(result.halfTimeFullTime).toBeNull();
+  });
+
   it("blocks small samples rather than producing a prediction", () => {
     const small = { ...evidence, home: { ...evidence.home!, matches: 2 } };
     expect(calculateGoalProbabilities(small).status).toBe("blocked");
