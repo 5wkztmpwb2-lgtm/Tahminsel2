@@ -159,6 +159,19 @@ describe("market evidence readiness",()=>{
   expect(evaluateMarketReadiness(context,null as unknown as CanonicalMarket[],req,[quote])).toEqual([]);
  });
 
+ it("rejects impossible negative and out-of-range historical evidence values",()=>{
+  const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["opponent_strength"],mackolikStatisticKeys:[]}];
+  const invalidStrength={...context,
+    homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,overall:{...context.homeHistory.teamProfile.overall,averageOpponentStrength:-1}}},
+    awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,overall:{...context.awayHistory.teamProfile.overall,averageOpponentStrength:101}}}
+  } as unknown as MatchAnalysisContext;
+  expect(evaluateMarketReadiness(invalidStrength,[market],needs,[quote])[0]?.status).toBe("insufficient_data");
+  const invalidBaseline={...context,
+    homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:-0.1,firstHalfGoalsPerMatch:1,secondHalfGoalsPerMatch:1}}},
+    awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:2,firstHalfGoalsPerMatch:1,secondHalfGoalsPerMatch:1}}}
+  } as unknown as MatchAnalysisContext;
+  expect(evaluateMarketReadiness(invalidBaseline,[market],[{marketId:"total-goals",historical:["league_baseline"],mackolikStatisticKeys:[]}],[quote])[0]?.status).toBe("insufficient_data");
+ });
  it("requires measured opponent-strength evidence when the contract declares it",()=>{
   const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["opponent_strength"],mackolikStatisticKeys:[]}];
   expect(evaluateMarketReadiness(context,[market],needs,[quote])[0]?.status).toBe("insufficient_data");
