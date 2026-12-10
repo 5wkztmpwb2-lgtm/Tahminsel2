@@ -11,6 +11,7 @@
     "src/domain/matches/mackolik-public-source.ts",
     "src/domain/analysis/match-analysis-context.ts",
     "src/domain/analysis/historical-profile.ts",
+    "src/application/selected-match-analysis.ts",
     "tests/selected-match-statistics.test.ts"
   ]
 }
