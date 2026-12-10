@@ -82,6 +82,15 @@ describe("market evidence readiness",()=>{
   expect(evaluateMarketReadiness(context,[handicap],handicapRequirement,[{...handicapQuote,selectionId:"X",line:0.5}])[0]?.status).toBe("unavailable");
   expect(evaluateMarketReadiness(context,[handicap],handicapRequirement,[{...handicapQuote,line:0.25}])[0]?.status).toBe("unavailable");
  });
+ it("ignores malformed Maçkolik statistic rows without throwing",()=>{
+  const malformedContext={...context,mackolikStatistics:{accepted:true,statistics:[null,{key:42},{key:" shots_on_target "}]}} as unknown as MatchAnalysisContext;
+  const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:[],mackolikStatisticKeys:["shots_on_target"]}];
+  expect(evaluateMarketReadiness(malformedContext,[market],needs,[quote])[0]?.status).toBe("ready");
+ });
+ it("fails closed when canonical selections are malformed",()=>{
+  const malformedMarket={...market,selections:null} as unknown as CanonicalMarket;
+  expect(evaluateMarketReadiness(context,[malformedMarket],req,[quote])[0]?.status).toBe("unavailable");
+ });
  it("rejects a quote whose canonical selection is not in the verified catalog",()=>{
   expect(evaluateMarketReadiness(context,[market],req,[{...quote,selectionId:"draw"}])[0]?.status).toBe("unavailable");
  });
