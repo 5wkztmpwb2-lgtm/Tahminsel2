@@ -20,7 +20,7 @@ describe("Nesine row adapter",()=>{
   const result=normalizeNesineMarketRows([{bookmaker:"nesine",marketName:"Toplam Gol 2,5",selectionName:"Üst",line:2.5,decimalOdds:1.82,available:true}],mappings,catalog);
   expect(result.rejected).toHaveLength(0);
   expect(result.accepted[0]).toEqual({
-   quote:{marketId:"total-goals-over-under",selectionId:"over",bookmaker:"nesine",available:true,mappingVerified:true,line:2.5},
+   quote:{marketId:"total-goals-over-under",selectionId:"over",bookmaker:"nesine",available:true,mappingVerified:true,decimalOdds:1.82,line:2.5},
    decimalOdds:1.82,
   });
  });
