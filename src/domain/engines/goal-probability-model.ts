@@ -4,9 +4,9 @@ export interface GoalProbabilityModel {
   status: "ready" | "partial" | "blocked";
   reason: string;
   expectedGoals: { home: number; away: number; total: number };
-  fullTime: { goalRanges: Record<"0-1" | "2-3" | "4-5" | "6-plus", number>; homeWin: number; draw: number; awayWin: number; bttsYes: number; bttsNo: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number> };
-  firstHalf: { expectedGoals: number; homeWin: number; draw: number; awayWin: number; bttsYes: number; bttsNo: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number> } | null;
-  secondHalf: { expectedGoals: number; homeWin: number; draw: number; awayWin: number; bttsYes: number; bttsNo: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number> } | null;
+  fullTime: { goalRanges: Record<"0-1" | "2-3" | "4-5" | "6-plus", number>; teamGoals: { home: { over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; cleanSheet: { yes: number; no: number } }; away: { over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; cleanSheet: { yes: number; no: number } } }; homeWin: number; draw: number; awayWin: number; bttsYes: number; bttsNo: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number> };
+  firstHalf: { teamGoals: { home: { over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; cleanSheet: { yes: number; no: number } }; away: { over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; cleanSheet: { yes: number; no: number } } }; expectedGoals: number; homeWin: number; draw: number; awayWin: number; bttsYes: number; bttsNo: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number> } | null;
+  secondHalf: { teamGoals: { home: { over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; cleanSheet: { yes: number; no: number } }; away: { over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; cleanSheet: { yes: number; no: number } } }; expectedGoals: number; homeWin: number; draw: number; awayWin: number; bttsYes: number; bttsNo: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; under: Record<"0.5" | "1.5" | "2.5" | "3.5", number> } | null;
   halfTimeFullTime: Record<"1-1" | "1-X" | "1-2" | "X-1" | "X-X" | "X-2" | "2-1" | "2-X" | "2-2", number> | null;
   bothHalvesBtts: Record<"yes-yes" | "yes-no" | "no-no" | "no-yes", number> | null;
   homeScoresBothHalves: { yes: number; no: number } | null;
@@ -43,7 +43,7 @@ function invert(over: Record<GoalLine, number>): Record<GoalLine, number> {
 function blocked(reason: string, hs: number, as: number): GoalProbabilityModel {
   return {
     status: "blocked", reason, expectedGoals: { home: 0, away: 0, total: 0 },
-    fullTime: { goalRanges: { "0-1":0,"2-3":0,"4-5":0,"6-plus":0 }, homeWin: 0, draw: 0, awayWin: 0, bttsYes: 0, bttsNo: 0, over: zeroLines(), under: zeroLines() },
+    fullTime: { goalRanges: { "0-1":0,"2-3":0,"4-5":0,"6-plus":0 }, teamGoals: { home: { over: zeroLines(), under: zeroLines(), cleanSheet: { yes: 0, no: 0 } }, away: { over: zeroLines(), under: zeroLines(), cleanSheet: { yes: 0, no: 0 } } }, homeWin: 0, draw: 0, awayWin: 0, bttsYes: 0, bttsNo: 0, over: zeroLines(), under: zeroLines() },
     firstHalf: null, secondHalf: null, halfTimeFullTime: null, bothHalvesBtts: null, homeScoresBothHalves: null, awayScoresBothHalves: null, firstHalfResultAndTotalGoals: null, firstHalfResultAndBtts: null, firstHalfScores: null,
     diagnostics: { homeSample: hs, awaySample: as, method: "poisson_independent_goals", maximumScoreEvaluated: MAX_GOALS },
   };
@@ -77,6 +77,9 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
     if (h > 0 && a > 0) btts += p;
     const totalGoals=h+a; const bucket=totalGoals<=1?"0-1":totalGoals<=3?"2-3":totalGoals<=5?"4-5":"6-plus"; goalRanges[bucket]+=p;
   }
+  const teamGoalResult = (scoringLambda: number, concedingLambda: number) => { const over = Object.fromEntries(LINES.map(line => [line, singleOver(scoringLambda, line)])) as Record<GoalLine, number>; const yes = round(Math.exp(-concedingLambda)); return { over, under: invert(over), cleanSheet: { yes, no: round(1-yes) } }; };
+  const fullHomeTeamGoals = teamGoalResult(lh, la);
+  const fullAwayTeamGoals = teamGoalResult(la, lh);
   const fullOver = Object.fromEntries(LINES.map(line => [line, totalOver(hd, ad, line)])) as Record<GoalLine, number>;
   const firstValues = [home.firstHalfGoalsFor, away.firstHalfGoalsFor];
   const secondValues = [home.secondHalfGoalsFor, away.secondHalfGoalsFor];
@@ -93,7 +96,7 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
       if (h > 0 && a > 0) bttsYes += p;
     }
     const over = Object.fromEntries(LINES.map(line => [line, singleOver(lambda, line)])) as Record<GoalLine, number>;
-    return { expectedGoals: Math.round(lambda * 100) / 100, homeWin: round(homeWin), draw: round(draw), awayWin: round(awayWin), bttsYes: round(bttsYes), bttsNo: round(1 - bttsYes), over, under: invert(over) };
+    const homeTeamGoals = teamGoalResult(homeLambda, awayLambda); const awayTeamGoals = teamGoalResult(awayLambda, homeLambda);\n    return { teamGoals: { home: homeTeamGoals, away: awayTeamGoals }, expectedGoals: Math.round(lambda * 100) / 100, homeWin: round(homeWin), draw: round(draw), awayWin: round(awayWin), bttsYes: round(bttsYes), bttsNo: round(1 - bttsYes), over, under: invert(over) };
   };
   const halvesReady = firstValid && secondValid;
   const firstHome = validRate(home.firstHalfGoalsFor) ? home.firstHalfGoalsFor : null;
@@ -150,7 +153,7 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
     status: halvesReady ? "ready" : "partial",
     reason: halvesReady ? "independent_poisson_baseline_calculated" : "full_time_only_half_goal_evidence_missing",
     expectedGoals: { home: Math.round(lh * 100) / 100, away: Math.round(la * 100) / 100, total: Math.round((lh + la) * 100) / 100 },
-    fullTime: { goalRanges: Object.fromEntries(Object.entries(goalRanges).map(([k,v])=>[k,round(v)])) as typeof goalRanges, homeWin: round(hw), draw: round(dr), awayWin: round(aw), bttsYes: round(btts), bttsNo: round(1 - btts), over: fullOver, under: invert(fullOver) },
+    fullTime: { teamGoals: { home: fullHomeTeamGoals, away: fullAwayTeamGoals }, goalRanges: Object.fromEntries(Object.entries(goalRanges).map(([k,v])=>[k,round(v)])) as typeof goalRanges, homeWin: round(hw), draw: round(dr), awayWin: round(aw), bttsYes: round(btts), bttsNo: round(1 - btts), over: fullOver, under: invert(fullOver) },
     firstHalf: firstValid ? halfResult(firstLambda!, firstHome!, firstAway!) : null,
     secondHalf: secondValid ? halfResult(secondLambda!, secondHome!, secondAway!) : null,
     halfTimeFullTime, bothHalvesBtts, homeScoresBothHalves, awayScoresBothHalves, firstHalfResultAndTotalGoals, firstHalfResultAndBtts, firstHalfScores,
