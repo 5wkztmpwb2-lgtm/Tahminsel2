@@ -17,6 +17,13 @@
       "eas": {
         "projectId": "04187000-644a-4021-860d-61f5e109048b"
       }
+    },
+    "web": {
+      "output": "single",
+      "name": "Tahminsel2",
+      "shortName": "Tahminsel",
+      "themeColor": "#07130f",
+      "backgroundColor": "#07130f"
     }
   }
 }
