@@ -1,0 +1,81 @@
+import type { HistoricalTeamMatch, HistoricalProfileOptions } from "../domain/analysis/historical-profile.js";
+import type { NesineFixture } from "../domain/matches/match-identity.js";
+import type { MackolikPublicMatchSource } from "../domain/matches/selected-match-statistics.js";
+import { runAnalysisForClickedNesineMatch } from "./selected-match-analysis.js";
+
+export interface SelectedMatchAnalysisHandlerDependencies {
+  /** Create a request-scoped source; do not share its selection cache across requests. */
+  createSource: () => MackolikPublicMatchSource;
+  /** Load trusted historical records server-side; never accept them from the client. */
+  loadHistoricalMatches: (fixture: NesineFixture) => Promise<HistoricalTeamMatch[]>;
+  historyOptions?: HistoricalProfileOptions;
+}
+
+function isNesineFixture(value: unknown): value is NesineFixture {
+  if (!value || typeof value !== "object") return false;
+  const fixture = value as Record<string, unknown>;
+  return typeof fixture.homeTeam === "string" && fixture.homeTeam.trim().length > 0 &&
+    typeof fixture.awayTeam === "string" && fixture.awayTeam.trim().length > 0 &&
+    fixture.homeTeam.trim() !== fixture.awayTeam.trim() &&
+    typeof fixture.competition === "string" && fixture.competition.trim().length > 0 &&
+    typeof fixture.kickoff === "string" && Number.isFinite(Date.parse(fixture.kickoff)) &&
+    (fixture.nesineMatchId === undefined ||
+      (typeof fixture.nesineMatchId === "string" && fixture.nesineMatchId.trim().length > 0));
+}
+
+function json(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
+/**
+ * Framework-neutral POST handler for the selected-match analysis endpoint.
+ * Mount it at the app server's authenticated route (for example, POST
+ * /api/matches/analyze-selected). Only the explicitly submitted Nesine
+ * fixture is looked up; historical data is loaded by trusted server code.
+ */
+export function createSelectedMatchAnalysisHandler(
+  dependencies: SelectedMatchAnalysisHandlerDependencies,
+): (request: Request) => Promise<Response> {
+  return async (request: Request): Promise<Response> => {
+    if (request.method !== "POST") {
+      return json({ error: "method_not_allowed" }, 405);
+    }
+    if (!request.headers.get("content-type")?.toLocaleLowerCase().includes("application/json")) {
+      return json({ error: "application_json_required" }, 415);
+    }
+
+    let payload: unknown;
+    try {
+      payload = await request.json();
+    } catch {
+      return json({ error: "invalid_json" }, 400);
+    }
+
+    const fixture = payload && typeof payload === "object"
+      ? (payload as Record<string, unknown>).fixture
+      : undefined;
+    if (!isNesineFixture(fixture)) {
+      return json({ error: "invalid_nesine_fixture" }, 400);
+    }
+
+    try {
+      const [source, historicalMatches] = [
+        dependencies.createSource(),
+        await dependencies.loadHistoricalMatches(fixture),
+      ];
+      const result = await runAnalysisForClickedNesineMatch(
+        fixture,
+        source,
+        historicalMatches,
+        dependencies.historyOptions,
+      );
+      return json(result, 200);
+    } catch {
+      // Keep provider internals, cookies, and upstream response bodies private.
+      return json({ error: "selected_match_analysis_unavailable" }, 502);
+    }
+  };
+}
