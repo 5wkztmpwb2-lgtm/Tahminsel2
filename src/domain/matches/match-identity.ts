@@ -109,7 +109,7 @@ export function verifyManualMatchSelection(
 
   if (homeN !== homeM) return rejected("home_team_mismatch");
   if (awayN !== awayM) return rejected("away_team_mismatch");
-  if (normalizeLabel(nesine.competition) !== normalizeLabel(mackolik.competition)) {
+  if (normalizeCompetitionLabel(nesine.competition) !== normalizeCompetitionLabel(mackolik.competition)) {
     return rejected("competition_mismatch");
   }
 
