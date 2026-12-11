@@ -98,7 +98,11 @@ export function buildMatchAnalysisContext(
       x.teamProfile.overall.secondHalfGoalsForPerMatch !== null));
   // xG is usable as a team-level signal only when every match in the sampled
   // profile has xG; a one-match subset must not masquerade as full coverage.
-  const expectedGoals = bothHistoriesReady &&
+  const sampledHistoryIds = new Set(histories.flatMap(x => x.teamProfile?.evidenceMatchIds ?? []));
+  const completeMatchXg = sampledHistoryIds.size > 0 &&
+    historicalMatches.filter(match => sampledHistoryIds.has(match.matchId))
+      .every(match => typeof match.homeXg === "number" && typeof match.awayXg === "number");
+  const expectedGoals = bothHistoriesReady && completeMatchXg &&
     histories.every(x => Boolean(x.teamProfile &&
       x.teamProfile.overall.xgMatches === x.teamProfile.overall.matches &&
       x.teamProfile.overall.matches > 0 && x.teamProfile.overall.xgForPerMatch !== null));
@@ -122,7 +126,7 @@ export function buildMatchAnalysisContext(
     mackolikMatchStatistics: acceptedStats,
   };
   const complete = homeReady && awayReady;
-  const anyEvidence = fullTimeGoals || firstHalfGoals || secondHalfGoals || expectedGoals || acceptedStats;
+  const anyEvidence = homeReady || awayReady || fullTimeGoals || firstHalfGoals || secondHalfGoals || expectedGoals || acceptedStats;
   return {
     status: complete ? "ready" : anyEvidence ? "partial" : "insufficient_data",
     reason: complete ? "both_team_histories_available" :
