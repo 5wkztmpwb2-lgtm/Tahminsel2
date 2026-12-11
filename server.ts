@@ -38,15 +38,47 @@ const runtime = createTahminselRuntime({
   loadHistoricalMatches: async () => [],
 });
 
+const pairingAttempts = new Map<string, { count: number; resetAt: number }>();
+const PAIRING_WINDOW_MS = 15 * 60 * 1000;
+const PAIRING_MAX_ATTEMPTS = 5;
+
 const server = createServer(async (incoming, outgoing) => {
   if (incoming.url === '/api/pair' && incoming.method === 'POST') {
+    const ip = incoming.socket.remoteAddress ?? 'unknown';
+    const now = Date.now();
+    const current = pairingAttempts.get(ip);
+    const bucket = !current || current.resetAt <= now
+      ? { count: 0, resetAt: now + PAIRING_WINDOW_MS }
+      : current;
+    if (bucket.count >= PAIRING_MAX_ATTEMPTS) {
+      outgoing.writeHead(429, {'content-type':'application/json','cache-control':'no-store','retry-after':String(Math.ceil((bucket.resetAt-now)/1000))});
+      outgoing.end(JSON.stringify({error:'pairing_rate_limited'})); return;
+    }
     const chunks: Buffer[] = [];
-    for await (const chunk of incoming) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    let size = 0;
+    for await (const chunk of incoming) {
+      const part = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      size += part.length;
+      if (size > 4096) {
+        outgoing.writeHead(413, {'content-type':'application/json','cache-control':'no-store'});
+        outgoing.end(JSON.stringify({error:'payload_too_large'})); return;
+      }
+      chunks.push(part);
+    }
     try {
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {code?: unknown};
-      if (typeof body.code !== 'string' || !safeEqual(body.code, pairingCode)) { outgoing.writeHead(401, {'content-type':'application/json','cache-control':'no-store'}); outgoing.end(JSON.stringify({error:'pairing_rejected'})); return; }
-      outgoing.writeHead(200, {'content-type':'application/json','cache-control':'no-store'}); outgoing.end(JSON.stringify({token:issueSession(),expiresIn:2592000})); return;
-    } catch { outgoing.writeHead(400, {'content-type':'application/json','cache-control':'no-store'}); outgoing.end(JSON.stringify({error:'invalid_json'})); return; }
+      if (typeof body.code !== 'string' || !safeEqual(body.code, pairingCode)) {
+        bucket.count += 1; pairingAttempts.set(ip, bucket);
+        outgoing.writeHead(401, {'content-type':'application/json','cache-control':'no-store'});
+        outgoing.end(JSON.stringify({error:'pairing_rejected'})); return;
+      }
+      pairingAttempts.delete(ip);
+      outgoing.writeHead(200, {'content-type':'application/json','cache-control':'no-store'});
+      outgoing.end(JSON.stringify({token:issueSession(),expiresIn:2592000})); return;
+    } catch {
+      outgoing.writeHead(400, {'content-type':'application/json','cache-control':'no-store'});
+      outgoing.end(JSON.stringify({error:'invalid_json'})); return;
+    }
   }
   if (incoming.url === "/health" && incoming.method === "GET") {
     outgoing.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
