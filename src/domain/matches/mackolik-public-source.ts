@@ -100,6 +100,16 @@ export function createMackolikPublicMatchSource(
   const selectedIds = new Map<string, { date: string; fixture: MackolikFixture }>();
   let sessionCookie = "";
 
+  function normalizeIdentityLabel(value: unknown): string {
+    if (typeof value !== "string") return "";
+    return value.normalize("NFKD")
+      .replace(/[\\u0300-\\u036f]/g, "")
+      .trim()
+      .replace(/\\s+/g, " ")
+      .toLocaleLowerCase("tr-TR")
+      .replace(/ı/g, "i");
+  }
+
   function trDate(value: string): string {
     const timestamp = Date.parse(value);
     if (!Number.isFinite(timestamp)) throw new Error("Nesine maçının başlama tarihi geçersiz.");
@@ -186,7 +196,8 @@ export function createMackolikPublicMatchSource(
       const date = trDate(fixture.kickoff);
       const rows = await rowsForDate(date);
       const candidates = rows.map(parse).filter((item): item is MackolikFixture => item !== null)
-        .filter(item => item.homeTeam === fixture.homeTeam && item.awayTeam === fixture.awayTeam);
+        .filter(item => normalizeIdentityLabel(item.homeTeam) === normalizeIdentityLabel(fixture.homeTeam) &&
+          normalizeIdentityLabel(item.awayTeam) === normalizeIdentityLabel(fixture.awayTeam));
       for (const item of candidates) selectedIds.set(item.matchId, { date, fixture: item });
       return candidates;
     },
