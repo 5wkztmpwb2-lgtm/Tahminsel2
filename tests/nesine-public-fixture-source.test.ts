@@ -50,6 +50,9 @@ describe("Nesine public fixture source", () => {
     }]);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(fetchImpl.mock.calls[0][0]).toBe("https://cdnbulten.nesine.com/api/bulten/getprebultenfull");
+    expect(fetchImpl.mock.calls[0][1]?.headers).toMatchObject({
+      Referer: "https://www.nesine.com/iddaa",
+    });
   });
 
   it("caches the bulletin during the configured interval", async () => {
