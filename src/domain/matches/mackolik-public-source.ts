@@ -98,6 +98,7 @@ export function createMackolikPublicMatchSource(
   const now = options.now ?? (() => new Date());
   const dayCache = new Map<string, Promise<FeedRow[]>>();
   const selectedIds = new Map<string, { date: string; fixture: MackolikFixture }>();
+  let lastLookupDiagnostics: import("./selected-match-statistics.js").MackolikLookupDiagnostics | null = null;
   let sessionCookie = "";
 
   function normalizeIdentityLabel(value: unknown): string {
@@ -195,11 +196,34 @@ export function createMackolikPublicMatchSource(
     async findFixturesForSelectedNesineMatch(fixture: NesineFixture): Promise<MackolikFixture[]> {
       const date = trDate(fixture.kickoff);
       const rows = await rowsForDate(date);
-      const candidates = rows.map(parse).filter((item): item is MackolikFixture => item !== null)
-        .filter(item => normalizeIdentityLabel(item.homeTeam) === normalizeIdentityLabel(fixture.homeTeam) &&
-          normalizeIdentityLabel(item.awayTeam) === normalizeIdentityLabel(fixture.awayTeam));
+      const parsed = rows.map(parse).filter((item): item is MackolikFixture => item !== null);
+      const home = normalizeIdentityLabel(fixture.homeTeam);
+      const away = normalizeIdentityLabel(fixture.awayTeam);
+      const sameHomeTeamRows = parsed.filter(item => normalizeIdentityLabel(item.homeTeam) === home).length;
+      const sameAwayTeamRows = parsed.filter(item => normalizeIdentityLabel(item.awayTeam) === away).length;
+      const sameTeamsEitherOrderRows = parsed.filter(item => {
+        const candidateHome = normalizeIdentityLabel(item.homeTeam);
+        const candidateAway = normalizeIdentityLabel(item.awayTeam);
+        return (candidateHome === home && candidateAway === away) ||
+          (candidateHome === away && candidateAway === home);
+      }).length;
+      const candidates = parsed.filter(item => normalizeIdentityLabel(item.homeTeam) === home &&
+        normalizeIdentityLabel(item.awayTeam) === away);
+      lastLookupDiagnostics = {
+        requestedDate: date,
+        feedRows: rows.length,
+        parsedRows: parsed.length,
+        sameHomeTeamRows,
+        sameAwayTeamRows,
+        sameTeamsEitherOrderRows,
+        exactHomeAwayRows: candidates.length,
+      };
       for (const item of candidates) selectedIds.set(item.matchId, { date, fixture: item });
       return candidates;
+    },
+
+    getLastLookupDiagnostics() {
+      return lastLookupDiagnostics;
     },
 
     async fetchFixture(matchId: string): Promise<MackolikFixture | null> {
