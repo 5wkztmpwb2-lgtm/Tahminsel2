@@ -94,7 +94,7 @@ const server = createServer(async (incoming, outgoing) => {
 
   if ((incoming.method === "GET" || incoming.method === "HEAD") && !requestUrl.pathname.startsWith("/api/")) {
     const webRoot = resolve(process.cwd(), "dist");
-    const relativePath = requestUrl.pathname === "/" ? "index.html" : decodeURIComponent(requestUrl.pathname).replace(/^\\/+/, "");
+    const relativePath = requestUrl.pathname === "/" ? "index.html" : decodeURIComponent(requestUrl.pathname).replace(/^\/+/, "");
     const candidate = resolve(webRoot, relativePath);
     const safePath = candidate === resolve(webRoot, "index.html") || candidate.startsWith(webRoot + sep);
     if (safePath) {
