@@ -103,13 +103,12 @@ export function createMackolikPublicMatchSource(
   function normalizeIdentityLabel(value: unknown): string {
     if (typeof value !== "string") return "";
     return value.normalize("NFKD")
-      .replace(/[\\u0300-\\u036f]/g, "")
+      .replace(/[\u0300-\u036f]/g, "")
       .trim()
-      .replace(/\\s+/g, " ")
+      .replace(/\s+/g, " ")
       .toLocaleLowerCase("tr-TR")
       .replace(/ı/g, "i");
   }
-
   function trDate(value: string): string {
     const timestamp = Date.parse(value);
     if (!Number.isFinite(timestamp)) throw new Error("Nesine maçının başlama tarihi geçersiz.");
