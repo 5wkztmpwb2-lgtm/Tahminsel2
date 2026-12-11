@@ -1,0 +1,88 @@
+import type { HistoricalTeamMatch, HistoricalProfileOptions } from "../domain/analysis/historical-profile.js";
+import type { NesineFixture } from "../domain/matches/match-identity.js";
+import type { MackolikPublicMatchSource } from "../domain/matches/selected-match-statistics.js";
+import { createSelectedMatchAnalysisHandler } from "./selected-match-analysis-handler.js";
+
+export interface TahminselApiDependencies {
+  /** Must validate the user's authenticated app session. No permissive default is provided. */
+  authorize: (request: Request) => boolean | Promise<boolean>;
+  /** Load only the provider's real upcoming Nesine fixtures; no demo rows. */
+  loadUpcomingFixtures: () => Promise<NesineFixture[]>;
+  createMackolikSource: () => MackolikPublicMatchSource;
+  loadHistoricalMatches: (fixture: NesineFixture) => Promise<HistoricalTeamMatch[]>;
+  historyOptions?: HistoricalProfileOptions;
+  now?: () => Date;
+}
+
+function json(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Vary": "Authorization, Cookie",
+    },
+  });
+}
+
+function validUpcomingFixture(value: unknown, nowMs: number): value is NesineFixture & { nesineMatchId: string } {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  const kickoff = typeof item.kickoff === "string" ? Date.parse(item.kickoff) : NaN;
+  return typeof item.nesineMatchId === "string" && item.nesineMatchId.trim().length > 0 &&
+    typeof item.homeTeam === "string" && item.homeTeam.trim().length > 0 &&
+    typeof item.awayTeam === "string" && item.awayTeam.trim().length > 0 &&
+    item.homeTeam.trim() !== item.awayTeam.trim() &&
+    typeof item.competition === "string" && item.competition.trim().length > 0 &&
+    Number.isFinite(kickoff) && kickoff >= nowMs && kickoff <= nowMs + 48 * 60 * 60 * 1000;
+}
+
+/**
+ * Small framework-neutral API router used by the mobile app.
+ * The host server must supply real Nesine/history providers and an authenticated
+ * session check. No upstream credentials or provider responses are exposed.
+ */
+export function createTahminselApiHandler(
+  dependencies: TahminselApiDependencies,
+): (request: Request) => Promise<Response> {
+  const selectedAnalysis = createSelectedMatchAnalysisHandler({
+    createSource: dependencies.createMackolikSource,
+    loadHistoricalMatches: dependencies.loadHistoricalMatches,
+    historyOptions: dependencies.historyOptions,
+  });
+
+  return async (request: Request): Promise<Response> => {
+    let authorized = false;
+    try {
+      authorized = await dependencies.authorize(request);
+    } catch {
+      authorized = false;
+    }
+    if (!authorized) return json({ error: "unauthorized" }, 401);
+
+    const url = new URL(request.url);
+    if (url.pathname === "/api/fixtures") {
+      if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
+      if (url.searchParams.get("windowHours") !== "48") {
+        return json({ error: "only_48_hour_fixture_window_supported" }, 400);
+      }
+      try {
+        const now = dependencies.now?.() ?? new Date();
+        const rows = await dependencies.loadUpcomingFixtures();
+        if (!Array.isArray(rows)) return json({ error: "fixture_provider_invalid_response" }, 502);
+        const fixtures = rows.filter(item => validUpcomingFixture(item, now.getTime()))
+          .sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
+        return json({ fixtures }, 200);
+      } catch {
+        return json({ error: "nesine_fixtures_unavailable" }, 502);
+      }
+    }
+
+    if (url.pathname === "/api/matches/analyze-selected") {
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+      return selectedAnalysis(request);
+    }
+
+    return json({ error: "not_found" }, 404);
+  };
+}
