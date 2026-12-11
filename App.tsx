@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { TextInput } from "react-native";
+import { Platform, TextInput } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import {
   ActivityIndicator,
@@ -45,6 +45,19 @@ type AnalysisResponse = {
 };
 
 const DEFAULT_API_BASE = (process.env.EXPO_PUBLIC_TAHMINSEL_API_URL ?? "https://tahminsel2-api.onrender.com").replace(/\/$/, "");
+async function readLocalSecret(key: string): Promise<string | null> {
+  if (Platform.OS === "web") return window.localStorage.getItem(key);
+  return SecureStore.getItemAsync(key);
+}
+async function writeLocalSecret(key: string, value: string): Promise<void> {
+  if (Platform.OS === "web") { window.localStorage.setItem(key, value); return; }
+  await SecureStore.setItemAsync(key, value);
+}
+async function removeLocalSecret(key: string): Promise<void> {
+  if (Platform.OS === "web") { window.localStorage.removeItem(key); return; }
+  await SecureStore.deleteItemAsync(key);
+}
+
 
 function localKickoff(value: string): string {
   const date = new Date(value);
@@ -87,9 +100,21 @@ export default function App() {
 
   const apiConfigured = apiBase.length > 0 && Boolean(sessionToken);
   useEffect(() => {
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      const manifest = document.createElement("link");
+      manifest.rel = "manifest";
+      manifest.href = "/manifest.json";
+      document.head.appendChild(manifest);
+      const appleIcon = document.createElement("link");
+      appleIcon.rel = "apple-touch-icon";
+      appleIcon.href = "/icons/icon-192.png";
+      document.head.appendChild(appleIcon);
+      document.title = "Tahminsel2";
+      void navigator.serviceWorker?.register("/sw.js").catch(() => undefined);
+    }
     void Promise.all([
-      SecureStore.getItemAsync("tahminsel_session"),
-      SecureStore.getItemAsync("tahminsel_api_base"),
+      readLocalSecret("tahminsel_session"),
+      readLocalSecret("tahminsel_api_base"),
     ]).then(([token, savedBase]) => {
       if (savedBase) {
         const normalized = savedBase.replace(/\/$/, "");
@@ -107,8 +132,8 @@ export default function App() {
       if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) {
         throw new Error("API adresi https:// ile başlamalı.");
       }
-      await SecureStore.setItemAsync("tahminsel_api_base", candidate);
-      await SecureStore.deleteItemAsync("tahminsel_session");
+      await writeLocalSecret("tahminsel_api_base", candidate);
+      await removeLocalSecret("tahminsel_session");
       setApiBase(candidate);
       setSessionToken(null);
       setApiAddressSaved(true);
@@ -147,7 +172,7 @@ export default function App() {
       if (!response.ok) throw new Error(await readError(response));
       const result = await response.json() as { token?: string };
       if (!result.token) throw new Error("Oturum anahtarı alınamadı.");
-      await SecureStore.setItemAsync("tahminsel_session", result.token);
+      await writeLocalSecret("tahminsel_session", result.token);
       setSessionToken(result.token); setPairingCode("");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Eşleştirme başarısız."); }
     finally { setPairing(false); }
