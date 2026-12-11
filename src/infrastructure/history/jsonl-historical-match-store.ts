@@ -6,8 +6,8 @@ const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
 const MAX_RECORDS = 100_000;
 
 function normalize(value: string): string {
-  return value.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
-    .toLocaleLowerCase("tr-TR").replace(/ı/g, "i").trim().replace(/\\s+/g, " ");
+  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("tr-TR").replace(/ı/g, "i").trim().replace(/\s+/g, " ");
 }
 
 function isFiniteNonNegative(value: unknown): value is number {
@@ -63,7 +63,7 @@ export class JsonlHistoricalMatchStore {
     }
     if (metadata.mtimeMs !== this.cachedMtimeMs) {
       const raw = await readFile(this.filePath, "utf8");
-      const lines = raw.split(/\\r?\\n/).filter(line => line.trim().length > 0);
+      const lines = raw.split(/\r?\n/).filter(line => line.trim().length > 0);
       if (lines.length > MAX_RECORDS) throw new Error("history_archive_record_limit_exceeded");
       const rows: HistoricalTeamMatch[] = [];
       const seen = new Set<string>();
