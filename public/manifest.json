@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Tahminsel2",
+  "short_name": "Tahminsel",
+  "description": "Futbol analiz terminali",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07130f",
+  "theme_color": "#07130f",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
