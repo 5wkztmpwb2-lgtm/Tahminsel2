@@ -314,8 +314,9 @@ export default function App() {
               <>
                 <View style={styles.statusRow}>
                   <Text style={styles.muted}>Maçkolik bağlantısı</Text>
-                  <Text style={styles.value}>{analysis.statistics.status === "ready" ? "DOĞRULANDI" : analysis.statistics.status.toUpperCase()}</Text>
+                  <Text style={styles.value}>{analysis.statistics.status === "ready" ? "DOĞRULANDI" : analysis.statistics.status === "rejected" && analysis.statistics.reason === "statistics_not_public" ? "MAÇ KİMLİĞİ DOĞRULANDI · İSTATİSTİK YAYINDA DEĞİL" : analysis.statistics.status.toUpperCase()}</Text>
                 </View>
+                {analysis.statistics.reason ? <Text style={styles.small}>Kontrol sonucu: {analysis.statistics.reason}</Text> : null}
                 {analysis.statistics.diagnostics ? (
                   <View style={{ marginTop: 10 }}>
                     <Text style={styles.panelSubTitle}>MAÇKOLİK EŞLEŞTİRME TEŞHİSİ</Text>
