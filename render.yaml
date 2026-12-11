@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: tahminsel2-api
+    runtime: node
+    plan: free
+    buildCommand: npm install --no-audit --no-fund
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TAHMINSEL_PAIRING_CODE
+        generateValue: true
+      - key: TAHMINSEL_SESSION_SECRET
+        generateValue: true
