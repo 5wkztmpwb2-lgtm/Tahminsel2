@@ -16,9 +16,9 @@ function record(value: unknown): value is UnknownRecord {
 }
 
 function normalizeCompetitionName(value: string): string {
-  return value.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
+  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("tr-TR").replace(/ı/g, "i")
-    .replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
+    .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 }
 
 const SUPPORTED_COMPETITIONS = new Set([
