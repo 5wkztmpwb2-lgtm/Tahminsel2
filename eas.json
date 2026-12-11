@@ -7,7 +7,8 @@
     "preview": {
       "distribution": "internal",
       "ios": {
-        "simulator": false
+        "simulator": false,
+        "image": "latest"
       },
       "env": {
         "EXPO_PUBLIC_TAHMINSEL_API_URL": "https://tahminsel2-api.onrender.com"
@@ -15,6 +16,9 @@
     },
     "production": {
       "autoIncrement": true,
+      "ios": {
+        "image": "latest"
+      },
       "env": {
         "EXPO_PUBLIC_TAHMINSEL_API_URL": "https://tahminsel2-api.onrender.com"
       }
