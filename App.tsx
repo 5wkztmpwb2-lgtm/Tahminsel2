@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { TextInput } from "react-native";
+import * as SecureStore from "expo-secure-store";
 import {
   ActivityIndicator,
   FlatList,
@@ -43,8 +45,6 @@ type AnalysisResponse = {
 };
 
 const API_BASE = (process.env.EXPO_PUBLIC_TAHMINSEL_API_URL ?? "").replace(/\/$/, "");
-const API_TOKEN = process.env.EXPO_PUBLIC_TAHMINSEL_APP_TOKEN ?? "";
-const apiHeaders = { Accept: "application/json", ...(API_TOKEN ? { Authorization: `Bearer ${API_TOKEN}` } : {}) };
 
 function localKickoff(value: string): string {
   const date = new Date(value);
@@ -70,6 +70,10 @@ async function readError(response: Response): Promise<string> {
 
 export default function App() {
   const [fixtures, setFixtures] = useState<Fixture[]>([]);
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [pairingCode, setPairingCode] = useState("");
+  const [pairing, setPairing] = useState(false);
+  const apiHeaders = useMemo(() => ({ Accept: "application/json", ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}) }), [sessionToken]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +81,21 @@ export default function App() {
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
   const [analysing, setAnalysing] = useState(false);
 
-  const apiConfigured = API_BASE.length > 0;
+  const apiConfigured = API_BASE.length > 0 && Boolean(sessionToken);
+  useEffect(() => { void SecureStore.getItemAsync("tahminsel_session").then(setSessionToken); }, []);
+  const pairDevice = useCallback(async () => {
+    if (!API_BASE || pairingCode.trim().length < 24 || pairing) return;
+    setPairing(true); setError(null);
+    try {
+      const response = await fetch(API_BASE + "/api/pair", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: pairingCode.trim() }) });
+      if (!response.ok) throw new Error(await readError(response));
+      const result = await response.json() as { token?: string };
+      if (!result.token) throw new Error("Oturum anahtarı alınamadı.");
+      await SecureStore.setItemAsync("tahminsel_session", result.token);
+      setSessionToken(result.token); setPairingCode("");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Eşleştirme başarısız."); }
+    finally { setPairing(false); }
+  }, [pairingCode, pairing]);
   const loadFixtures = useCallback(async (pull = false) => {
     if (!apiConfigured) {
       setError("Sunucu adresi tanımlı değil. EXPO_PUBLIC_TAHMINSEL_API_URL ayarlanmalı.");
@@ -113,7 +131,7 @@ export default function App() {
     }
   }, [apiConfigured]);
 
-  useEffect(() => { void loadFixtures(); }, [loadFixtures]);
+  useEffect(() => { if (apiConfigured) void loadFixtures(); }, [loadFixtures, apiConfigured]);
 
   const selectFixture = useCallback(async (fixture: Fixture) => {
     if (!apiConfigured || analysing) return;
@@ -156,7 +174,20 @@ export default function App() {
         </View>
       </View>
 
-      {selected ? (
+      {!sessionToken ? (
+        <View style={styles.content}>
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>CİHAZ GÜVENLİ EŞLEŞTİRME</Text>
+            <Text style={styles.muted}>Render üzerinde tanımlanan eşleştirme kodunu gir. Kod saklanmaz; iPhone’da güvenli oturum anahtarı tutulur.</Text>
+            <TextInput value={pairingCode} onChangeText={setPairingCode} placeholder="Eşleştirme kodu" placeholderTextColor="#61796b" autoCapitalize="none" secureTextEntry style={styles.pairInput} />
+            <Pressable onPress={() => void pairDevice()} disabled={pairing || pairingCode.trim().length < 24 || !API_BASE} style={styles.pairButton}>
+              <Text style={styles.refreshText}>{pairing ? "EŞLEŞTİRİLİYOR…" : "CİHAZI EŞLEŞTİR"}</Text>
+            </Pressable>
+            {!API_BASE ? <Text style={styles.error}>API adresi uygulama yapılandırmasında eksik.</Text> : null}
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+          </View>
+        </View>
+      ) : selected ? (
         <View style={styles.detail}>
           <Pressable onPress={() => { setSelected(null); setAnalysis(null); setError(null); }} style={styles.back}>
             <Text style={styles.backText}>‹  MAÇLARA DÖN</Text>
@@ -283,6 +314,8 @@ const styles = StyleSheet.create({
   helper: { color: "#71877c", fontSize: 12, marginTop: 8, marginBottom: 16 },
   refresh: { borderColor: "#315a44", borderWidth: 1, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8 },
   refreshText: { color: "#a7d9b9", fontWeight: "800", fontSize: 10, letterSpacing: 1 },
+  pairInput: { color: "#f0f5f1", backgroundColor: "#07130f", borderColor: "#315a44", borderWidth: 1, borderRadius: 8, padding: 14, marginTop: 18, marginBottom: 12 },
+  pairButton: { alignItems: "center", backgroundColor: "#173b29", borderColor: "#477b59", borderWidth: 1, borderRadius: 8, padding: 14 },
   list: { paddingBottom: 20, gap: 11 },
   emptyList: { flexGrow: 1, justifyContent: "center" },
   empty: { backgroundColor: "#0d2018", borderColor: "#1b3829", borderWidth: 1, borderRadius: 14, padding: 22, alignItems: "center" },
