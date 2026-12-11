@@ -47,6 +47,15 @@ describe("manual Nesine–Maçkolik identity verification", () => {
     expect(result.status).toBe("verified");
   });
 
+  it("accepts Maçkolik country-only competition labels for the same country", () => {
+    const result = verifyManualMatchSelection(
+      { ...nesine, homeTeam: "Levante", awayTeam: "Alaves", competition: "İspanya La Liga", kickoff: "2026-12-12T13:00:00.000Z" },
+      { ...mackolik, homeTeam: "Levante", awayTeam: "Alaves", competition: "İspanya", kickoff: "2026-12-12T13:00:00.000Z" },
+      confirmed,
+    );
+    expect(result).toMatchObject({ status: "verified", reason: "identity_verified", verifiedMatchId: "MK-900" });
+  });
+
   it("rejects a fixture that names the same team as both home and away", () => {
     expect(verifyManualMatchSelection({ ...nesine, awayTeam: nesine.homeTeam }, mackolik, confirmed).reason)
       .toBe("teams_not_distinct");
