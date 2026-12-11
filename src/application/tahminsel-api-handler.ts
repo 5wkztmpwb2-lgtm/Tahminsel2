@@ -37,6 +37,20 @@ function validUpcomingFixture(value: unknown, nowMs: number): value is NesineFix
     Number.isFinite(kickoff) && kickoff >= nowMs && kickoff <= nowMs + 48 * 60 * 60 * 1000;
 }
 
+function isSameProviderFixture(
+  submitted: unknown,
+  providerFixtures: readonly NesineFixture[],
+  nowMs: number,
+): submitted is NesineFixture & { nesineMatchId: string } {
+  if (!validUpcomingFixture(submitted, nowMs)) return false;
+  const canonical = providerFixtures.find(item => item.nesineMatchId === submitted.nesineMatchId);
+  if (!canonical || !validUpcomingFixture(canonical, nowMs)) return false;
+  return submitted.homeTeam === canonical.homeTeam &&
+    submitted.awayTeam === canonical.awayTeam &&
+    submitted.competition === canonical.competition &&
+    Date.parse(submitted.kickoff) === Date.parse(canonical.kickoff);
+}
+
 /**
  * Small framework-neutral API router used by the mobile app.
  * The host server must supply real Nesine/history providers and an authenticated
@@ -80,6 +94,28 @@ export function createTahminselApiHandler(
 
     if (url.pathname === "/api/matches/analyze-selected") {
       if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+      if (!request.headers.get("content-type")?.toLocaleLowerCase().includes("application/json")) {
+        return selectedAnalysis(request);
+      }
+      let payload: unknown;
+      try {
+        payload = await request.clone().json();
+      } catch {
+        return selectedAnalysis(request);
+      }
+      const submitted = payload && typeof payload === "object"
+        ? (payload as Record<string, unknown>).fixture
+        : undefined;
+      try {
+        const now = dependencies.now?.() ?? new Date();
+        const providerFixtures = await dependencies.loadUpcomingFixtures();
+        if (!Array.isArray(providerFixtures) ||
+            !isSameProviderFixture(submitted, providerFixtures, now.getTime())) {
+          return json({ error: "selected_fixture_not_in_current_nesine_bulletin" }, 409);
+        }
+      } catch {
+        return json({ error: "nesine_fixtures_unavailable" }, 502);
+      }
       return selectedAnalysis(request);
     }
 
