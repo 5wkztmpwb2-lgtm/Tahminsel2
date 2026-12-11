@@ -1,3 +1,5 @@
+import { createNesinePublicFixtureSource } from "../src/domain/matches/nesine-public-fixture-source.ts";
+
 const url = "https://cdnbulten.nesine.com/api/bulten/getprebultenfull";
 const controller = new AbortController();
 const timeout = setTimeout(() => controller.abort(), 15000);
@@ -15,59 +17,35 @@ try {
   console.log("HTTP_STATUS", response.status);
   console.log("CONTENT_TYPE", response.headers.get("content-type"));
   console.log("CONTENT_ENCODING", response.headers.get("content-encoding"));
-  if (!response.ok) throw new Error("Nesine bulletin returned HTTP " + response.status);
-  const payload = await response.json();
-  if (!payload || typeof payload !== "object" || !payload.sg ||
-      !Array.isArray(payload.sg.EA) || !Array.isArray(payload.sg.LA)) {
-    console.log("TOP_LEVEL_KEYS", Object.keys(payload ?? {}));
-    console.log("SCHEMA_INVALID");
-    process.exitCode = 2;
-  } else {
-    const events = payload.sg.EA;
-    const leagues = payload.sg.LA;
-    const footballEvents = events.filter(event => event && typeof event === "object" && event.GT === 1);
-    const leagueNames = new Map(leagues.filter(league => league && typeof league === "object")
-      .filter(league => (typeof league.LID === "number" || typeof league.LID === "string") &&
-        typeof league.N === "string" && league.N.trim())
-      .map(league => [String(league.LID), league.N.trim()]));
-    const hasPrice = event => Array.isArray(event.MA) && event.MA.some(market =>
-      market && typeof market === "object" && Array.isArray(market.OCA) &&
-      market.OCA.some(outcome => outcome && typeof outcome === "object" &&
-        typeof outcome.O === "number" && Number.isFinite(outcome.O) && outcome.O > 1.01));
-    const now = Date.now();
-    const eligible = footballEvents.filter(event =>
-      (typeof event.C === "number" || typeof event.C === "string") &&
-      typeof event.HN === "string" && event.HN.trim() &&
-      typeof event.AN === "string" && event.AN.trim() &&
-      leagueNames.has(String(event.LC)) &&
-      typeof event.ESD === "number" && Number.isFinite(event.ESD) &&
-      event.ESD >= now && event.ESD <= now + 48 * 60 * 60 * 1000 &&
-      hasPrice(event));
-    const sample = footballEvents.find(event => event && typeof event === "object");
-    const marketSample = footballEvents.find(event => Array.isArray(event.MA) &&
-      event.MA.some(market => market && typeof market === "object" && Array.isArray(market.OCA)));
-    console.log("EVENT_COUNT", events.length);
-    console.log("FOOTBALL_EVENT_COUNT", footballEvents.length);
-    console.log("LEAGUE_COUNT", leagues.length);
-    console.log("LEAGUE_MAPPING_COUNT", leagueNames.size);
-    console.log("ELIGIBLE_UPCOMING_48H_WITH_PRICES", eligible.length);
-    console.log("SAMPLE_EVENT_KEYS", sample ? Object.keys(sample).sort().join(",") : "none");
-    if (sample) {
-      const strings = Object.fromEntries(Object.entries(sample).filter(([, value]) => typeof value === "string"));
-      console.log("SAMPLE_EVENT_STRING_FIELDS", JSON.stringify(strings));
-      console.log("SAMPLE_FIELD_TYPES", JSON.stringify({
-        C: typeof sample.C, GT: typeof sample.GT, TYPE: typeof sample.TYPE,
-        HN: typeof sample.HN, AN: typeof sample.AN, LC: typeof sample.LC,
-        ESD: typeof sample.ESD, D: typeof sample.D, T: typeof sample.T,
-        MA: Array.isArray(sample.MA) ? "array" : typeof sample.MA
-      }));
-      console.log("SAMPLE_KICKOFF_ISO", typeof sample.ESD === "number" ? new Date(sample.ESD).toISOString() : "invalid");
-    }
-    console.log("SAMPLE_LEAGUE_KEYS", leagues[0] ? Object.keys(leagues[0]).sort().join(",") : "none");
-    console.log("SAMPLE_MARKET_KEYS", marketSample?.MA?.[0] ? Object.keys(marketSample.MA[0]).sort().join(",") : "none");
-    console.log("SAMPLE_OUTCOME_KEYS", marketSample?.MA?.[0]?.OCA?.[0] ? Object.keys(marketSample.MA[0].OCA[0]).sort().join(",") : "none");
-    console.log("SCHEMA_VALID", true);
+  if (!response.ok) throw new Error("Nesine bulletin HTTP " + response.status);
+  const payload = await response.clone().json();
+  if (!payload?.sg || !Array.isArray(payload.sg.EA) || !Array.isArray(payload.sg.LA)) {
+    throw new Error("Nesine bulletin schema is invalid");
   }
+  console.log("EVENT_COUNT", payload.sg.EA.length);
+  console.log("FOOTBALL_EVENT_COUNT", payload.sg.EA.filter(event => event?.GT === 1).length);
+  console.log("LEAGUE_COUNT", payload.sg.LA.length);
+  const sample = payload.sg.EA.find(event => event?.GT === 1);
+  console.log("SAMPLE_EVENT_KEYS", sample ? Object.keys(sample).sort().join(",") : "none");
+  console.log("SAMPLE_TEAM_FIELDS", JSON.stringify({
+    home: sample?.HN, away: sample?.AN, kickoff: sample?.ESD,
+    leagueId: sample?.LC, marketCount: Array.isArray(sample?.MA) ? sample.MA.length : null
+  }));
+
+  // Reuse the exact production adapter, not a duplicate implementation of its filters.
+  const source = createNesinePublicFixtureSource({ fetchImpl: async () => response });
+  const fixtures = await source.loadUpcomingFixtures();
+  console.log("PRODUCTION_ADAPTER_FIXTURE_COUNT", fixtures.length);
+  console.log("PRODUCTION_ADAPTER_SAMPLE", JSON.stringify(fixtures.slice(0, 5)));
+  if (fixtures.length === 0) {
+    throw new Error("Live Nesine response produced no fixtures through the production adapter");
+  }
+  if (fixtures.some(fixture =>
+    !fixture.nesineMatchId || !fixture.homeTeam || !fixture.awayTeam ||
+    !fixture.competition || !Number.isFinite(Date.parse(fixture.kickoff)))) {
+    throw new Error("Production adapter returned an invalid fixture");
+  }
+  console.log("PRODUCTION_ADAPTER_VALID", true);
 } catch (error) {
   console.log("LIVE_PROBE_ERROR", error?.name ?? "Error", error?.message ?? String(error));
   process.exitCode = 1;
