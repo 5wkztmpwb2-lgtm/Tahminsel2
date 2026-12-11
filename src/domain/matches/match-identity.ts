@@ -79,6 +79,43 @@ function normalizeLabel(value: unknown): string {
   return normalizeTeamLabel(value);
 }
 
+/**
+ * Some Maçkolik public fixture feeds expose only the country grouping
+ * ("İspanya") while Nesine exposes the competition ("İspanya La Liga").
+ * Treat a country-only label as compatible only with a competition from
+ * that same country; team order and kickoff are still checked independently.
+ */
+function competitionsCompatible(nesineValue: unknown, mackolikValue: unknown): boolean {
+  const nesine = normalizeCompetitionLabel(nesineValue);
+  const mackolik = normalizeCompetitionLabel(mackolikValue);
+  if (!nesine || !mackolik) return false;
+  if (nesine === mackolik) return true;
+
+  const countryAliases: Array<[string, string]> = [
+    ["ispanya", "spain"], ["spain", "spain"],
+    ["italya", "italy"], ["italy", "italy"],
+    ["almanya", "germany"], ["germany", "germany"],
+    ["fransa", "france"], ["france", "france"],
+    ["turkiye", "turkey"], ["turkey", "turkey"],
+    ["ingiltere", "england"], ["england", "england"],
+    ["hollanda", "netherlands"], ["netherlands", "netherlands"],
+    ["belcika", "belgium"], ["belgium", "belgium"],
+    ["danimarka", "denmark"], ["denmark", "denmark"],
+    ["finlandiya", "finland"], ["finland", "finland"],
+    ["izlanda", "iceland"], ["iceland", "iceland"],
+  ];
+  const countryOf = (label: string): string | undefined => {
+    for (const [alias, country] of countryAliases) {
+      if (label === alias || label.startsWith(alias + " ")) return country;
+    }
+    return undefined;
+  };
+  const nCountry = countryOf(nesine);
+  const mCountry = countryOf(mackolik);
+  return Boolean(nCountry && mCountry && nCountry === mCountry &&
+    (nesine === nCountry || mackolik === mCountry));
+}
+
 function parseKickoff(value: unknown): number | null {
   if (typeof value !== "string" || !value.trim()) return null;
   const parsed = Date.parse(value);
@@ -126,7 +163,7 @@ export function verifyManualMatchSelection(
 
   if (homeN !== homeM) return rejected("home_team_mismatch");
   if (awayN !== awayM) return rejected("away_team_mismatch");
-  if (normalizeCompetitionLabel(nesine.competition) !== normalizeCompetitionLabel(mackolik.competition)) {
+  if (!competitionsCompatible(nesine.competition, mackolik.competition)) {
     return rejected("competition_mismatch");
   }
 
