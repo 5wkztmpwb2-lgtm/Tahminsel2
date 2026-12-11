@@ -22,6 +22,6 @@ jobs:
       - run: npm run typecheck:app
       - run: npx expo export --platform ios
       - run: npm run test:matches
-      - name: Probe live Nesine bulletin (diagnostic)
+      - name: Probe live Nesine bulletin through production adapter
         continue-on-error: true
-        run: node scripts/probe-nesine-live.mjs
+        run: node --experimental-strip-types scripts/probe-nesine-live.mjs
