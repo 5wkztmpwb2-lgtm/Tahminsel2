@@ -1,23 +1,37 @@
 import { createServer } from "node:http";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { createTahminselRuntime } from "./src/application/create-tahminsel-runtime.js";
 
 const port = Number(process.env.PORT ?? 10000);
-const apiToken = process.env.TAHMINSEL_APP_TOKEN ?? "";
+const pairingCode = process.env.TAHMINSEL_PAIRING_CODE ?? "";
+const sessionSecret = process.env.TAHMINSEL_SESSION_SECRET ?? "";
 
-if (!apiToken || apiToken.length < 32) {
-  console.error("TAHMINSEL_APP_TOKEN must be set to a random value of at least 32 characters.");
+if (pairingCode.length < 24 || sessionSecret.length < 32) {
+  console.error("Set TAHMINSEL_PAIRING_CODE (24+ chars) and TAHMINSEL_SESSION_SECRET (32+ chars).");
   process.exit(1);
 }
 
+function safeEqual(a: string, b: string): boolean {
+  const x = Buffer.from(a); const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+function sign(value: string): string {
+  return createHmac('sha256', sessionSecret).update(value).digest('base64url');
+}
+function issueSession(): string {
+  const payload = Buffer.from(JSON.stringify({ sub: 'personal-device', exp: Math.floor(Date.now() / 1000) + 2592000 })).toString('base64url');
+  const content = 'v1.' + payload;
+  return content + '.' + sign(content);
+}
+function validSession(token: string): boolean {
+  const p = token.split('.'); if (p.length !== 3 || p[0] !== 'v1') return false;
+  const content = p[0] + '.' + p[1]; if (!safeEqual(sign(content), p[2])) return false;
+  try { const data = JSON.parse(Buffer.from(p[1], 'base64url').toString('utf8')) as {sub?: string; exp?: number}; return data.sub === 'personal-device' && typeof data.exp === 'number' && data.exp > Math.floor(Date.now()/1000); } catch { return false; }
+}
 const runtime = createTahminselRuntime({
   authorize(request) {
-    const authorization = request.headers.get("authorization") ?? "";
-    const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-    if (supplied.length !== apiToken.length) return false;
-    // Constant-time comparison without adding a runtime dependency.
-    let mismatch = 0;
-    for (let i = 0; i < apiToken.length; i++) mismatch |= supplied.charCodeAt(i) ^ apiToken.charCodeAt(i);
-    return mismatch === 0;
+    const h = request.headers.get('authorization') ?? '';
+    return validSession(h.startsWith('Bearer ') ? h.slice(7) : '');
   },
   // Historical storage is intentionally not fabricated. Until a trusted
   // archive is connected, the analysis engine receives an empty history set.
@@ -25,6 +39,15 @@ const runtime = createTahminselRuntime({
 });
 
 const server = createServer(async (incoming, outgoing) => {
+  if (incoming.url === '/api/pair' && incoming.method === 'POST') {
+    const chunks: Buffer[] = [];
+    for await (const chunk of incoming) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    try {
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {code?: unknown};
+      if (typeof body.code !== 'string' || !safeEqual(body.code, pairingCode)) { outgoing.writeHead(401, {'content-type':'application/json','cache-control':'no-store'}); outgoing.end(JSON.stringify({error:'pairing_rejected'})); return; }
+      outgoing.writeHead(200, {'content-type':'application/json','cache-control':'no-store'}); outgoing.end(JSON.stringify({token:issueSession(),expiresIn:2592000})); return;
+    } catch { outgoing.writeHead(400, {'content-type':'application/json','cache-control':'no-store'}); outgoing.end(JSON.stringify({error:'invalid_json'})); return; }
+  }
   if (incoming.url === "/health" && incoming.method === "GET") {
     outgoing.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
     outgoing.end(JSON.stringify({ ok: true, service: "tahminsel2-api" }));
