@@ -13,7 +13,6 @@
     "android": {
       "package": "com.tahminsel.personal"
     },
-    "owner": "LtAnarchy",
     "extra": {
       "eas": {
         "projectId": "04187000-644a-4021-860d-61f5e109048b"
