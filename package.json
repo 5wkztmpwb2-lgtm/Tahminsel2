@@ -1,16 +1,28 @@
 {
   "name": "tahminsel2",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
+  "main": "index.ts",
   "scripts": {
+    "start": "expo start",
+    "ios": "expo start --ios",
+    "android": "expo start --android",
+    "web": "expo start --web",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "typecheck:matches": "tsc --noEmit -p tsconfig.matches.json",
+    "typecheck:app": "tsc --noEmit -p tsconfig.app.json",
     "test:matches": "vitest run tests/selected-match-*.test.ts"
   },
+  "dependencies": {
+    "expo": "~58.1.2",
+    "react": "19.3.0",
+    "react-native": "0.88.0"
+  },
   "devDependencies": {
-    "typescript": "^5.7.3",
+    "@types/react": "~19.2.0",
+    "typescript": "^5.9.3",
     "vitest": "^2.1.8"
   }
 }
