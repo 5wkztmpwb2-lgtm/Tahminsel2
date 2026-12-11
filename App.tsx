@@ -1,0 +1,315 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  SafeAreaView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+
+type Fixture = {
+  nesineMatchId: string;
+  homeTeam: string;
+  awayTeam: string;
+  competition: string;
+  kickoff: string;
+};
+
+type FixturesResponse = { fixtures: Fixture[] };
+type AnalysisResponse = {
+  statistics: {
+    status: string;
+    reason?: string;
+    matchId?: string;
+    statistics?: Array<{ key: string; value: number; period: string }>;
+  };
+  context: {
+    status: string;
+    reason: string;
+    evidence: {
+      fullTimeGoals: boolean;
+      firstHalfGoals: boolean;
+      secondHalfGoals: boolean;
+      expectedGoals: boolean;
+      mackolikMatchStatistics: boolean;
+    };
+    homeHistory: { status: string; reason: string };
+    awayHistory: { status: string; reason: string };
+  };
+};
+
+const API_BASE = (process.env.EXPO_PUBLIC_TAHMINSEL_API_URL ?? "").replace(/\/$/, "");
+
+function localKickoff(value: string): string {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "Saat bilgisi geçersiz";
+  return new Intl.DateTimeFormat("tr-TR", {
+    weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+  }).format(date);
+}
+
+function isUpcomingWithin48Hours(fixture: Fixture, now: number): boolean {
+  const kickoff = Date.parse(fixture.kickoff);
+  return Number.isFinite(kickoff) && kickoff >= now && kickoff <= now + 48 * 60 * 60 * 1000;
+}
+
+async function readError(response: Response): Promise<string> {
+  try {
+    const body = await response.json() as { error?: string; message?: string };
+    return body.message ?? body.error ?? "Sunucu isteği başarısız.";
+  } catch {
+    return "Sunucudan okunabilir yanıt alınamadı.";
+  }
+}
+
+export default function App() {
+  const [fixtures, setFixtures] = useState<Fixture[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Fixture | null>(null);
+  const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
+  const [analysing, setAnalysing] = useState(false);
+
+  const apiConfigured = API_BASE.length > 0;
+  const loadFixtures = useCallback(async (pull = false) => {
+    if (!apiConfigured) {
+      setError("Sunucu adresi tanımlı değil. EXPO_PUBLIC_TAHMINSEL_API_URL ayarlanmalı.");
+      return;
+    }
+    pull ? setRefreshing(true) : setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(API_BASE + "/api/fixtures?windowHours=48", {
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      const payload = await response.json() as FixturesResponse;
+      if (!Array.isArray(payload.fixtures)) throw new Error("Fikstür servisi geçersiz yanıt döndürdü.");
+      const now = Date.now();
+      const valid = payload.fixtures.filter(item =>
+        item && typeof item.nesineMatchId === "string" &&
+        typeof item.homeTeam === "string" && typeof item.awayTeam === "string" &&
+        typeof item.competition === "string" && typeof item.kickoff === "string" &&
+        item.homeTeam.trim() !== "" && item.awayTeam.trim() !== "" &&
+        item.homeTeam.trim() !== item.awayTeam.trim() &&
+        isUpcomingWithin48Hours(item, now),
+      );
+      valid.sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
+      setFixtures(valid);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Fikstürler yüklenemedi.");
+      setFixtures([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [apiConfigured]);
+
+  useEffect(() => { void loadFixtures(); }, [loadFixtures]);
+
+  const selectFixture = useCallback(async (fixture: Fixture) => {
+    if (!apiConfigured || analysing) return;
+    setSelected(fixture);
+    setAnalysis(null);
+    setAnalysing(true);
+    setError(null);
+    try {
+      const response = await fetch(API_BASE + "/api/matches/analyze-selected", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ fixture }),
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      setAnalysis(await response.json() as AnalysisResponse);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Maç analizi alınamadı.");
+    } finally {
+      setAnalysing(false);
+    }
+  }, [apiConfigured, analysing]);
+
+  const selectedKickoff = useMemo(
+    () => selected ? localKickoff(selected.kickoff) : "",
+    [selected],
+  );
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="light-content" backgroundColor="#07130f" />
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.brand}>TAHMİNSEL</Text>
+          <Text style={styles.subtitle}>FUTBOL ANALİZ TERMİNALİ</Text>
+        </View>
+        <View style={styles.livePill}>
+          <View style={styles.dot} />
+          <Text style={styles.liveText}>48 SAAT</Text>
+        </View>
+      </View>
+
+      {selected ? (
+        <View style={styles.detail}>
+          <Pressable onPress={() => { setSelected(null); setAnalysis(null); setError(null); }} style={styles.back}>
+            <Text style={styles.backText}>‹  MAÇLARA DÖN</Text>
+          </Pressable>
+          <Text style={styles.sectionEyebrow}>{selected.competition}</Text>
+          <Text style={styles.detailTeams}>{selected.homeTeam}</Text>
+          <Text style={styles.vs}>VS</Text>
+          <Text style={styles.detailTeams}>{selected.awayTeam}</Text>
+          <Text style={styles.kickoff}>{selectedKickoff}</Text>
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>MAÇKOLİK VERİSİ VE ANALİZ</Text>
+            {analysing ? (
+              <View style={styles.center}>
+                <ActivityIndicator color="#8de0ae" size="large" />
+                <Text style={styles.muted}>Maç kimliği doğrulanıyor, herkese açık istatistik aranıyor…</Text>
+              </View>
+            ) : analysis ? (
+              <>
+                <View style={styles.statusRow}>
+                  <Text style={styles.muted}>Maçkolik bağlantısı</Text>
+                  <Text style={styles.value}>{analysis.statistics.status === "ready" ? "DOĞRULANDI" : analysis.statistics.status.toUpperCase()}</Text>
+                </View>
+                {analysis.statistics.matchId ? (
+                  <View style={styles.statusRow}>
+                    <Text style={styles.muted}>Maçkolik maç ID</Text>
+                    <Text style={styles.value}>{analysis.statistics.matchId}</Text>
+                  </View>
+                ) : null}
+                <View style={styles.divider} />
+                <Text style={styles.panelSubTitle}>KANIT DURUMU</Text>
+                {[
+                  ["Maç gol verisi", analysis.context.evidence.fullTimeGoals],
+                  ["İlk yarı gol verisi", analysis.context.evidence.firstHalfGoals],
+                  ["İkinci yarı gol verisi", analysis.context.evidence.secondHalfGoals],
+                  ["xG verisi", analysis.context.evidence.expectedGoals],
+                  ["Maçkolik istatistikleri", analysis.context.evidence.mackolikMatchStatistics],
+                ].map(([label, ready]) => (
+                  <View key={String(label)} style={styles.statusRow}>
+                    <Text style={styles.muted}>{String(label)}</Text>
+                    <Text style={ready ? styles.good : styles.unavailable}>{ready ? "MEVCUT" : "YOK"}</Text>
+                  </View>
+                ))}
+                <View style={styles.divider} />
+                <Text style={styles.muted}>Analiz girdisi: {analysis.context.status.toUpperCase()}</Text>
+                <Text style={styles.small}>{analysis.context.reason}</Text>
+                {analysis.statistics.statistics?.map(stat => (
+                  <View key={stat.period + stat.key} style={styles.statusRow}>
+                    <Text style={styles.muted}>{stat.key}</Text>
+                    <Text style={styles.value}>{stat.value}</Text>
+                  </View>
+                ))}
+              </>
+            ) : (
+              <Text style={styles.muted}>Bu maç için analiz henüz başlatılmadı.</Text>
+            )}
+          </View>
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+        </View>
+      ) : (
+        <View style={styles.content}>
+          <View style={styles.sectionHeader}>
+            <View>
+              <Text style={styles.sectionEyebrow}>NESİNE FİKSTÜRÜ</Text>
+              <Text style={styles.sectionTitle}>Yaklaşan Maçlar</Text>
+            </View>
+            <Pressable onPress={() => void loadFixtures(true)} style={styles.refresh}>
+              <Text style={styles.refreshText}>YENİLE</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.helper}>Yalnızca önümüzdeki 48 saat · Başlama saatine göre sıralı</Text>
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {loading ? (
+            <View style={styles.center}><ActivityIndicator color="#8de0ae" size="large" /></View>
+          ) : (
+            <FlatList
+              data={fixtures}
+              keyExtractor={item => item.nesineMatchId}
+              refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadFixtures(true)} tintColor="#8de0ae" />}
+              contentContainerStyle={fixtures.length ? styles.list : styles.emptyList}
+              ListEmptyComponent={
+                <View style={styles.empty}>
+                  <Text style={styles.emptyTitle}>Fikstür bekleniyor</Text>
+                  <Text style={styles.muted}>Sunucu gerçek Nesine fikstürlerini sağladığında maçlar burada görünecek. Örnek veya uydurma maç gösterilmiyor.</Text>
+                </View>
+              }
+              renderItem={({ item }) => (
+                <Pressable onPress={() => void selectFixture(item)} style={({ pressed }) => [styles.matchCard, pressed && styles.pressed]}>
+                  <View style={styles.matchMeta}>
+                    <Text style={styles.league}>{item.competition}</Text>
+                    <Text style={styles.time}>{localKickoff(item.kickoff)}</Text>
+                  </View>
+                  <View style={styles.teams}>
+                    <Text style={styles.team}>{item.homeTeam}</Text>
+                    <Text style={styles.vsSmall}>—</Text>
+                    <Text style={styles.team}>{item.awayTeam}</Text>
+                  </View>
+                  <Text style={styles.openMatch}>MAÇ ANALİZİNİ AÇ  ›</Text>
+                </Pressable>
+              )}
+            />
+          )}
+        </View>
+      )}
+      <View style={styles.footer}>
+        <Text style={styles.footerText}>TAHMİNSEL  ·  KANITA DAYALI ANALİZ</Text>
+        <Text style={styles.footerText}>{apiConfigured ? "SUNUCU ADRESİ TANIMLI" : "SUNUCU BAĞLANTISI BEKLENİYOR"}</Text>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: "#07130f" },
+  header: { paddingHorizontal: 22, paddingTop: 18, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: "#1b3028", flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  brand: { color: "#f2f7f3", fontSize: 23, fontWeight: "900", letterSpacing: 3 },
+  subtitle: { color: "#789386", fontSize: 9, fontWeight: "700", letterSpacing: 2, marginTop: 4 },
+  livePill: { flexDirection: "row", alignItems: "center", gap: 7, borderColor: "#315a44", borderWidth: 1, borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#8de0ae" },
+  liveText: { color: "#a7d9b9", fontSize: 10, fontWeight: "800", letterSpacing: 1 },
+  content: { flex: 1, paddingHorizontal: 18, paddingTop: 22 },
+  sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
+  sectionEyebrow: { color: "#82bd98", fontSize: 10, fontWeight: "800", letterSpacing: 1.8, marginBottom: 7 },
+  sectionTitle: { color: "#f1f6f2", fontSize: 25, fontWeight: "800" },
+  helper: { color: "#71877c", fontSize: 12, marginTop: 8, marginBottom: 16 },
+  refresh: { borderColor: "#315a44", borderWidth: 1, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8 },
+  refreshText: { color: "#a7d9b9", fontWeight: "800", fontSize: 10, letterSpacing: 1 },
+  list: { paddingBottom: 20, gap: 11 },
+  emptyList: { flexGrow: 1, justifyContent: "center" },
+  empty: { backgroundColor: "#0d2018", borderColor: "#1b3829", borderWidth: 1, borderRadius: 14, padding: 22, alignItems: "center" },
+  emptyTitle: { color: "#eaf4ed", fontWeight: "800", fontSize: 17, marginBottom: 9 },
+  matchCard: { backgroundColor: "#0d2018", borderColor: "#1b3829", borderWidth: 1, borderRadius: 13, padding: 15 },
+  pressed: { opacity: 0.7, backgroundColor: "#142d21" },
+  matchMeta: { flexDirection: "row", justifyContent: "space-between", marginBottom: 13 },
+  league: { color: "#8ec5a1", fontSize: 11, fontWeight: "800", letterSpacing: 0.6, flex: 1 },
+  time: { color: "#9daf9f", fontSize: 11, fontVariant: ["tabular-nums"] },
+  teams: { gap: 7 },
+  team: { color: "#f0f5f1", fontSize: 17, fontWeight: "700" },
+  vsSmall: { color: "#557665", fontSize: 11, fontWeight: "800" },
+  openMatch: { color: "#83c69a", fontSize: 9, fontWeight: "900", letterSpacing: 1.2, marginTop: 13 },
+  footer: { paddingHorizontal: 18, paddingVertical: 12, borderTopWidth: 1, borderTopColor: "#1b3028", flexDirection: "row", justifyContent: "space-between" },
+  footerText: { color: "#536c60", fontSize: 8, fontWeight: "800", letterSpacing: 0.8 },
+  detail: { flex: 1, padding: 18 },
+  back: { alignSelf: "flex-start", paddingVertical: 8, marginBottom: 18 },
+  backText: { color: "#8ec5a1", fontSize: 11, fontWeight: "900", letterSpacing: 1 },
+  detailTeams: { color: "#f2f7f3", fontSize: 25, fontWeight: "900", textAlign: "center" },
+  vs: { color: "#60816e", fontSize: 11, fontWeight: "900", textAlign: "center", marginVertical: 8 },
+  kickoff: { color: "#a4b9ab", textAlign: "center", fontSize: 12, marginTop: 10, marginBottom: 20 },
+  panel: { backgroundColor: "#0d2018", borderColor: "#1b3829", borderWidth: 1, borderRadius: 13, padding: 16 },
+  panelTitle: { color: "#e9f4ec", fontSize: 12, fontWeight: "900", letterSpacing: 1.1, marginBottom: 16 },
+  panelSubTitle: { color: "#8ec5a1", fontSize: 10, fontWeight: "900", letterSpacing: 1.2, marginBottom: 10 },
+  statusRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 7, gap: 8 },
+  muted: { color: "#91a89a", fontSize: 12, flexShrink: 1 },
+  value: { color: "#e4eee7", fontSize: 12, fontWeight: "800" },
+  good: { color: "#8de0ae", fontSize: 10, fontWeight: "900" },
+  unavailable: { color: "#c58e76", fontSize: 10, fontWeight: "900" },
+  divider: { height: 1, backgroundColor: "#244333", marginVertical: 12 },
+  center: { alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
+  small: { color: "#6f8879", fontSize: 10, marginTop: 5 },
+  error: { color: "#ff9e8f", backgroundColor: "#351b18", padding: 12, borderRadius: 8, fontSize: 12, marginTop: 12 },
+});
