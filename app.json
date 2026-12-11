@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Tahminsel",
+    "slug": "tahminsel",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#07130f",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.tahminsel.personal"
+    },
+    "android": {
+      "package": "com.tahminsel.personal"
+    }
+  }
+}
