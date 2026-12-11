@@ -57,6 +57,7 @@ function normalizeTeamLabel(value: unknown): string {
     .replace(/[\\u0300-\\u036f]/g, "")
     .toLocaleLowerCase("tr-TR").replace(/ı/g, "i")
     .replace(/\\b(football club|sociedad anonima deportiva|fc|cf|ud|cd|sad|afc)\\b/g, " ")
+    .replace(/\\bdeportivo alaves\\b/g, "alaves")
     .replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
 }
 
