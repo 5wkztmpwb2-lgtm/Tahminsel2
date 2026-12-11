@@ -1,5 +1,9 @@
 name: Tahminsel2 CI
 
+concurrency:
+  group: tahminsel2-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main, chore/full-project-verification]
