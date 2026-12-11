@@ -107,7 +107,7 @@ export default function App() {
       document.head.appendChild(manifest);
       const appleIcon = document.createElement("link");
       appleIcon.rel = "apple-touch-icon";
-      appleIcon.href = "/icons/icon-192.png";
+      appleIcon.href = "/icons/icon.svg";
       document.head.appendChild(appleIcon);
       document.title = "Tahminsel2";
       void navigator.serviceWorker?.register("/sw.js").catch(() => undefined);
