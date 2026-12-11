@@ -51,15 +51,33 @@ export interface MatchIdentityOptions {
 
 const DEFAULT_KICKOFF_TOLERANCE_MS = 5 * 60 * 1000;
 
-function normalizeLabel(value: unknown): string {
+function normalizeTeamLabel(value: unknown): string {
   if (typeof value !== "string") return "";
-  return value
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLocaleLowerCase("tr-TR")
-    .replace(/ı/g, "i");
+  return value.normalize("NFKD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .toLocaleLowerCase("tr-TR").replace(/ı/g, "i")
+    .replace(/\\b(football club|sociedad anonima deportiva|fc|cf|ud|cd|sad|afc)\\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
+}
+
+function normalizeCompetitionLabel(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const normalized = value.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
+    .toLocaleLowerCase("tr-TR").replace(/ı/g, "i")
+    .replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
+  const aliases: Array<[RegExp, string]> = [
+    [/^(ispanya )?la ?liga$|^spain la ?liga$|^laliga$/, "spain la liga"],
+    [/^(italya |italy )?serie a$/, "italy serie a"],
+    [/^(almanya |germany )?bundesliga$/, "germany bundesliga"],
+    [/^(fransa |france )?ligue 1$/, "france ligue 1"],
+    [/^(turkiye |turkey )?super lig$/, "turkey super lig"],
+    [/^(ingiltere |england )?premier league$|^ingiltere premier lig$/, "england premier league"],
+  ];
+  return aliases.find(([pattern]) => pattern.test(normalized))?.[1] ?? normalized;
+}
+
+function normalizeLabel(value: unknown): string {
+  return normalizeTeamLabel(value);
 }
 
 function parseKickoff(value: unknown): number | null {
