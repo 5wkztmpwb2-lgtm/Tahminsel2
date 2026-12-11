@@ -46,7 +46,7 @@ export type SelectedMatchStatisticsResult =
   | { status: "selection_required"; reason: "nesine_match_not_selected" }
   | { status: "not_found"; reason: "no_matching_public_fixture"; diagnostics?: MackolikLookupDiagnostics }
   | { status: "ambiguous"; reason: "multiple_matching_fixtures" }
-  | { status: "rejected"; reason: "fixture_identity_rejected" | "statistics_not_public" | "statistics_invalid" | "identity_changed" }
+  | { status: "rejected"; reason: "fixture_identity_rejected" | "statistics_not_public" | "statistics_invalid" | "identity_changed"; matchId?: string; diagnostics?: MackolikLookupDiagnostics }
   | { status: "ready"; matchId: string; statistics: MackolikStatistic[]; acceptance: import("./statistics-acceptance.js").StatisticsAcceptanceResult };
 
 /**
@@ -95,11 +95,11 @@ export async function loadStatisticsForClickedNesineMatch(
   const matchId = initiallyVerified.candidate.matchId.trim();
   const response = await source.fetchStatistics(matchId);
   if (response.publiclyAccessible !== true) {
-    return { status: "rejected", reason: "statistics_not_public" };
+    return { status: "rejected", reason: "statistics_not_public", matchId, ...(diagnostics ? { diagnostics } : {}) };
   }
 
   const currentFixture = await source.fetchFixture(matchId);
-  if (!currentFixture) return { status: "rejected", reason: "identity_changed" };
+  if (!currentFixture) return { status: "rejected", reason: "identity_changed", matchId, ...(diagnostics ? { diagnostics } : {}) };
 
   const accepted = acceptSelectedMatchStatistics(
     nesine,
@@ -120,6 +120,8 @@ export async function loadStatisticsForClickedNesineMatch(
     return {
       status: "rejected",
       reason: accepted.reason === "fixture_identity_mismatch" ? "identity_changed" : "statistics_invalid",
+      matchId,
+      ...(diagnostics ? { diagnostics } : {}),
     };
   }
 
