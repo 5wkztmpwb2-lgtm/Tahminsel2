@@ -12,14 +12,14 @@ function mackolikRow(): unknown[] {
   row[14] = "iddaa-12345";
   row[16] = "21:02";
   row[35] = "11/12/2026";
-  row[36] = [0, "Premier League"];
+  row[36] = [0, "İngiltere Premier Lig"];
   return row;
 }
 
 function nesinePayload() {
   return {
     sg: {
-      LA: [{ LID: 10, N: "Premier League" }],
+      LA: [{ LID: 10, N: "İngiltere Premier Lig" }],
       EA: [{
         C: 7001,
         GT: 1,
@@ -90,7 +90,7 @@ describe("Tahminsel runtime selected-match flow", () => {
 
     const selected = {
       ...fixturesBody.fixtures[0],
-      competition: "Premier League",
+      competition: "İngiltere Premier Lig",
       kickoff: new Date(kickoff).toISOString(),
     };
     const analysisResponse = await handler(new Request(
