@@ -14,6 +14,16 @@ export interface PublicStatisticsResponse {
   statistics: MackolikStatistic[];
 }
 
+export interface MackolikLookupDiagnostics {
+  requestedDate: string;
+  feedRows: number;
+  parsedRows: number;
+  sameHomeTeamRows: number;
+  sameAwayTeamRows: number;
+  sameTeamsEitherOrderRows: number;
+  exactHomeAwayRows: number;
+}
+
 /**
  * Adapter boundary for publicly accessible Maçkolik content.
  * Implementations must not use private endpoints, bypass access controls,
@@ -23,11 +33,12 @@ export interface MackolikPublicMatchSource {
   findFixturesForSelectedNesineMatch(fixture: NesineFixture): Promise<MackolikFixture[]>;
   fetchFixture(matchId: string): Promise<MackolikFixture | null>;
   fetchStatistics(matchId: string): Promise<PublicStatisticsResponse>;
+  getLastLookupDiagnostics?(): MackolikLookupDiagnostics | null;
 }
 
 export type SelectedMatchStatisticsResult =
   | { status: "selection_required"; reason: "nesine_match_not_selected" }
-  | { status: "not_found"; reason: "no_matching_public_fixture" }
+  | { status: "not_found"; reason: "no_matching_public_fixture"; diagnostics?: MackolikLookupDiagnostics }
   | { status: "ambiguous"; reason: "multiple_matching_fixtures" }
   | { status: "rejected"; reason: "fixture_identity_rejected" | "statistics_not_public" | "statistics_invalid" | "identity_changed" }
   | { status: "ready"; matchId: string; statistics: MackolikStatistic[]; acceptance: import("./statistics-acceptance.js").StatisticsAcceptanceResult };
@@ -57,7 +68,7 @@ export async function loadStatisticsForClickedNesineMatch(
     verifyManualMatchSelection(nesine, candidate, options).status === "verified",
   );
 
-  if (verified.length === 0) return { status: "not_found", reason: "no_matching_public_fixture" };
+  if (verified.length === 0) return { status: "not_found", reason: "no_matching_public_fixture", ...(source.getLastLookupDiagnostics?.() ? { diagnostics: source.getLastLookupDiagnostics?.() ?? undefined } : {}) };
   if (verified.length !== 1) return { status: "ambiguous", reason: "multiple_matching_fixtures" };
 
   const initiallyVerified = verified[0];
