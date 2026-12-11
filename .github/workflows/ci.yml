@@ -18,10 +18,12 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - run: npm run typecheck
       - run: npm run typecheck:matches
       - run: npm run typecheck:app
       - run: npm run typecheck:server
       - run: npx expo export --platform ios
+      - run: npm test
       - run: npm run test:matches
       - name: Probe live Nesine bulletin through production adapter
         continue-on-error: true
