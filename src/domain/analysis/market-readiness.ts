@@ -291,7 +291,7 @@ export function evaluateMarketReadiness(
         results.push({
           marketId: market.id, selectionId, status: "ready",
           reason: "all_declared_evidence_available", ...(typeof quote.decimalOdds === "number" ? { decimalOdds: quote.decimalOdds } : {}), missingHistoricalEvidence: [],
-          missingMackolikStatisticKeys: [], ...(quote.line === undefined ? {} : { line: quote.line }),
+          missingMackolikStatisticKeys, ...(quote.line === undefined ? {} : { line: quote.line }),
           ...(quote.threshold === undefined ? {} : { threshold: quote.threshold }),
           ...(quote.firstHalfLine === undefined ? {} : { firstHalfLine: quote.firstHalfLine }),
           ...(quote.secondHalfLine === undefined ? {} : { secondHalfLine: quote.secondHalfLine }),
