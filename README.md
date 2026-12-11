@@ -18,9 +18,19 @@ Independent personal football analysis application.
 - The adapter may obtain the ordinary public-site session cookie from `/canli-sonuclar`; it does not log in, use private APIs, bypass access controls, or request other match pages.
 - `createSelectedMatchAnalysisHandler` provides a framework-neutral POST handler for the selected-match analysis flow. The host application must mount it behind its own authentication/session protection and supply a request-scoped Maçkolik source plus trusted server-side historical-data loader.
 - The handler accepts only the clicked Nesine fixture from the request. It deliberately ignores client-supplied historical records and returns `Cache-Control: no-store`.
-- This repository still has no mounted web/server route or runnable iPhone UI. The handler and its tests are integration building blocks, not a claim that tapping a match in the phone app is already wired.
+- An Expo iPhone application now provides the 48-hour upcoming-fixture list and a match-detail screen. Tapping a fixture sends only that selected fixture to `POST /api/matches/analyze-selected`; the screen displays accepted evidence and unavailable states without fabricating results.
+- The mobile app loads fixtures from `GET /api/fixtures?windowHours=48`. Set `EXPO_PUBLIC_TAHMINSEL_API_URL` to the deployed API base URL before launching. The server must expose this fixture endpoint and mount the selected-match handler behind authentication.
+- The API server and live Nesine fixture provider are not yet deployed or wired in this repository. Without the configured backend, the app deliberately displays a connection/setup message and no sample fixtures.
 - The public statistics-page URL and HTML structure remain subject to live fixture verification. If the page is unavailable or returns no parseable statistics, the result remains unavailable and the analysis layer must not invent evidence.
+
+## Run the iPhone app
+1. Install dependencies with `npm install`.
+2. Set `EXPO_PUBLIC_TAHMINSEL_API_URL` to the authenticated Tahminsel API base URL.
+3. Run `npm run ios` or `npm start` and open the project in Expo Go / an iOS development build.
+
+The mobile client expects `GET /api/fixtures?windowHours=48` to return `{ "fixtures": [...] }`, with each fixture containing `nesineMatchId`, `homeTeam`, `awayTeam`, `competition`, and ISO-8601 `kickoff`. A card tap posts `{ "fixture": ... }` to `/api/matches/analyze-selected`.
 
 ## Verification
 - `npm run typecheck:matches`
+- `npm run typecheck:app`
 - `npm run test:matches`
