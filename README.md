@@ -37,3 +37,24 @@ The mobile client expects `GET /api/fixtures?windowHours=48` to return `{ "fixtu
 - `npm run typecheck:matches`
 - `npm run typecheck:app`
 - `npm run test:matches`
+
+
+## Historical archive (no BSD / no Supabase)
+The API reads completed match history from a read-only JSONL file. Configure
+`TAHMINSEL_HISTORY_FILE` to the mounted persistent-volume path; the default is
+`/var/data/tahminsel-history.jsonl` (suitable for a Render persistent disk).
+Each non-empty line must be one JSON object with this shape:
+
+```json
+{"status":"completed","matchId":"provider-match-id","competition":"League name","kickoff":"2026-01-01T18:00:00.000Z","homeTeam":"Home FC","awayTeam":"Away FC","homeGoals":2,"awayGoals":1,"homeFirstHalfGoals":1,"awayFirstHalfGoals":0,"homeXg":1.4,"awayXg":0.8}
+```
+
+Required fields are status, matchId, competition, kickoff, homeTeam, awayTeam,
+homeGoals and awayGoals. Half-time goals, xG and opponent-strength ratings are
+optional and remain unavailable when omitted. Rows are checked; invalid rows
+and duplicate match IDs are ignored. The store reads at most 50 MB / 100,000
+records, caches by file modification time, and never writes or fabricates data.
+A missing file returns an empty history set, so historical-dependent markets
+must remain unavailable until real records are supplied. On Render, attach a
+persistent disk mounted at `/var/data` and place the archive there; an ephemeral
+filesystem will not preserve history across redeploys.
