@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "typecheck:matches": "tsc --noEmit -p tsconfig.matches.json",
     "typecheck:app": "tsc --noEmit -p tsconfig.app.json",
-    "test:matches": "vitest run tests/selected-match-*.test.ts tests/tahminsel-api-handler.test.ts"
+    "test:matches": "vitest run tests/selected-match-*.test.ts tests/tahminsel-api-handler.test.ts tests/nesine-public-fixture-source.test.ts"
   },
   "dependencies": {
     "expo": "~58.1.2",
