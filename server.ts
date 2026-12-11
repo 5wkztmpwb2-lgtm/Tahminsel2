@@ -1,4 +1,6 @@
 import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, resolve, sep } from "node:path";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createTahminselRuntime } from "./src/application/create-tahminsel-runtime.js";
 import { JsonlHistoricalMatchStore } from "./src/infrastructure/history/jsonl-historical-match-store.js";
@@ -90,6 +92,30 @@ const server = createServer(async (incoming, outgoing) => {
     return;
   }
 
+  if ((incoming.method === "GET" || incoming.method === "HEAD") && !requestUrl.pathname.startsWith("/api/")) {
+    const webRoot = resolve(process.cwd(), "dist");
+    const relativePath = requestUrl.pathname === "/" ? "index.html" : decodeURIComponent(requestUrl.pathname).replace(/^\\/+/, "");
+    const candidate = resolve(webRoot, relativePath);
+    const safePath = candidate === resolve(webRoot, "index.html") || candidate.startsWith(webRoot + sep);
+    if (safePath) {
+      try {
+        const file = await readFile(candidate);
+        const contentTypes: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2" };
+        outgoing.writeHead(200, { "content-type": contentTypes[extname(candidate)] ?? "application/octet-stream", "cache-control": candidate.endsWith("index.html") || candidate.endsWith("sw.js") ? "no-cache" : "public, max-age=3600", "service-worker-allowed": "/" });
+        outgoing.end(incoming.method === "HEAD" ? undefined : file);
+        return;
+      } catch {
+        if (requestUrl.pathname !== "/" && !requestUrl.pathname.includes(".")) {
+          try {
+            const index = await readFile(resolve(webRoot, "index.html"));
+            outgoing.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" });
+            outgoing.end(incoming.method === "HEAD" ? undefined : index);
+            return;
+          } catch { /* Web build is absent; continue to the API handler. */ }
+        }
+      }
+    }
+  }
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of incoming) {
