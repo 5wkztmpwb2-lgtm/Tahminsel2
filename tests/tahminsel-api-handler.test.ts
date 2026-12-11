@@ -63,6 +63,33 @@ describe("Tahminsel mobile API router", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
+  it("rejects a selected fixture whose team identity was changed by the client", async () => {
+    const createMackolikSource = vi.fn(source);
+    const handler = makeHandler({ createMackolikSource });
+    const response = await handler(new Request("https://api.example/api/matches/analyze-selected", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fixture: { ...fixture, homeTeam: "Different FC" } }),
+    }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      error: "selected_fixture_not_in_current_nesine_bulletin",
+    });
+    expect(createMackolikSource).not.toHaveBeenCalled();
+  });
+
+  it("rejects a selected fixture ID that is absent from the current Nesine bulletin", async () => {
+    const createMackolikSource = vi.fn(source);
+    const handler = makeHandler({ createMackolikSource });
+    const response = await handler(new Request("https://api.example/api/matches/analyze-selected", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fixture: { ...fixture, nesineMatchId: "unknown-id" } }),
+    }));
+    expect(response.status).toBe(409);
+    expect(createMackolikSource).not.toHaveBeenCalled();
+  });
+
   it("rejects a fixture window other than 48 hours", async () => {
     const handler = makeHandler();
     const response = await handler(new Request("https://api.example/api/fixtures?windowHours=72"));
