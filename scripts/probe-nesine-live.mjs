@@ -31,6 +31,11 @@ try {
     home: sample?.HN, away: sample?.AN, kickoff: sample?.ESD,
     leagueId: sample?.LC, marketCount: Array.isArray(sample?.MA) ? sample.MA.length : null
   }));
+  const marketSamples = Array.isArray(sample?.MA) ? sample.MA.slice(0, 3).map(market => ({
+    keys: market && typeof market === "object" ? Object.keys(market).sort() : [],
+    market,
+  })) : [];
+  console.log("SAMPLE_MARKET_ROWS", JSON.stringify(marketSamples));
 
   // Reuse the exact production adapter, not a duplicate implementation of its filters.
   const source = createNesinePublicFixtureSource({ fetchImpl: async () => response });
