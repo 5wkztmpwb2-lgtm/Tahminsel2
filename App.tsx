@@ -85,6 +85,7 @@ export default function App() {
     setError(null);
     try {
       const response = await fetch(API_BASE + "/api/fixtures?windowHours=48", {
+        credentials: "include",
         headers: { Accept: "application/json" },
       });
       if (!response.ok) throw new Error(await readError(response));
@@ -121,6 +122,7 @@ export default function App() {
     try {
       const response = await fetch(API_BASE + "/api/matches/analyze-selected", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ fixture }),
       });
