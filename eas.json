@@ -14,6 +14,13 @@
         "EXPO_PUBLIC_TAHMINSEL_API_URL": "https://tahminsel2-api.onrender.com"
       }
     },
+    "ios-simulator": {
+      "extends": "preview",
+      "ios": {
+        "simulator": true,
+        "image": "latest"
+      }
+    },
     "production": {
       "autoIncrement": true,
       "ios": {
