@@ -38,6 +38,7 @@ export interface TeamHistoricalProfile {
   overall: TeamSplitMetrics;
   home: TeamSplitMetrics;
   away: TeamSplitMetrics;
+  leagueBaseline?: LeagueBaseline;
   evidenceMatchIds: string[];
 }
 export interface LeagueBaseline {
@@ -177,6 +178,14 @@ export function buildHistoricalTeamProfile(
     m.homeFirstHalfGoals === undefined || m.awayFirstHalfGoals === undefined
       ? [] : [m.homeGoals + m.awayGoals - m.homeFirstHalfGoals - m.awayFirstHalfGoals]);
 
+  const leagueBaseline: LeagueBaseline = {
+    competition, matches: leagueRows.length,
+    goalsPerMatch: average(leagueRows.map(m => m.homeGoals + m.awayGoals)),
+    firstHalfGoalsPerMatch: average(leagueFirstHalf),
+    firstHalfMatches: leagueFirstHalf.length,
+    secondHalfGoalsPerMatch: average(leagueSecondHalf),
+    secondHalfMatches: leagueSecondHalf.length,
+  };
   return {
     status: "ready",
     reason: "historical_evidence_available",
@@ -185,15 +194,9 @@ export function buildHistoricalTeamProfile(
       overall: splitMetrics(overallRows),
       home: splitMetrics(homeRows),
       away: splitMetrics(awayRows),
+      leagueBaseline,
       evidenceMatchIds: teamRows.map(m => m.matchId),
     },
-    leagueBaseline: {
-      competition, matches: leagueRows.length,
-      goalsPerMatch: average(leagueRows.map(m => m.homeGoals + m.awayGoals)),
-      firstHalfGoalsPerMatch: average(leagueFirstHalf),
-      firstHalfMatches: leagueFirstHalf.length,
-      secondHalfGoalsPerMatch: average(leagueSecondHalf),
-      secondHalfMatches: leagueSecondHalf.length,
-    },
+    leagueBaseline,
   };
 }
