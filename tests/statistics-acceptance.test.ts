@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { acceptSelectedMatchStatistics, type SelectedMatchStatistics } from "../src/domain/matches/statistics-acceptance";
-import { verifyManualMatchSelection, type MackolikFixture, type NesineFixture } from "../src/domain/matches/match-identity";
+import { acceptSelectedMatchStatistics, type SelectedMatchStatistics } from "../src/domain/matches/statistics-acceptance.js";
+import { verifyManualMatchSelection, type MackolikFixture, type NesineFixture } from "../src/domain/matches/match-identity.js";
 
 const nesine: NesineFixture = {
   nesineMatchId: "N-100", homeTeam: "Fenerbahçe", awayTeam: "Galatasaray",
