@@ -35,6 +35,12 @@ type AnalysisResponse = {
       sameAwayTeamRows: number;
       sameTeamsEitherOrderRows: number;
       exactHomeAwayRows: number;
+      nesineCompetition?: string;
+      mackolikCompetition?: string;
+      nesineKickoff?: string;
+      mackolikKickoff?: string;
+      verificationReason?: string;
+      kickoffDifferenceMinutes?: number;
     };
     statistics?: Array<{ key: string; value: number; period: string }>;
   };
@@ -321,6 +327,12 @@ export default function App() {
                       ["Deplasman adı eşleşen", analysis.statistics.diagnostics.sameAwayTeamRows],
                       ["İki takım (iki yönde)", analysis.statistics.diagnostics.sameTeamsEitherOrderRows],
                       ["Ev/deplasman sırası tam", analysis.statistics.diagnostics.exactHomeAwayRows],
+                      ["Nesine ligi", analysis.statistics.diagnostics.nesineCompetition ?? "—"],
+                      ["Maçkolik ligi", analysis.statistics.diagnostics.mackolikCompetition ?? "—"],
+                      ["Nesine başlama", analysis.statistics.diagnostics.nesineKickoff ?? "—"],
+                      ["Maçkolik başlama", analysis.statistics.diagnostics.mackolikKickoff ?? "—"],
+                      ["Güvenlik kontrolü", analysis.statistics.diagnostics.verificationReason ?? "—"],
+                      ["Saat farkı (dk)", analysis.statistics.diagnostics.kickoffDifferenceMinutes ?? "—"],
                     ].map(([label, value]) => (
                       <View key={String(label)} style={styles.statusRow}>
                         <Text style={styles.muted}>{String(label)}</Text>
