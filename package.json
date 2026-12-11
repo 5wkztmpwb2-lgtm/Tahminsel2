@@ -20,7 +20,8 @@
   "dependencies": {
     "expo": "~58.1.2",
     "react": "19.3.0",
-    "react-native": "0.88.0"
+    "react-native": "0.88.0",
+    "expo-secure-store": "~15.0.8"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",
