@@ -44,7 +44,7 @@ type AnalysisResponse = {
   };
 };
 
-const API_BASE = (process.env.EXPO_PUBLIC_TAHMINSEL_API_URL ?? "").replace(/\/$/, "");
+const DEFAULT_API_BASE = (process.env.EXPO_PUBLIC_TAHMINSEL_API_URL ?? "").replace(/\/$/, "");
 
 function localKickoff(value: string): string {
   const date = new Date(value);
@@ -70,6 +70,9 @@ async function readError(response: Response): Promise<string> {
 
 export default function App() {
   const [fixtures, setFixtures] = useState<Fixture[]>([]);
+  const [apiBase, setApiBase] = useState(DEFAULT_API_BASE);
+  const [apiAddressDraft, setApiAddressDraft] = useState(DEFAULT_API_BASE);
+  const [apiAddressSaved, setApiAddressSaved] = useState(Boolean(DEFAULT_API_BASE));
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [pairingCode, setPairingCode] = useState("");
   const [pairing, setPairing] = useState(false);
@@ -81,13 +84,44 @@ export default function App() {
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
   const [analysing, setAnalysing] = useState(false);
 
-  const apiConfigured = API_BASE.length > 0 && Boolean(sessionToken);
-  useEffect(() => { void SecureStore.getItemAsync("tahminsel_session").then(setSessionToken); }, []);
+  const apiConfigured = apiBase.length > 0 && Boolean(sessionToken);
+  useEffect(() => {
+    void Promise.all([
+      SecureStore.getItemAsync("tahminsel_session"),
+      SecureStore.getItemAsync("tahminsel_api_base"),
+    ]).then(([token, savedBase]) => {
+      if (savedBase) {
+        const normalized = savedBase.replace(/\/$/, "");
+        setApiBase(normalized);
+        setApiAddressDraft(normalized);
+        setApiAddressSaved(true);
+      }
+      setSessionToken(token);
+    });
+  }, []);
+  const saveApiAddress = useCallback(async () => {
+    const candidate = apiAddressDraft.trim().replace(/\/$/, "");
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) {
+        throw new Error("API adresi https:// ile başlamalı.");
+      }
+      await SecureStore.setItemAsync("tahminsel_api_base", candidate);
+      await SecureStore.deleteItemAsync("tahminsel_session");
+      setApiBase(candidate);
+      setSessionToken(null);
+      setApiAddressSaved(true);
+      setError(null);
+    } catch (cause) {
+      setApiAddressSaved(false);
+      setError(cause instanceof Error ? cause.message : "Geçerli bir HTTPS API adresi gir.");
+    }
+  }, [apiAddressDraft]);
   const pairDevice = useCallback(async () => {
-    if (!API_BASE || pairingCode.trim().length < 24 || pairing) return;
+    if (!apiBase || pairingCode.trim().length < 24 || pairing) return;
     setPairing(true); setError(null);
     try {
-      const response = await fetch(API_BASE + "/api/pair", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: pairingCode.trim() }) });
+      const response = await fetch(apiBase + "/api/pair", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: pairingCode.trim() }) });
       if (!response.ok) throw new Error(await readError(response));
       const result = await response.json() as { token?: string };
       if (!result.token) throw new Error("Oturum anahtarı alınamadı.");
@@ -95,16 +129,16 @@ export default function App() {
       setSessionToken(result.token); setPairingCode("");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Eşleştirme başarısız."); }
     finally { setPairing(false); }
-  }, [pairingCode, pairing]);
+  }, [apiBase, pairingCode, pairing]);
   const loadFixtures = useCallback(async (pull = false) => {
     if (!apiConfigured) {
-      setError("Sunucu adresi tanımlı değil. EXPO_PUBLIC_TAHMINSEL_API_URL ayarlanmalı.");
+      setError("Önce Tahminsel2 API adresini kaydet ve cihazı eşleştir.");
       return;
     }
     pull ? setRefreshing(true) : setLoading(true);
     setError(null);
     try {
-      const response = await fetch(API_BASE + "/api/fixtures?windowHours=48", {
+      const response = await fetch(apiBase + "/api/fixtures?windowHours=48", {
         credentials: "include",
         headers: apiHeaders,
       });
@@ -140,7 +174,7 @@ export default function App() {
     setAnalysing(true);
     setError(null);
     try {
-      const response = await fetch(API_BASE + "/api/matches/analyze-selected", {
+      const response = await fetch(apiBase + "/api/matches/analyze-selected", {
         method: "POST",
         credentials: "include",
         headers: { ...apiHeaders, "Content-Type": "application/json" },
@@ -177,13 +211,19 @@ export default function App() {
       {!sessionToken ? (
         <View style={styles.content}>
           <View style={styles.panel}>
-            <Text style={styles.panelTitle}>CİHAZ GÜVENLİ EŞLEŞTİRME</Text>
+            <Text style={styles.panelTitle}>SUNUCU BAĞLANTISI</Text>
+            <Text style={styles.muted}>Render servisinin https:// ile başlayan adresini girip kaydet.</Text>
+            <TextInput value={apiAddressDraft} onChangeText={value => { setApiAddressDraft(value); setApiAddressSaved(false); }} placeholder="https://tahminsel2-api.onrender.com" placeholderTextColor="#61796b" autoCapitalize="none" autoCorrect={false} keyboardType="url" style={styles.pairInput} />
+            <Pressable onPress={() => void saveApiAddress()} style={styles.pairButton}>
+              <Text style={styles.refreshText}>{apiAddressSaved ? "API ADRESİ KAYITLI · DEĞİŞTİR" : "API ADRESİNİ KAYDET"}</Text>
+            </Pressable>
+            <Text style={[styles.panelTitle, { marginTop: 22 }]}>CİHAZ GÜVENLİ EŞLEŞTİRME</Text>
             <Text style={styles.muted}>Render üzerinde tanımlanan eşleştirme kodunu gir. Kod saklanmaz; iPhone’da güvenli oturum anahtarı tutulur.</Text>
             <TextInput value={pairingCode} onChangeText={setPairingCode} placeholder="Eşleştirme kodu" placeholderTextColor="#61796b" autoCapitalize="none" secureTextEntry style={styles.pairInput} />
-            <Pressable onPress={() => void pairDevice()} disabled={pairing || pairingCode.trim().length < 24 || !API_BASE} style={styles.pairButton}>
+            <Pressable onPress={() => void pairDevice()} disabled={pairing || pairingCode.trim().length < 24 || !apiAddressSaved || !apiBase} style={styles.pairButton}>
               <Text style={styles.refreshText}>{pairing ? "EŞLEŞTİRİLİYOR…" : "CİHAZI EŞLEŞTİR"}</Text>
             </Pressable>
-            {!API_BASE ? <Text style={styles.error}>API adresi uygulama yapılandırmasında eksik.</Text> : null}
+            {!apiAddressSaved ? <Text style={styles.error}>Önce geçerli API adresini kaydet.</Text> : null}
             {error ? <Text style={styles.error}>{error}</Text> : null}
           </View>
         </View>
