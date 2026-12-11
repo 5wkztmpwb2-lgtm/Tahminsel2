@@ -46,7 +46,8 @@ const PAIRING_WINDOW_MS = 15 * 60 * 1000;
 const PAIRING_MAX_ATTEMPTS = 5;
 
 const server = createServer(async (incoming, outgoing) => {
-  if (incoming.url === '/api/pair' && incoming.method === 'POST') {
+  const requestUrl = new URL(incoming.url ?? "/", `http://${incoming.headers.host ?? "localhost"}`);
+  if (requestUrl.pathname === "/api/pair" && incoming.method === "POST") {
     const ip = incoming.socket.remoteAddress ?? 'unknown';
     const now = Date.now();
     const current = pairingAttempts.get(ip);
@@ -83,7 +84,7 @@ const server = createServer(async (incoming, outgoing) => {
       outgoing.end(JSON.stringify({error:'invalid_json'})); return;
     }
   }
-  if (incoming.url === "/health" && incoming.method === "GET") {
+  if ((requestUrl.pathname === "/health" || requestUrl.pathname === "/health/") && incoming.method === "GET") {
     outgoing.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
     outgoing.end(JSON.stringify({ ok: true, service: "tahminsel2-api" }));
     return;
