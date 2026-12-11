@@ -85,7 +85,7 @@ describe("Nesine row adapter",()=>{
   expect(result.rejected).toHaveLength(1);
  });
  it("passes both independent half lines only as a complete pair",()=>{
-  const bothHalves:CanonicalMarket={...catalog[0]!,id:"both-halves",linePolicy:undefined,selectionModel:"both_halves_over_under"};
+  const bothHalves:CanonicalMarket={...catalog[0]!,id:"both-halves",linePolicy:undefined,selectionModel:"both_halves_over_under",selections:[],selectionTemplates:catalog[0]!.selections};
   const bothMappings:SourceMarketLabel[]=[{...mappings[0]!,marketId:"both-halves"}];
   const result=normalizeNesineMarketRows([{
    bookmaker:"nesine",marketName:"Toplam Gol 2,5",selectionName:"Üst",
