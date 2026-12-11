@@ -22,6 +22,12 @@ export interface MackolikLookupDiagnostics {
   sameAwayTeamRows: number;
   sameTeamsEitherOrderRows: number;
   exactHomeAwayRows: number;
+  nesineCompetition?: string;
+  mackolikCompetition?: string;
+  nesineKickoff?: string;
+  mackolikKickoff?: string;
+  verificationReason?: string;
+  kickoffDifferenceMinutes?: number;
 }
 
 /**
@@ -64,11 +70,25 @@ export async function loadStatisticsForClickedNesineMatch(
   };
 
   const candidates = await source.findFixturesForSelectedNesineMatch(nesine);
-  const verified = candidates.filter(candidate =>
-    verifyManualMatchSelection(nesine, candidate, options).status === "verified",
-  );
+  const checks = candidates.map(candidate => ({
+    candidate,
+    result: verifyManualMatchSelection(nesine, candidate, options),
+  }));
+  const verified = checks.filter(check => check.result.status === "verified");
+  const diagnostics = source.getLastLookupDiagnostics?.() ?? undefined;
+  if (diagnostics && candidates.length === 1) {
+    const check = checks[0];
+    diagnostics.nesineCompetition = nesine.competition;
+    diagnostics.mackolikCompetition = check.candidate.competition;
+    diagnostics.nesineKickoff = nesine.kickoff;
+    diagnostics.mackolikKickoff = check.candidate.kickoff;
+    diagnostics.verificationReason = check.result.reason;
+    if (check.result.kickoffDifferenceMs !== undefined) {
+      diagnostics.kickoffDifferenceMinutes = Math.round(check.result.kickoffDifferenceMs / 60000 * 100) / 100;
+    }
+  }
 
-  if (verified.length === 0) return { status: "not_found", reason: "no_matching_public_fixture", ...(source.getLastLookupDiagnostics?.() ? { diagnostics: source.getLastLookupDiagnostics?.() ?? undefined } : {}) };
+  if (verified.length === 0) return { status: "not_found", reason: "no_matching_public_fixture", ...(diagnostics ? { diagnostics } : {}) };
   if (verified.length !== 1) return { status: "ambiguous", reason: "multiple_matching_fixtures" };
 
   const initiallyVerified = verified[0];
