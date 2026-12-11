@@ -97,13 +97,13 @@ describe("market evidence readiness",()=>{
  it("blocks home-away split evidence when either venue sample has fewer than two matches",()=>{
   const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["home_away_split"],mackolikStatisticKeys:[]}];
   const sparseHome={...context,
-   homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,home:{matches:1}}},
-   awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,away:{matches:3}}}
+   homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile!,home:{matches:1}}},
+   awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile!,away:{matches:3}}}
   } as unknown as MatchAnalysisContext;
   expect(evaluateMarketReadiness(sparseHome,[market],needs,[quote])[0]?.status).toBe("insufficient_data");
   const sparseAway={...context,
-   homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,home:{matches:3}}},
-   awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,away:{matches:1}}}
+   homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile!,home:{matches:3}}},
+   awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile!,away:{matches:1}}}
   } as unknown as MatchAnalysisContext;
   expect(evaluateMarketReadiness(sparseAway,[market],needs,[quote])[0]?.status).toBe("insufficient_data");
  });
@@ -180,24 +180,24 @@ describe("market evidence readiness",()=>{
  it("rejects impossible negative and out-of-range historical evidence values",()=>{
   const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["opponent_strength"],mackolikStatisticKeys:[]}];
   const invalidStrength={...context,
-    homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,overall:{...context.homeHistory.teamProfile.overall,averageOpponentStrength:-1,opponentStrengthMatches:context.homeHistory.teamProfile.overall.matches}}},
-    awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,overall:{...context.awayHistory.teamProfile.overall,averageOpponentStrength:101,opponentStrengthMatches:context.awayHistory.teamProfile.overall.matches}}}
+    homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile!,overall:{...context.homeHistory.teamProfile!.overall,averageOpponentStrength:-1,opponentStrengthMatches:context.homeHistory.teamProfile!.overall.matches}}},
+    awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile!,overall:{...context.awayHistory.teamProfile!.overall,averageOpponentStrength:101,opponentStrengthMatches:context.awayHistory.teamProfile!.overall.matches}}}
   } as unknown as MatchAnalysisContext;
   expect(evaluateMarketReadiness(invalidStrength,[market],needs,[quote])[0]?.status).toBe("insufficient_data");
   const invalidBaseline={...context,
-    homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:-0.1,firstHalfGoalsPerMatch:1,secondHalfGoalsPerMatch:1}}},
-    awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:2,firstHalfGoalsPerMatch:1,secondHalfGoalsPerMatch:1}}}
+    homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile!,leagueBaseline:{matches:20,goalsPerMatch:-0.1,firstHalfGoalsPerMatch:1,secondHalfGoalsPerMatch:1}}},
+    awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile!,leagueBaseline:{matches:20,goalsPerMatch:2,firstHalfGoalsPerMatch:1,secondHalfGoalsPerMatch:1}}}
   } as unknown as MatchAnalysisContext;
   expect(evaluateMarketReadiness(invalidBaseline,[market],[{marketId:"total-goals",historical:["league_baseline"],mackolikStatisticKeys:[]}],[quote])[0]?.status).toBe("insufficient_data");
  });
  it("rejects negative first- and second-half league baselines",()=>{
   const firstHalf={...context,
-   homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:2,firstHalfGoalsPerMatch:-0.1,secondHalfGoalsPerMatch:1}}},
-   awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:2,firstHalfGoalsPerMatch:1,secondHalfGoalsPerMatch:1}}}
+   homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile!,leagueBaseline:{matches:20,goalsPerMatch:2,firstHalfGoalsPerMatch:-0.1,secondHalfGoalsPerMatch:1}}},
+   awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile!,leagueBaseline:{matches:20,goalsPerMatch:2,firstHalfGoalsPerMatch:1,secondHalfGoalsPerMatch:1}}}
   } as unknown as MatchAnalysisContext;
   const secondHalf={...context,
-   homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:2,firstHalfGoalsPerMatch:1,secondHalfGoalsPerMatch:-0.1}}},
-   awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:2,firstHalfGoalsPerMatch:1,secondHalfGoalsPerMatch:1}}}
+   homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile!,leagueBaseline:{matches:20,goalsPerMatch:2,firstHalfGoalsPerMatch:1,secondHalfGoalsPerMatch:-0.1}}},
+   awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile!,leagueBaseline:{matches:20,goalsPerMatch:2,firstHalfGoalsPerMatch:1,secondHalfGoalsPerMatch:1}}}
   } as unknown as MatchAnalysisContext;
   expect(evaluateMarketReadiness(firstHalf,[market],[{marketId:"total-goals",historical:["league_first_half_baseline"],mackolikStatisticKeys:[]}],[quote])[0]?.status).toBe("insufficient_data");
   expect(evaluateMarketReadiness(secondHalf,[market],[{marketId:"total-goals",historical:["league_second_half_baseline"],mackolikStatisticKeys:[]}],[quote])[0]?.status).toBe("insufficient_data");
@@ -206,29 +206,29 @@ describe("market evidence readiness",()=>{
   const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["opponent_strength"],mackolikStatisticKeys:[]}];
   expect(evaluateMarketReadiness(context,[market],needs,[quote])[0]?.status).toBe("insufficient_data");
   const measured={...context,
-    homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,overall:{...context.homeHistory.teamProfile.overall,averageOpponentStrength:62,opponentStrengthMatches:context.homeHistory.teamProfile.overall.matches}}},
-    awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,overall:{...context.awayHistory.teamProfile.overall,averageOpponentStrength:58,opponentStrengthMatches:context.awayHistory.teamProfile.overall.matches}}}
+    homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile!,overall:{...context.homeHistory.teamProfile!.overall,averageOpponentStrength:62,opponentStrengthMatches:context.homeHistory.teamProfile!.overall.matches}}},
+    awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile!,overall:{...context.awayHistory.teamProfile!.overall,averageOpponentStrength:58,opponentStrengthMatches:context.awayHistory.teamProfile!.overall.matches}}}
   } as unknown as MatchAnalysisContext;
   expect(evaluateMarketReadiness(measured,[market],needs,[quote])[0]?.status).toBe("ready");
  });
  it("blocks opponent-strength evidence when its sample does not cover every historical match",()=>{
   const sparse={...context,
-   homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,overall:{...context.homeHistory.teamProfile.overall,averageOpponentStrength:62,opponentStrengthMatches:1}}},
-   awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,overall:{...context.awayHistory.teamProfile.overall,averageOpponentStrength:58,opponentStrengthMatches:context.awayHistory.teamProfile.overall.matches}}}
+   homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile!,overall:{...context.homeHistory.teamProfile!.overall,averageOpponentStrength:62,opponentStrengthMatches:1}}},
+   awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile!,overall:{...context.awayHistory.teamProfile!.overall,averageOpponentStrength:58,opponentStrengthMatches:context.awayHistory.teamProfile!.overall.matches}}}
   } as unknown as MatchAnalysisContext;
   const needs:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["opponent_strength"],mackolikStatisticKeys:[]}];
   expect(evaluateMarketReadiness(sparse,[market],needs,[quote])[0]?.status).toBe("insufficient_data");
  });
  it("blocks markets when the matching league-period baseline is absent",()=>{
-  const noFullTimeBaseline={...context,homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:null}}}} as unknown as MatchAnalysisContext;
+  const noFullTimeBaseline={...context,homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile!,leagueBaseline:{matches:20,goalsPerMatch:null}}}} as unknown as MatchAnalysisContext;
   expect(evaluateMarketReadiness(noFullTimeBaseline,[market],[{...req[0]!,historical:["league_baseline"]}],[quote])[0]?.status).toBe("insufficient_data");
   const firstHalfRequirement:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["league_first_half_baseline"],mackolikStatisticKeys:[]}];
-  const noFirstHalfBaseline={...context,awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:2.5,firstHalfGoalsPerMatch:null,secondHalfGoalsPerMatch:1.2}}}} as unknown as MatchAnalysisContext;
+  const noFirstHalfBaseline={...context,awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile!,leagueBaseline:{matches:20,goalsPerMatch:2.5,firstHalfGoalsPerMatch:null,secondHalfGoalsPerMatch:1.2}}}} as unknown as MatchAnalysisContext;
   expect(evaluateMarketReadiness(noFirstHalfBaseline,[market],firstHalfRequirement,[quote])[0]?.status).toBe("insufficient_data");
-  const noContributingFirstHalf={...context,homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:2.5,firstHalfGoalsPerMatch:1.1,firstHalfMatches:0,secondHalfGoalsPerMatch:1.2,secondHalfMatches:18}}}} as unknown as MatchAnalysisContext;
+  const noContributingFirstHalf={...context,homeHistory:{...context.homeHistory,teamProfile:{...context.homeHistory.teamProfile!,leagueBaseline:{matches:20,goalsPerMatch:2.5,firstHalfGoalsPerMatch:1.1,firstHalfMatches:0,secondHalfGoalsPerMatch:1.2,secondHalfMatches:18}}}} as unknown as MatchAnalysisContext;
   expect(evaluateMarketReadiness(noContributingFirstHalf,[market],firstHalfRequirement,[quote])[0]?.status).toBe("insufficient_data");
   const secondHalfRequirement:MarketEvidenceRequirement[]=[{marketId:"total-goals",historical:["league_second_half_baseline"],mackolikStatisticKeys:[]}];
-  const noContributingSecondHalf={...context,awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile,leagueBaseline:{matches:20,goalsPerMatch:2.5,firstHalfGoalsPerMatch:1.1,firstHalfMatches:18,secondHalfGoalsPerMatch:1.2,secondHalfMatches:0}}}} as unknown as MatchAnalysisContext;
+  const noContributingSecondHalf={...context,awayHistory:{...context.awayHistory,teamProfile:{...context.awayHistory.teamProfile!,leagueBaseline:{matches:20,goalsPerMatch:2.5,firstHalfGoalsPerMatch:1.1,firstHalfMatches:18,secondHalfGoalsPerMatch:1.2,secondHalfMatches:0}}}} as unknown as MatchAnalysisContext;
   expect(evaluateMarketReadiness(noContributingSecondHalf,[market],secondHalfRequirement,[quote])[0]?.status).toBe("insufficient_data");
  });
  it("fails closed when analysis context or nested requirement records are malformed",()=>{
