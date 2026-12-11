@@ -3,7 +3,7 @@ services:
     name: tahminsel2-api
     runtime: node
     plan: free
-    buildCommand: npm install --no-audit --no-fund
+    buildCommand: npm install --no-audit --no-fund && npm run build:web
     startCommand: npm start
     healthCheckPath: /health
     envVars:
