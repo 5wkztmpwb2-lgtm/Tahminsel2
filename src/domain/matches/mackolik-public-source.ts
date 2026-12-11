@@ -2,6 +2,7 @@ import type { MackolikFixture, NesineFixture } from "./match-identity.js";
 import type { MackolikPublicMatchSource, PublicStatisticsResponse } from "./selected-match-statistics.js";
 
 const FEED_URL = "https://vd.mackolik.com/livedata";
+const MACKOLIK_BASE_URL = "https://www.mackolik.com";
 const REQUEST_TIMEOUT_MS = 12_000;
 
 type FeedRow = unknown[];
@@ -18,9 +19,78 @@ export interface MackolikPublicSourceOptions {
  * in memory only, and returns only the row matching the clicked fixture.
  * No other fixture is persisted or imported into the app.
  *
- * The public feed contains fixtures/scores, not match statistics. Until a
- * public statistics endpoint is verified, fetchStatistics fails closed.
+ * Detailed statistics are fetched only from the selected fixture’s public
+ * Maçkolik match-statistics page. No bulk match-page requests are performed.
  */
+
+/** Parse the server-rendered, publicly viewable Maçkolik match-statistics page. */
+export function parseMackolikStatisticsHtml(html: string): import("./statistics-acceptance.js").MackolikStatistic[] {
+  if (typeof html !== "string" || !html.trim()) return [];
+  const result = new Map<string, import("./statistics-acceptance.js").MackolikStatistic>();
+  const textOnly = (value: string) => value
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&#x27;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .trim();
+  const numericValue = (value: string): number | null => {
+    const cleaned = textOnly(value).replace(/\s/g, "");
+    if (!/^\d+(?:[.,]\d+)?%?$/.test(cleaned)) return null;
+    const parsed = Number(cleaned.replace("%", "").replace(",", "."));
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  };
+  const statKey = (label: string): string => {
+    const normalized = textOnly(label).normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+      .toLocaleLowerCase("tr-TR").replace(/ı/g, "i");
+    const known: Array<[RegExp, string]> = [
+      [/topa sahip olma|topla oynama|possession/, "possession"],
+      [/isabetli sut|shots on target/, "shots_on_target"],
+      [/toplam sut|sutlar|shots/, "shots"],
+      [/korner|corner/, "corners"],
+      [/faul|fouls/, "fouls"],
+      [/ofsayt|offsides/, "offsides"],
+      [/pas isabet|pass accuracy/, "pass_accuracy"],
+      [/paslar|pas say|passes/, "passes"],
+      [/sari kart|yellow cards/, "yellow_cards"],
+      [/kirmizi kart|red cards/, "red_cards"],
+    ];
+    return known.find(([pattern]) => pattern.test(normalized))?.[1] ??
+      (normalized.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "unknown_stat");
+  };
+  const tabs = /<li\b[^>]*nav-item=["'](\d+)["'][^>]*>([\s\S]*?)<\/li>/gi;
+  let tab: RegExpExecArray | null;
+  while ((tab = tabs.exec(html)) !== null) {
+    const tabIndex = Number(tab[1]);
+    if (!Number.isInteger(tabIndex) || tabIndex < 0 || tabIndex > 4) continue;
+    const tables = /<table\b[^>]*class=["'][^"']*Opta-Stats-Bars[^"']*["'][^>]*>([\s\S]*?)<\/table>/gi;
+    let table: RegExpExecArray | null;
+    while ((table = tables.exec(tab[2])) !== null) {
+      const rows = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
+      let row: RegExpExecArray | null;
+      let label = "";
+      while ((row = rows.exec(table[1])) !== null) {
+        const heading = row[1].match(/<th\b[^>]*>([\s\S]*?)<\/th>/i);
+        if (heading) {
+          label = textOnly(heading[1]);
+          continue;
+        }
+        if (!label) continue;
+        const cells = [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(cell => cell[1]);
+        if (cells.length !== 3) continue;
+        const key = statKey(label);
+        const home = numericValue(cells[0]);
+        const away = numericValue(cells[2]);
+        if (home !== null) result.set(key + "_home", { key: key + "_home", value: home, period: "match" });
+        if (away !== null) result.set(key + "_away", { key: key + "_away", value: away, period: "match" });
+      }
+    }
+  }
+  return [...result.values()];
+}
+
 export function createMackolikPublicMatchSource(
   options: MackolikPublicSourceOptions = {},
 ): MackolikPublicMatchSource {
@@ -28,7 +98,17 @@ export function createMackolikPublicMatchSource(
   const now = options.now ?? (() => new Date());
   const dayCache = new Map<string, Promise<FeedRow[]>>();
   const selectedIds = new Map<string, { date: string; fixture: MackolikFixture }>();
+  let sessionCookie = "";
 
+  function normalizeIdentityLabel(value: unknown): string {
+    if (typeof value !== "string") return "";
+    return value.normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .replace(/\s+/g, " ")
+      .toLocaleLowerCase("tr-TR")
+      .replace(/ı/g, "i");
+  }
   function trDate(value: string): string {
     const timestamp = Date.parse(value);
     if (!Number.isFinite(timestamp)) throw new Error("Nesine maçının başlama tarihi geçersiz.");
@@ -55,13 +135,35 @@ export function createMackolikPublicMatchSource(
   function parse(row: FeedRow): MackolikFixture | null {
     if (!Array.isArray(row) || row.length < 37) return null;
     const matchId = String(row[0] ?? "").trim();
+    const iddaaCode = String(row[14] ?? "").trim();
     const homeTeam = String(row[2] ?? "").trim();
     const awayTeam = String(row[4] ?? "").trim();
     const group = Array.isArray(row[36]) ? row[36] as unknown[] : [];
-    const competition = String(group[3] ?? "").trim();
+    const competition = String(group[1] ?? "").trim();
     const date = kickoff(row[35], row[16]);
     if (!matchId || !homeTeam || !awayTeam || !competition || !date) return null;
-    return { matchId, homeTeam, awayTeam, competition, kickoff: date };
+    return { matchId, ...(iddaaCode ? { iddaaCode } : {}), homeTeam, awayTeam, competition, kickoff: date };
+  }
+
+
+  async function ensurePublicSession(): Promise<void> {
+    if (sessionCookie) return;
+    const response = await fetchImpl(MACKOLIK_BASE_URL + "/canli-sonuclar", {
+      headers: {
+        Accept: "text/html",
+        "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
+        "User-Agent": "Mozilla/5.0 (compatible; Tahminsel/1.0)",
+      },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) return;
+    const headers = response.headers as Headers & { getSetCookie?: () => string[] };
+    const cookieHeaders = typeof headers.getSetCookie === "function"
+      ? headers.getSetCookie()
+      : [headers.get("set-cookie") ?? ""];
+    sessionCookie = cookieHeaders
+      .map(value => value.split(";")[0].trim())
+      .find(value => value.startsWith("laravel_session=")) ?? "";
   }
 
   async function rowsForDate(date: string, forceRefresh = false): Promise<FeedRow[]> {
@@ -93,7 +195,8 @@ export function createMackolikPublicMatchSource(
       const date = trDate(fixture.kickoff);
       const rows = await rowsForDate(date);
       const candidates = rows.map(parse).filter((item): item is MackolikFixture => item !== null)
-        .filter(item => item.homeTeam === fixture.homeTeam && item.awayTeam === fixture.awayTeam);
+        .filter(item => normalizeIdentityLabel(item.homeTeam) === normalizeIdentityLabel(fixture.homeTeam) &&
+          normalizeIdentityLabel(item.awayTeam) === normalizeIdentityLabel(fixture.awayTeam));
       for (const item of candidates) selectedIds.set(item.matchId, { date, fixture: item });
       return candidates;
     },
@@ -106,10 +209,33 @@ export function createMackolikPublicMatchSource(
       return current;
     },
 
-    async fetchStatistics(_matchId: string): Promise<PublicStatisticsResponse> {
-      // The publicly documented livedata feed has no detailed match-statistics
-      // fields. Never fabricate statistics or silently substitute another source.
-      return { publiclyAccessible: false, statistics: [] };
+    async fetchStatistics(matchId: string): Promise<PublicStatisticsResponse> {
+      const selected = selectedIds.get(String(matchId));
+      if (!selected || selected.fixture.matchId !== String(matchId)) {
+        return { publiclyAccessible: false, statistics: [] };
+      }
+      try {
+        // This is the public match-statistics page, not a private API. The
+        // optional session cookie is obtained from the public results page;
+        // no login, token, or access-control bypass is attempted.
+        await ensurePublicSession();
+        const url = MACKOLIK_BASE_URL + "/mac/mac/istatistik/" + encodeURIComponent(matchId);
+        const response = await fetchImpl(url, {
+          headers: {
+            Accept: "text/html,application/xhtml+xml",
+            "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
+            "User-Agent": "Mozilla/5.0 (compatible; Tahminsel/1.0)",
+            Referer: MACKOLIK_BASE_URL + "/canli-sonuclar",
+            ...(sessionCookie ? { Cookie: sessionCookie } : {}),
+          },
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+        if (!response.ok) return { publiclyAccessible: false, statistics: [] };
+        const statistics = parseMackolikStatisticsHtml(await response.text());
+        return { publiclyAccessible: statistics.length > 0, statistics };
+      } catch {
+        return { publiclyAccessible: false, statistics: [] };
+      }
     },
   };
 }

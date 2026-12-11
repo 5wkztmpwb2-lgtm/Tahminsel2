@@ -1,0 +1,54 @@
+import { createNesinePublicFixtureSource } from "../src/domain/matches/nesine-public-fixture-source.ts";
+
+const url = "https://cdnbulten.nesine.com/api/bulten/getprebultenfull";
+const controller = new AbortController();
+const timeout = setTimeout(() => controller.abort(), 15000);
+try {
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      accept: "application/json",
+      "accept-language": "tr-TR,tr;q=0.9,en;q=0.8",
+      referer: "https://www.nesine.com/iddaa",
+      "user-agent": "Mozilla/5.0 (compatible; Tahminsel/1.0)"
+    },
+    signal: controller.signal
+  });
+  console.log("HTTP_STATUS", response.status);
+  console.log("CONTENT_TYPE", response.headers.get("content-type"));
+  console.log("CONTENT_ENCODING", response.headers.get("content-encoding"));
+  if (!response.ok) throw new Error("Nesine bulletin HTTP " + response.status);
+  const payload = await response.clone().json();
+  if (!payload?.sg || !Array.isArray(payload.sg.EA) || !Array.isArray(payload.sg.LA)) {
+    throw new Error("Nesine bulletin schema is invalid");
+  }
+  console.log("EVENT_COUNT", payload.sg.EA.length);
+  console.log("FOOTBALL_EVENT_COUNT", payload.sg.EA.filter(event => event?.GT === 1).length);
+  console.log("LEAGUE_COUNT", payload.sg.LA.length);
+  const sample = payload.sg.EA.find(event => event?.GT === 1);
+  console.log("SAMPLE_EVENT_KEYS", sample ? Object.keys(sample).sort().join(",") : "none");
+  console.log("SAMPLE_TEAM_FIELDS", JSON.stringify({
+    home: sample?.HN, away: sample?.AN, kickoff: sample?.ESD,
+    leagueId: sample?.LC, marketCount: Array.isArray(sample?.MA) ? sample.MA.length : null
+  }));
+
+  // Reuse the exact production adapter, not a duplicate implementation of its filters.
+  const source = createNesinePublicFixtureSource({ fetchImpl: async () => response });
+  const fixtures = await source.loadUpcomingFixtures();
+  console.log("PRODUCTION_ADAPTER_FIXTURE_COUNT", fixtures.length);
+  console.log("PRODUCTION_ADAPTER_SAMPLE", JSON.stringify(fixtures.slice(0, 5)));
+  if (fixtures.length === 0) {
+    throw new Error("Live Nesine response produced no fixtures through the production adapter");
+  }
+  if (fixtures.some(fixture =>
+    !fixture.nesineMatchId || !fixture.homeTeam || !fixture.awayTeam ||
+    !fixture.competition || !Number.isFinite(Date.parse(fixture.kickoff)))) {
+    throw new Error("Production adapter returned an invalid fixture");
+  }
+  console.log("PRODUCTION_ADAPTER_VALID", true);
+} catch (error) {
+  console.log("LIVE_PROBE_ERROR", error?.name ?? "Error", error?.message ?? String(error));
+  process.exitCode = 1;
+} finally {
+  clearTimeout(timeout);
+}
