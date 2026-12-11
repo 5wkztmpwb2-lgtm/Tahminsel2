@@ -73,6 +73,7 @@ export default function App() {
   const [apiBase, setApiBase] = useState(DEFAULT_API_BASE);
   const [apiAddressDraft, setApiAddressDraft] = useState(DEFAULT_API_BASE);
   const [apiAddressSaved, setApiAddressSaved] = useState(Boolean(DEFAULT_API_BASE));
+  const [apiHealth, setApiHealth] = useState<"idle" | "checking" | "ok" | "error">("idle");
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [pairingCode, setPairingCode] = useState("");
   const [pairing, setPairing] = useState(false);
@@ -115,6 +116,27 @@ export default function App() {
     } catch (cause) {
       setApiAddressSaved(false);
       setError(cause instanceof Error ? cause.message : "Geçerli bir HTTPS API adresi gir.");
+    }
+  }, [apiAddressDraft]);
+  const checkApiHealth = useCallback(async () => {
+    const candidate = apiAddressDraft.trim().replace(/\/$/, "");
+    setApiHealth("checking");
+    setError(null);
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) {
+        throw new Error("API adresi geçerli bir HTTPS adresi olmalı.");
+      }
+      const response = await fetch(candidate + "/health", { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error("API sağlık kontrolü başarısız: HTTP " + response.status);
+      const payload = await response.json() as { ok?: boolean; service?: string };
+      if (payload.ok !== true || payload.service !== "tahminsel2-api") {
+        throw new Error("Yanıt Tahminsel2 API sunucusuna ait değil.");
+      }
+      setApiHealth("ok");
+    } catch (cause) {
+      setApiHealth("error");
+      setError(cause instanceof Error ? cause.message : "API sunucusuna ulaşılamadı.");
     }
   }, [apiAddressDraft]);
   const pairDevice = useCallback(async () => {
@@ -214,6 +236,10 @@ export default function App() {
             <Text style={styles.panelTitle}>SUNUCU BAĞLANTISI</Text>
             <Text style={styles.muted}>Render servisinin https:// ile başlayan adresini girip kaydet.</Text>
             <TextInput value={apiAddressDraft} onChangeText={value => { setApiAddressDraft(value); setApiAddressSaved(false); }} placeholder="https://tahminsel2-api.onrender.com" placeholderTextColor="#61796b" autoCapitalize="none" autoCorrect={false} keyboardType="url" style={styles.pairInput} />
+            <Pressable onPress={() => void checkApiHealth()} disabled={apiHealth === "checking" || !apiAddressDraft.trim()} style={[styles.pairButton, { marginTop: 10 }]}>
+              <Text style={styles.refreshText}>{apiHealth === "checking" ? "SUNUCU KONTROL EDİLİYOR…" : "API BAĞLANTISINI TEST ET"}</Text>
+            </Pressable>
+            {apiHealth === "ok" ? <Text style={styles.good}>TAHMİNSEL2 API ÇALIŞIYOR</Text> : null}
             <Pressable onPress={() => void saveApiAddress()} style={styles.pairButton}>
               <Text style={styles.refreshText}>{apiAddressSaved ? "API ADRESİ KAYITLI · DEĞİŞTİR" : "API ADRESİNİ KAYDET"}</Text>
             </Pressable>
