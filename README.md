@@ -16,8 +16,10 @@ Independent personal football analysis application.
 - In the public `vd.mackolik.com/livedata` row, `row[0]` is treated as the Maçkolik fixture ID, `row[14]` is kept separately as the İddaa code, and `row[36][1]` is the competition name.
 - After a user-selected Nesine fixture is matched and verified, the adapter requests only that fixture's public page at `/mac/mac/istatistik/{matchId}` and parses available home/away statistics.
 - The adapter may obtain the ordinary public-site session cookie from `/canli-sonuclar`; it does not log in, use private APIs, bypass access controls, or request other match pages.
-- The adapter is intended to run in a server-side environment where response cookies are readable. A real app click handler/backend route is not yet present in this repository; this repository currently contains the domain core and tests, not a runnable iPhone UI.
-- If the public stats page is unavailable or returns no parseable statistics, the result remains unavailable and the analysis layer must not invent evidence.
+- `createSelectedMatchAnalysisHandler` provides a framework-neutral POST handler for the selected-match analysis flow. The host application must mount it behind its own authentication/session protection and supply a request-scoped Maçkolik source plus trusted server-side historical-data loader.
+- The handler accepts only the clicked Nesine fixture from the request. It deliberately ignores client-supplied historical records and returns `Cache-Control: no-store`.
+- This repository still has no mounted web/server route or runnable iPhone UI. The handler and its tests are integration building blocks, not a claim that tapping a match in the phone app is already wired.
+- The public statistics-page URL and HTML structure remain subject to live fixture verification. If the page is unavailable or returns no parseable statistics, the result remains unavailable and the analysis layer must not invent evidence.
 
 ## Verification
 - `npm run typecheck:matches`
