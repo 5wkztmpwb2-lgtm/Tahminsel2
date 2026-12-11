@@ -25,16 +25,27 @@ try {
   } else {
     const events = payload.sg.EA;
     const leagues = payload.sg.LA;
-    const sample = events.find(event => event && typeof event === "object");
+    const footballEvents = events.filter(event => event && typeof event === "object" && event.GT === 1);
+    const sample = footballEvents.find(event => event && typeof event === "object");
     console.log("EVENT_COUNT", events.length);
+    console.log("FOOTBALL_EVENT_COUNT", footballEvents.length);
     console.log("LEAGUE_COUNT", leagues.length);
     console.log("SAMPLE_EVENT_KEYS", sample ? Object.keys(sample).sort().join(",") : "none");
-    console.log("SAMPLE_FIELD_TYPES", sample ? JSON.stringify({
-      C: typeof sample.C, GT: typeof sample.GT, TYPE: typeof sample.TYPE,
-      HN: typeof sample.HN, AN: typeof sample.AN, LC: typeof sample.LC,
-      ESD: typeof sample.ESD, D: typeof sample.D, T: typeof sample.T,
-      MA: Array.isArray(sample.MA) ? "array" : typeof sample.MA
-    }) : "none");
+    if (sample) {
+      const strings = Object.fromEntries(Object.entries(sample).filter(([, value]) => typeof value === "string"));
+      const nestedKeys = Object.fromEntries(Object.entries(sample)
+        .filter(([, value]) => value && typeof value === "object" && !Array.isArray(value))
+        .map(([key, value]) => [key, Object.keys(value)]));
+      console.log("SAMPLE_EVENT_STRING_FIELDS", JSON.stringify(strings));
+      console.log("SAMPLE_EVENT_NESTED_KEYS", JSON.stringify(nestedKeys));
+      console.log("SAMPLE_FIELD_TYPES", JSON.stringify({
+        C: typeof sample.C, GT: typeof sample.GT, TYPE: typeof sample.TYPE,
+        HN: typeof sample.HN, AN: typeof sample.AN, LC: typeof sample.LC,
+        ESD: typeof sample.ESD, D: typeof sample.D, T: typeof sample.T,
+        EV: typeof sample.EV, ENN: typeof sample.ENN,
+        MA: Array.isArray(sample.MA) ? "array" : typeof sample.MA
+      }));
+    }
     console.log("SCHEMA_VALID", true);
   }
 } catch (error) {
