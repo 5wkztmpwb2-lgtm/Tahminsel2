@@ -9,11 +9,13 @@
     "src/domain/matches/statistics-acceptance.ts",
     "src/domain/matches/selected-match-statistics.ts",
     "src/domain/matches/mackolik-public-source.ts",
+    "src/domain/matches/nesine-public-fixture-source.ts",
     "src/domain/analysis/match-analysis-context.ts",
     "src/domain/analysis/historical-profile.ts",
     "src/application/selected-match-analysis.ts",
     "src/application/selected-match-analysis-handler.ts",
     "src/application/tahminsel-api-handler.ts",
+    "tests/nesine-public-fixture-source.test.ts",
     "tests/selected-match-statistics.test.ts",
     "tests/selected-match-analysis-handler.test.ts",
     "tests/tahminsel-api-handler.test.ts"
