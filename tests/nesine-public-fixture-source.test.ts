@@ -27,7 +27,7 @@ describe("Nesine public fixture source", () => {
   it("maps only upcoming football fixtures with priced markets and known leagues", async () => {
     const fetchImpl = vi.fn(async (..._args: Parameters<typeof fetch>) => response({
       sg: {
-        LA: [{ LID: 10, N: "Premier League" }],
+        LA: [{ LID: 10, N: "İngiltere Premier Lig" }],
         EA: [
           event(),
           event({ C: 7002, HN: "Basketball A", AN: "Basketball B", GT: 2 }),
@@ -45,7 +45,7 @@ describe("Nesine public fixture source", () => {
       nesineMatchId: "7001",
       homeTeam: "Home FC",
       awayTeam: "Away FC",
-      competition: "Premier League",
+      competition: "İngiltere Premier Lig",
       kickoff: "2026-12-11T18:00:00.000Z",
     }]);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
@@ -55,9 +55,43 @@ describe("Nesine public fixture source", () => {
     });
   });
 
+
+  it("keeps only explicitly approved top-flight and UEFA competitions", async () => {
+    const leagues = [
+      { LID: 10, N: "İngiltere Premier Lig" },
+      { LID: 11, N: "Almanya Bundesliga" },
+      { LID: 12, N: "İspanya La Liga" },
+      { LID: 13, N: "Belçika Pro Lig" },
+      { LID: 14, N: "Hollanda Eredivisie" },
+      { LID: 15, N: "İtalya Serie A" },
+      { LID: 16, N: "Fransa Ligue 1" },
+      { LID: 17, N: "Türkiye Süper Lig" },
+      { LID: 18, N: "Danimarka Superliga" },
+      { LID: 19, N: "Finlandiya Veikkausliiga" },
+      { LID: 20, N: "İzlanda Besta Deild" },
+      { LID: 21, N: "UEFA Şampiyonlar Ligi" },
+      { LID: 22, N: "Almanya Böl. Lig, Batı" },
+      { LID: 23, N: "İngiltere Kadınlar Süper Ligi" },
+    ];
+    const events = leagues.map((league, index) => event({
+      C: 7100 + index,
+      LC: league.LID,
+      HN: "Home " + index,
+      AN: "Away " + index,
+    }));
+    const source = createNesinePublicFixtureSource({
+      fetchImpl: async () => response({ sg: { LA: leagues, EA: events } }),
+      now: () => now,
+    });
+    const fixtures = await source.loadUpcomingFixtures();
+    expect(fixtures).toHaveLength(12);
+    expect(fixtures.map(item => item.competition)).not.toContain("Almanya Böl. Lig, Batı");
+    expect(fixtures.map(item => item.competition)).not.toContain("İngiltere Kadınlar Süper Ligi");
+  });
+
   it("caches the bulletin during the configured interval", async () => {
     const fetchImpl = vi.fn(async () => response({
-      sg: { LA: [{ LID: 10, N: "Premier League" }], EA: [event()] },
+      sg: { LA: [{ LID: 10, N: "İngiltere Premier Lig" }], EA: [event()] },
     }));
     const source = createNesinePublicFixtureSource({
       fetchImpl,
