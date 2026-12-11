@@ -173,7 +173,7 @@ describe("market evidence readiness",()=>{
   expect(evaluateMarketReadiness(context,[market],null as unknown as MarketEvidenceRequirement[],[quote])[0]?.status)
    .toBe("invalid_requirement");
   expect(evaluateMarketReadiness(context,[market],req,null as unknown as typeof quote[])[0]?.status)
-   .toBe("ready");
+   .toBe("unavailable");
   expect(evaluateMarketReadiness(context,null as unknown as CanonicalMarket[],req,[quote])).toEqual([]);
  });
 
