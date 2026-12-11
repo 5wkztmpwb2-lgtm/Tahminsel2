@@ -114,14 +114,16 @@ export function normalizeNesineMarketRows(
       rejected.push({ index, reason: "invalid_or_unsupported_dynamic_threshold" });
       return;
     }
-    const firstHalfLine = row.firstHalfLine === undefined ? undefined : normalizeEuropeanHalfLine(row.firstHalfLine);
-    const secondHalfLine = row.secondHalfLine === undefined ? undefined : normalizeEuropeanHalfLine(row.secondHalfLine);
-    if ((row.firstHalfLine !== undefined && firstHalfLine === null) ||
-        (row.secondHalfLine !== undefined && secondHalfLine === null) ||
-        ((firstHalfLine === undefined) !== (secondHalfLine === undefined))) {
+    const normalizedFirstHalfLine = row.firstHalfLine === undefined ? undefined : normalizeEuropeanHalfLine(row.firstHalfLine);
+    const normalizedSecondHalfLine = row.secondHalfLine === undefined ? undefined : normalizeEuropeanHalfLine(row.secondHalfLine);
+    if ((row.firstHalfLine !== undefined && normalizedFirstHalfLine == null) ||
+        (row.secondHalfLine !== undefined && normalizedSecondHalfLine == null) ||
+        ((normalizedFirstHalfLine == null) !== (normalizedSecondHalfLine == null))) {
       rejected.push({ index, reason: "invalid_or_incomplete_half_lines" });
       return;
     }
+    const firstHalfLine = normalizedFirstHalfLine ?? undefined;
+    const secondHalfLine = normalizedSecondHalfLine ?? undefined;
     const mapping = registry.resolve("nesine", row.marketName, row.selectionName, line, threshold,
       firstHalfLine !== undefined && secondHalfLine !== undefined
         ? { firstHalf: firstHalfLine, secondHalf: secondHalfLine }
