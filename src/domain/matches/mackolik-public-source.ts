@@ -103,11 +103,13 @@ export function createMackolikPublicMatchSource(
   function normalizeIdentityLabel(value: unknown): string {
     if (typeof value !== "string") return "";
     return value.normalize("NFKD")
-      .replace(/[\\u0300-\\u036f]/g, "")
+      .replace(/[\u0300-\u036f]/g, "")
       .toLocaleLowerCase("tr-TR").replace(/ı/g, "i")
-      .replace(/\\b(football club|sociedad anonima deportiva|fc|cf|ud|cd|sad|afc)\\b/g, " ")
-      .replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
+      .replace(/\b(football club|sociedad anonima deportiva|fc|cf|ud|cd|sad|afc)\b/g, " ")
+      .replace(/\bdeportivo alaves\b/g, "alaves")
+      .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
   }
+
   function trDate(value: string): string {
     const timestamp = Date.parse(value);
     if (!Number.isFinite(timestamp)) throw new Error("Nesine maçının başlama tarihi geçersiz.");
