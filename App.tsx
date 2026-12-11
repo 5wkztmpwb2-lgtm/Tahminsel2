@@ -43,6 +43,8 @@ type AnalysisResponse = {
 };
 
 const API_BASE = (process.env.EXPO_PUBLIC_TAHMINSEL_API_URL ?? "").replace(/\/$/, "");
+const API_TOKEN = process.env.EXPO_PUBLIC_TAHMINSEL_APP_TOKEN ?? "";
+const apiHeaders = { Accept: "application/json", ...(API_TOKEN ? { Authorization: `Bearer ${API_TOKEN}` } : {}) };
 
 function localKickoff(value: string): string {
   const date = new Date(value);
@@ -86,7 +88,7 @@ export default function App() {
     try {
       const response = await fetch(API_BASE + "/api/fixtures?windowHours=48", {
         credentials: "include",
-        headers: { Accept: "application/json" },
+        headers: apiHeaders,
       });
       if (!response.ok) throw new Error(await readError(response));
       const payload = await response.json() as FixturesResponse;
@@ -123,7 +125,7 @@ export default function App() {
       const response = await fetch(API_BASE + "/api/matches/analyze-selected", {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        headers: { ...apiHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({ fixture }),
       });
       if (!response.ok) throw new Error(await readError(response));
