@@ -25,7 +25,7 @@ function event(overrides: Record<string, unknown> = {}) {
 
 describe("Nesine public fixture source", () => {
   it("maps only upcoming football fixtures with priced markets and known leagues", async () => {
-    const fetchImpl = vi.fn(async () => response({
+    const fetchImpl = vi.fn(async (..._args: Parameters<typeof fetch>) => response({
       sg: {
         LA: [{ LID: 10, N: "Premier League" }],
         EA: [
