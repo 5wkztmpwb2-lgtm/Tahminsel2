@@ -103,11 +103,10 @@ export function createMackolikPublicMatchSource(
   function normalizeIdentityLabel(value: unknown): string {
     if (typeof value !== "string") return "";
     return value.normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .trim()
-      .replace(/\s+/g, " ")
-      .toLocaleLowerCase("tr-TR")
-      .replace(/ı/g, "i");
+      .replace(/[\\u0300-\\u036f]/g, "")
+      .toLocaleLowerCase("tr-TR").replace(/ı/g, "i")
+      .replace(/\\b(football club|sociedad anonima deportiva|fc|cf|ud|cd|sad|afc)\\b/g, " ")
+      .replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
   }
   function trDate(value: string): string {
     const timestamp = Date.parse(value);
