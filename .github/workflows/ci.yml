@@ -16,12 +16,13 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm install --no-audit --no-fund --prefer-offline
       - run: npm run typecheck
       - run: npm run typecheck:matches
       - run: npm run typecheck:app
