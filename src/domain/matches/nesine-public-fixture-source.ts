@@ -51,6 +51,7 @@ export function createNesinePublicFixtureSource(
         headers: {
           Accept: "application/json",
           "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
+          "Referer": "https://www.nesine.com/iddaa",
           "User-Agent": "Mozilla/5.0 (compatible; Tahminsel/1.0)",
         },
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
