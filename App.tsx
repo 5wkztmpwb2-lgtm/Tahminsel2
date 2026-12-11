@@ -44,7 +44,7 @@ type AnalysisResponse = {
   };
 };
 
-const DEFAULT_API_BASE = (process.env.EXPO_PUBLIC_TAHMINSEL_API_URL ?? "").replace(/\/$/, "");
+const DEFAULT_API_BASE = (process.env.EXPO_PUBLIC_TAHMINSEL_API_URL ?? "https://tahminsel2-api.onrender.com").replace(/\/$/, "");
 
 function localKickoff(value: string): string {
   const date = new Date(value);
