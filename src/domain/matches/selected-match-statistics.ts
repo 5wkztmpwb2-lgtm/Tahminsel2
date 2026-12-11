@@ -92,7 +92,7 @@ export async function loadStatisticsForClickedNesineMatch(
   if (verified.length !== 1) return { status: "ambiguous", reason: "multiple_matching_fixtures" };
 
   const initiallyVerified = verified[0];
-  const matchId = initiallyVerified.matchId.trim();
+  const matchId = initiallyVerified.candidate.matchId.trim();
   const response = await source.fetchStatistics(matchId);
   if (response.publiclyAccessible !== true) {
     return { status: "rejected", reason: "statistics_not_public" };
@@ -103,12 +103,8 @@ export async function loadStatisticsForClickedNesineMatch(
 
   const accepted = acceptSelectedMatchStatistics(
     nesine,
-    initiallyVerified,
-    {
-      status: "verified",
-      reason: "identity_verified",
-      verifiedMatchId: matchId,
-    },
+    initiallyVerified.candidate,
+    initiallyVerified.result,
     nesine,
     {
       matchId,
