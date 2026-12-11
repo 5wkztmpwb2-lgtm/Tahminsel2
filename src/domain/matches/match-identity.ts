@@ -112,8 +112,11 @@ function competitionsCompatible(nesineValue: unknown, mackolikValue: unknown): b
   };
   const nCountry = countryOf(nesine);
   const mCountry = countryOf(mackolik);
+  const isCountryOnly = (label: string, country: string): boolean =>
+    label === country || countryAliases.some(([alias, mapped]) =>
+      mapped === country && label === alias);
   return Boolean(nCountry && mCountry && nCountry === mCountry &&
-    (nesine === nCountry || mackolik === mCountry));
+    (isCountryOnly(nesine, nCountry) || isCountryOnly(mackolik, mCountry)));
 }
 
 function parseKickoff(value: unknown): number | null {
