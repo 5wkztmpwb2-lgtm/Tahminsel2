@@ -118,6 +118,28 @@ describe("createMackolikPublicMatchSource", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  it("matches selected teams despite case, accents and whitespace differences", async () => {
+    const row = Array(37).fill(null) as unknown[];
+    row[0] = "mackolik-normalized-1";
+    row[2] = "  HOME FC ";
+    row[4] = "Away FÇ";
+    row[16] = "21:00";
+    row[35] = "10/12/2026";
+    row[36] = [null, "Premier League", null, "England"];
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ m: [row] }),
+    })) as unknown as typeof fetch;
+    const adapter = createMackolikPublicMatchSource({
+      fetchImpl,
+      now: () => new Date("2026-12-10T10:00:00.000Z"),
+    });
+    const candidates = await adapter.findFixturesForSelectedNesineMatch({
+      ...nesine, homeTeam: "Home FC", awayTeam: "Away FC",
+    });
+    expect(candidates.map(item => item.matchId)).toEqual(["mackolik-normalized-1"]);
+  });
+
   it("parses paired home/away statistics from the public stats page", () => {
     const html = `
       <li nav-item="0">
