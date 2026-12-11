@@ -44,7 +44,7 @@ type AnalysisResponse = {
   };
 };
 
-const DEFAULT_apiBase = (process.env.EXPO_PUBLIC_TAHMINSEL_API_URL ?? "").replace(/\/$/, "");
+const DEFAULT_API_BASE = (process.env.EXPO_PUBLIC_TAHMINSEL_API_URL ?? "").replace(/\/$/, "");
 
 function localKickoff(value: string): string {
   const date = new Date(value);
@@ -70,9 +70,9 @@ async function readError(response: Response): Promise<string> {
 
 export default function App() {
   const [fixtures, setFixtures] = useState<Fixture[]>([]);
-  const [apiBase, setApiBase] = useState(DEFAULT_apiBase);
-  const [apiAddressDraft, setApiAddressDraft] = useState(DEFAULT_apiBase);
-  const [apiAddressSaved, setApiAddressSaved] = useState(Boolean(DEFAULT_apiBase));
+  const [apiBase, setApiBase] = useState(DEFAULT_API_BASE);
+  const [apiAddressDraft, setApiAddressDraft] = useState(DEFAULT_API_BASE);
+  const [apiAddressSaved, setApiAddressSaved] = useState(Boolean(DEFAULT_API_BASE));
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [pairingCode, setPairingCode] = useState("");
   const [pairing, setPairing] = useState(false);
