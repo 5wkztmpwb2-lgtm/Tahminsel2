@@ -27,6 +27,15 @@ type AnalysisResponse = {
     status: string;
     reason?: string;
     matchId?: string;
+    diagnostics?: {
+      requestedDate: string;
+      feedRows: number;
+      parsedRows: number;
+      sameHomeTeamRows: number;
+      sameAwayTeamRows: number;
+      sameTeamsEitherOrderRows: number;
+      exactHomeAwayRows: number;
+    };
     statistics?: Array<{ key: string; value: number; period: string }>;
   };
   context: {
@@ -301,6 +310,25 @@ export default function App() {
                   <Text style={styles.muted}>Maçkolik bağlantısı</Text>
                   <Text style={styles.value}>{analysis.statistics.status === "ready" ? "DOĞRULANDI" : analysis.statistics.status.toUpperCase()}</Text>
                 </View>
+                {analysis.statistics.diagnostics ? (
+                  <View style={{ marginTop: 10 }}>
+                    <Text style={styles.panelSubTitle}>MAÇKOLİK EŞLEŞTİRME TEŞHİSİ</Text>
+                    {[
+                      ["İstenen tarih", analysis.statistics.diagnostics.requestedDate],
+                      ["Akıştaki satır", analysis.statistics.diagnostics.feedRows],
+                      ["Okunabilen maç", analysis.statistics.diagnostics.parsedRows],
+                      ["Ev sahibi adı eşleşen", analysis.statistics.diagnostics.sameHomeTeamRows],
+                      ["Deplasman adı eşleşen", analysis.statistics.diagnostics.sameAwayTeamRows],
+                      ["İki takım (iki yönde)", analysis.statistics.diagnostics.sameTeamsEitherOrderRows],
+                      ["Ev/deplasman sırası tam", analysis.statistics.diagnostics.exactHomeAwayRows],
+                    ].map(([label, value]) => (
+                      <View key={String(label)} style={styles.statusRow}>
+                        <Text style={styles.muted}>{String(label)}</Text>
+                        <Text style={styles.value}>{String(value)}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
                 {analysis.statistics.matchId ? (
                   <View style={styles.statusRow}>
                     <Text style={styles.muted}>Maçkolik maç ID</Text>
