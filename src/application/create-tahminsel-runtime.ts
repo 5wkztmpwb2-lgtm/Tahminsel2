@@ -16,7 +16,7 @@ export interface TahminselRuntimeOptions {
 /**
  * Wires the public Nesine bulletin, request-scoped Maçkolik source, and API
  * router together. Storage/auth remain injected so the host can use its
- * existing Supabase project and session mechanism without hardcoded secrets.
+ * chosen private storage provider and session mechanism without hardcoded secrets.
  */
 export function createTahminselRuntime(options: TahminselRuntimeOptions) {
   const fetchImpl = options.fetchImpl ?? fetch;
