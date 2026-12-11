@@ -38,6 +38,15 @@ describe("manual Nesine–Maçkolik identity verification", () => {
     expect(verifyManualMatchSelection(nesine, selected, confirmed).status).toBe("verified");
   });
 
+  it("accepts official club suffix and supported league-name variants", () => {
+    const result = verifyManualMatchSelection(
+      { ...nesine, homeTeam: "Levante", awayTeam: "Alaves", competition: "İspanya La Liga" },
+      { ...mackolik, homeTeam: "Levante UD", awayTeam: "Deportivo Alavés", competition: "LaLiga" },
+      confirmed,
+    );
+    expect(result.status).toBe("verified");
+  });
+
   it("rejects a fixture that names the same team as both home and away", () => {
     expect(verifyManualMatchSelection({ ...nesine, awayTeam: nesine.homeTeam }, mackolik, confirmed).reason)
       .toBe("teams_not_distinct");
