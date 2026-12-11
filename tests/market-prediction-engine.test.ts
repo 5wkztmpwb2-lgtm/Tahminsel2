@@ -114,7 +114,7 @@ describe("market probability and Nesine price comparison", () => {
 
   it("withholds unmodeled markets and odds that are absent", () => {
     const result = evaluateMarketPredictions([
-      ready("first-half-score", "score-1-0", 2.1),
+      ready("first-half-double-chance", "1x", 2.1),
       { ...ready("match-result", "1"), decimalOdds: undefined },
     ], model);
     expect(result.predictions).toHaveLength(0);
