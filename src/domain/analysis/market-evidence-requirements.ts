@@ -16,7 +16,6 @@ const GOAL_MARKET_REQUIREMENTS: Readonly<Record<string, readonly string[]>> = {
 
   "both-teams-to-score": ["full_time_goals", "home_away_split"],
   "first-half-result": ["first_half_goals", "home_away_split", "opponent_strength"],
-  "first-half-score": ["first_half_goals"],
   "first-half-result-and-btts": ["first_half_goals"],
   "half-time-full-time": ["full_time_goals", "first_half_goals", "second_half_goals", "home_away_split", "opponent_strength"],
   "first-half-btts": ["first_half_goals"],

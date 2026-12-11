@@ -1,7 +1,7 @@
 import type { Bookmaker, MarketMappingResult } from "./types.js";
 import { isEuropeanHalfLine } from "./validation.js";
 
-const SUPPORTED_BOOKMAKERS = ["nesine"] as const;
+const SUPPORTED_BOOKMAKERS = ["nesine", "iddaa", "bilyoner", "oley", "misli"] as const;
 function validBookmaker(value: unknown): value is Bookmaker {
  return typeof value === "string" && (SUPPORTED_BOOKMAKERS as readonly string[]).includes(value);
 }

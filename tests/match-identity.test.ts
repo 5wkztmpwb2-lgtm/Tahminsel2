@@ -4,7 +4,7 @@ import {
   verifyManualMatchSelection,
   type MackolikFixture,
   type NesineFixture,
-} from "../src/domain/matches/match-identity";
+} from "../src/domain/matches/match-identity.js";
 
 const nesine: NesineFixture = {
   nesineMatchId: "N-100",

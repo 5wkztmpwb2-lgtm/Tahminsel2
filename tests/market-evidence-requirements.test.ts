@@ -34,7 +34,9 @@ describe("explicit historical market requirements",()=>{
   const rows=getHistoricalGoalMarketRequirements(ids);
   expect(rows.map(row=>row.marketId)).toEqual(ids);
   for(const row of rows) expect(row.allowedLines).toEqual([0.5,1.5,2.5,3.5]);
-  expect(getHistoricalGoalMarketRequirements(["home-team-total-goals-over-under","away-team-total-goals-over-under","home-team-first-half-goals-over-under","away-team-first-half-goals-over-under"])).toEqual([]);
+  const teamGoalRows=getHistoricalGoalMarketRequirements(["home-team-total-goals-over-under","away-team-total-goals-over-under","home-team-first-half-goals-over-under","away-team-first-half-goals-over-under"]);
+  expect(teamGoalRows.map(row=>row.marketId)).toEqual(["home-team-total-goals-over-under","away-team-total-goals-over-under","home-team-first-half-goals-over-under","away-team-first-half-goals-over-under"]);
+  for(const row of teamGoalRows) expect(row.allowedLines).toEqual([0.5,1.5,2.5,3.5]);
  });
 
 });
