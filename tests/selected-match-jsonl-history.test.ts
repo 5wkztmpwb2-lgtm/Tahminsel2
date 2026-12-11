@@ -20,7 +20,7 @@ describe("JsonlHistoricalMatchStore", () => {
       { status:"scheduled", matchId:"bad", competition:"Premier League", kickoff:"2026-01-03T18:00:00.000Z", homeTeam:"A", awayTeam:"B", homeGoals:0, awayGoals:0 },
       { status:"completed", matchId:"m-1", competition:"Premier League", kickoff:"2026-01-04T18:00:00.000Z", homeTeam:"Arsenal", awayTeam:"Chelsea", homeGoals:0, awayGoals:0 },
     ];
-    await writeFile(path, rows.map(row => JSON.stringify(row)).join("\\n"), "utf8");
+    await writeFile(path, rows.map(row => JSON.stringify(row)).join("\n"), "utf8");
     const store = new JsonlHistoricalMatchStore(path);
     const result = await store.loadCompetitionMatches({ competition: " premier league " } as never);
     expect(result).toHaveLength(1);
