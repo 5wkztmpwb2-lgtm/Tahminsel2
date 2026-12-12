@@ -2,6 +2,8 @@ import type { HistoricalTeamMatch, HistoricalProfileOptions } from "../domain/an
 import { buildMatchAnalysisContext, type MatchAnalysisContext } from "../domain/analysis/match-analysis-context.js";
 import { runTahminsel2ExpertBots, type Tahminsel2ExpertBotRun } from "../domain/engines/expert-bots.js";
 import type { NesineFixture } from "../domain/matches/match-identity.js";
+import { processTahminsel2NesineRawMarkets } from "../domain/bets/tahminsel2-nesine-pipeline.js";
+import type { NesineCodeMappingReviewRecord } from "../domain/bets/nesine-code-mapping.js";
 import {
   loadStatisticsForClickedNesineMatch,
   type MackolikPublicMatchSource,
@@ -11,7 +13,7 @@ import {
 export interface SelectedMatchAnalysisRun {
   statistics: SelectedMatchStatisticsResult;
   context: MatchAnalysisContext;
-  expertBots: Tahminsel2ExpertBotRun;
+  expertBots: Tahminsel2ExpertBotRun;\n  marketPipeline: ReturnType<typeof processTahminsel2NesineRawMarkets>;
 }
 
 /**
