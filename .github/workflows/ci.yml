@@ -31,6 +31,19 @@ jobs:
       - run: npm run build:web
       - run: npm test
       - run: npm run test:matches
+      - name: Probe deployed Render API health
+        continue-on-error: true
+        run: |
+          for attempt in $(seq 1 10); do
+            if curl --fail --silent --show-error --max-time 15 https://tahminsel2-api.onrender.com/health | grep -q '"service":"tahminsel2-api"'; then
+              echo "Render API health check passed"
+              exit 0
+            fi
+            echo "Render API not ready (attempt ${attempt}/10)"
+            sleep 15
+          done
+          echo "Render API health check did not pass; deployment requires manual verification"
+          exit 1
       - name: Probe live Nesine bulletin through production adapter
         continue-on-error: true
         run: node --experimental-strip-types scripts/probe-nesine-live.mjs
