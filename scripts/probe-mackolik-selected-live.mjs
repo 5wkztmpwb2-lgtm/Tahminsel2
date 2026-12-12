@@ -43,7 +43,10 @@ if (candidates.length === 1) {
       console.log("MACKOLIK_STATS_PAGE_HTTP", page.status);
       console.log("MACKOLIK_STATS_PAGE_URL", page.url);
       console.log("MACKOLIK_STATS_PAGE_BYTES", html.length);
-      console.log("MACKOLIK_STATS_PAGE_TITLE", html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]?.replace(/<[^>]+>/g, " ").trim() ?? "missing");
+      const titleStart = html.toLowerCase().indexOf("<title");
+      const titleOpenEnd = titleStart >= 0 ? html.indexOf(">", titleStart) : -1;
+      const titleEnd = titleOpenEnd >= 0 ? html.toLowerCase().indexOf("</title>", titleOpenEnd) : -1;
+      console.log("MACKOLIK_STATS_PAGE_TITLE", titleEnd > titleOpenEnd ? html.slice(titleOpenEnd + 1, titleEnd).replace(/<[^>]+>/g, " ").trim() : "missing");
       console.log("MACKOLIK_STATS_PAGE_MARKERS", JSON.stringify({
         opta: /Opta-Stats|Opta/i.test(html),
         stats: /istatistik|statistics|stats/i.test(html),
