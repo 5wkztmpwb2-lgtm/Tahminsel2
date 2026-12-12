@@ -90,6 +90,42 @@ describe("Tahminsel mobile API router", () => {
     expect(createMackolikSource).not.toHaveBeenCalled();
   });
 
+  it("keeps raw market rows private on fixture listing", async () => {
+    const providerFixture = {
+      ...fixture,
+      rawMarkets: [{ marketTypeId: 77, outcomes: [{ selectionCode: 4, decimalOdds: 1.8, available: true }] }],
+    };
+    const handler = makeHandler({ loadUpcomingFixtures: async () => [providerFixture] });
+    const response = await handler(new Request("https://api.example/api/fixtures?windowHours=48"));
+    const body = await response.json() as { fixtures: Array<Record<string, unknown>> };
+    expect(response.status).toBe(200);
+    expect(body.fixtures[0]).not.toHaveProperty("rawMarkets");
+  });
+
+  it("uses the server's canonical raw market rows for a clicked match", async () => {
+    const providerFixture = {
+      ...fixture,
+      rawMarkets: [{ marketTypeId: 77, outcomes: [{ selectionCode: 4, decimalOdds: 1.8, available: true }] }],
+    };
+    const handler = makeHandler({ loadUpcomingFixtures: async () => [providerFixture] });
+    const response = await handler(new Request("https://api.example/api/matches/analyze-selected", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fixture: {
+          ...fixture,
+          rawMarkets: [{ marketTypeId: 20, outcomes: [{ selectionCode: 1, decimalOdds: 9.9, available: true }] }],
+        },
+      }),
+    }));
+    const body = await response.json() as {
+      marketPipeline: { normalization: { accepted: unknown[]; rejected: Array<{ reason: string }> } };
+    };
+    expect(response.status).toBe(200);
+    expect(body.marketPipeline.normalization.accepted).toHaveLength(0);
+    expect(body.marketPipeline.normalization.rejected[0]?.reason).toBe("provider_market_or_selection_code_unmapped");
+  });
+
   it("rejects a fixture window other than 48 hours", async () => {
     const handler = makeHandler();
     const response = await handler(new Request("https://api.example/api/fixtures?windowHours=72"));
