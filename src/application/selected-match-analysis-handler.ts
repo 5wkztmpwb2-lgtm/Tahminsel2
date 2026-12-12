@@ -9,7 +9,8 @@ export interface SelectedMatchAnalysisHandlerDependencies {
   createSource: () => MackolikPublicMatchSource;
   /** Load trusted historical records server-side; never accept them from the client. */
   loadHistoricalMatches: (fixture: NesineFixture) => Promise<HistoricalTeamMatch[]>;
-  historyOptions?: HistoricalProfileOptions;\n  codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
+  historyOptions?: HistoricalProfileOptions;
+  codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
 }
 
 function isNesineFixture(value: unknown): value is NesineFixture {
