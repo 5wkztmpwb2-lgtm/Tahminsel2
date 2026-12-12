@@ -22,6 +22,7 @@ type Fixture = {
 };
 
 type FixturesResponse = { fixtures: Fixture[] };
+type MainTab = "status" | "predictions" | "coupons" | "archive";
 type AnalysisResponse = {
   statistics: {
     status: string;
@@ -121,6 +122,7 @@ export default function App() {
   const [selected, setSelected] = useState<Fixture | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
   const [analysing, setAnalysing] = useState(false);
+  const [activeTab, setActiveTab] = useState<MainTab>("predictions");
 
   const apiConfigured = apiBase.length > 0 && Boolean(sessionToken);
   useEffect(() => {
@@ -302,6 +304,40 @@ export default function App() {
             {error ? <Text style={styles.error}>{error}</Text> : null}
           </View>
         </View>
+      ) : activeTab === "status" ? (
+        <View style={styles.content}>
+          <Text style={styles.sectionEyebrow}>SİSTEM KONTROL MERKEZİ</Text>
+          <Text style={styles.sectionTitle}>Sistem Durumu</Text>
+          <View style={[styles.panel, { marginTop: 18 }]}>
+            <Text style={styles.statusRow}>API bağlantısı: {apiHealth === "ok" ? "Kontrol başarılı" : "Cihaz oturumu aktif"}</Text>
+            <Text style={styles.statusRow}>Nesine fikstürü: {fixtures.length} doğrulanmış maç</Text>
+            <Text style={styles.statusRow}>Fikstür penceresi: 48 saat</Text>
+            <Text style={styles.statusRow}>Maçkolik: Yalnızca seçilen maçta sorgulanır</Text>
+            <Text style={styles.statusRow}>BSD kota kullanımı: Kapalı</Text>
+            <Text style={styles.statusRow}>Otomatik Maçkolik taraması: Kapalı</Text>
+          </View>
+          <Pressable onPress={() => void loadFixtures(true)} style={[styles.refresh, { alignSelf: "flex-start", marginTop: 16 }]}><Text style={styles.refreshText}>FİKSTÜRÜ YENİLE</Text></Pressable>
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+        </View>
+      ) : activeTab === "coupons" ? (
+        <View style={styles.content}>
+          <Text style={styles.sectionEyebrow}>OTOMATİK SİSTEM KUPONLARI</Text>
+          <Text style={styles.sectionTitle}>Hazır Kuponlar</Text>
+          <View style={[styles.empty, { marginTop: 18 }]}>
+            <Text style={styles.emptyTitle}>Henüz doğrulanmış kupon yok</Text>
+            <Text style={styles.muted}>Kuponlar yalnızca doğrulanmış İki Yarı KG Var, İY/MS ve 6+ gol seçimlerinden üretilecek. Eksik market veya kanıt varsa kupon oluşturulmaz.</Text>
+          </View>
+          <Text style={styles.small}>Sistem türleri: 2’li · 3’lü · 4’lü. Kupon performansı gerçek ödeme / tutar üzerinden hesaplanır.</Text>
+        </View>
+      ) : activeTab === "archive" ? (
+        <View style={styles.content}>
+          <Text style={styles.sectionEyebrow}>TAMAMLANAN MAÇLAR</Text>
+          <Text style={styles.sectionTitle}>Veri Havuzu</Text>
+          <View style={[styles.empty, { marginTop: 18 }]}>
+            <Text style={styles.emptyTitle}>Arşiv kaydı bekleniyor</Text>
+            <Text style={styles.muted}>Bu ekranda yalnızca doğrulanmış tamamlanmış maçlar ve mevcut oran verileri gösterilecek. Henüz uygulamaya bağlı arşiv uç noktası bulunmadığı için sahte kayıt gösterilmiyor.</Text>
+          </View>
+        </View>
       ) : selected ? (
         <View style={styles.detail}>
           <Pressable onPress={() => { setSelected(null); setAnalysis(null); setError(null); }} style={styles.back}>
@@ -447,6 +483,15 @@ export default function App() {
           )}
         </View>
       )}
+      {sessionToken ? (
+        <View style={styles.tabBar}>
+          {([["status", "SİSTEM"], ["predictions", "TAHMİN BOTU"], ["coupons", "KUPONLAR"], ["archive", "VERİ HAVUZU"]] as const).map(([tab, label]) => (
+            <Pressable key={tab} onPress={() => { setActiveTab(tab); if (tab !== "predictions") { setSelected(null); setAnalysis(null); } }} style={[styles.tabButton, activeTab === tab && styles.tabButtonActive]}>
+              <Text style={[styles.tabLabel, activeTab === tab && styles.tabLabelActive]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       <View style={styles.footer}>
         <Text style={styles.footerText}>TAHMİNSEL  ·  KANITA DAYALI ANALİZ</Text>
         <Text style={styles.footerText}>{apiConfigured ? "SUNUCU ADRESİ TANIMLI" : "SUNUCU BAĞLANTISI BEKLENİYOR"}</Text>
@@ -485,6 +530,11 @@ const styles = StyleSheet.create({
   team: { color: "#f0f5f1", fontSize: 17, fontWeight: "700" },
   vsSmall: { color: "#557665", fontSize: 11, fontWeight: "800" },
   openMatch: { color: "#83c69a", fontSize: 9, fontWeight: "900", letterSpacing: 1.2, marginTop: 13 },
+  tabBar: { flexDirection: "row", borderTopWidth: 1, borderTopColor: "#1b3829", backgroundColor: "#091a12", paddingVertical: 8 },
+  tabButton: { flex: 1, alignItems: "center", paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: "transparent" },
+  tabButtonActive: { borderBottomColor: "#8de0ae" },
+  tabLabel: { color: "#627b6d", fontSize: 8, fontWeight: "900", letterSpacing: 0.5 },
+  tabLabelActive: { color: "#a7d9b9" },
   footer: { paddingHorizontal: 18, paddingVertical: 12, borderTopWidth: 1, borderTopColor: "#1b3028", flexDirection: "row", justifyContent: "space-between" },
   footerText: { color: "#536c60", fontSize: 8, fontWeight: "800", letterSpacing: 0.8 },
   detail: { flex: 1, padding: 18 },
