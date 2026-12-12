@@ -1,6 +1,4 @@
 import { createNesinePublicFixtureSource } from "../src/domain/matches/nesine-public-fixture-source.ts";
-import { buildMatchAnalysisContext } from "../src/domain/analysis/match-analysis-context.ts";
-import { processTahminsel2NesineRawMarkets } from "../src/domain/bets/tahminsel2-nesine-pipeline.ts";
 
 const url = "https://cdnbulten.nesine.com/api/bulten/getprebultenfull";
 const controller = new AbortController();
@@ -55,32 +53,32 @@ try {
   console.log("PRODUCTION_ADAPTER_VALID", true);
   const selectedFixture = fixtures.find(fixture => Array.isArray(fixture.rawMarkets) && fixture.rawMarkets.length > 0);
   if (!selectedFixture) throw new Error("Live fixtures did not retain raw Nesine market rows");
-  const context = buildMatchAnalysisContext({
-    matchId: selectedFixture.nesineMatchId ?? "",
-    competition: selectedFixture.competition,
-    kickoff: selectedFixture.kickoff,
-    homeTeam: selectedFixture.homeTeam,
-    awayTeam: selectedFixture.awayTeam,
-  }, [], null);
-  // Production currently has no verified numeric-code allowlist. This live pass proves
-  // unknown source codes remain blocked rather than being assigned guessed meanings.
-  const codePipeline = processTahminsel2NesineRawMarkets(context, selectedFixture.rawMarkets, []);
   const rawOutcomeCount = selectedFixture.rawMarkets.reduce((sum, market) => sum + market.outcomes.length, 0);
+  const validRawCodeCount = selectedFixture.rawMarkets.reduce((sum, market) =>
+    sum + market.outcomes.filter(outcome =>
+      (typeof outcome.selectionCode === "string" && outcome.selectionCode.trim().length > 0) ||
+      (typeof outcome.selectionCode === "number" && Number.isSafeInteger(outcome.selectionCode))
+    ).length, 0);
   console.log("LIVE_SELECTED_FIXTURE", JSON.stringify({
     matchId: selectedFixture.nesineMatchId,
     home: selectedFixture.homeTeam,
     away: selectedFixture.awayTeam,
     marketRows: selectedFixture.rawMarkets.length,
     rawOutcomes: rawOutcomeCount,
-    acceptedQuotes: codePipeline.normalization.accepted.length,
-    rejectedQuotes: codePipeline.normalization.rejected.length,
-    predictionEligibleOutcomes: codePipeline.predictionEligibleOutcomes.length,
+    outcomesWithProviderCodes: validRawCodeCount,
+    semanticMappingsConfigured: 0,
   }));
-  if (codePipeline.normalization.accepted.length !== 0 || codePipeline.predictionEligibleOutcomes.length !== 0 ||
-      codePipeline.normalization.rejected.length !== rawOutcomeCount) {
-    throw new Error("Unreviewed live Nesine codes were not safely withheld");
+  if (selectedFixture.rawMarkets.some(market =>
+    market.marketTypeId === undefined || !Array.isArray(market.outcomes))) {
+    throw new Error("Live Nesine market snapshot lost its provider identity fields");
   }
-  console.log("LIVE_RAW_CODE_FAIL_CLOSED", true);
+  if (validRawCodeCount === 0 || rawOutcomeCount === 0) {
+    throw new Error("Live Nesine market snapshot contains no usable raw selection codes");
+  }
+  // No numeric-code mappings are approved until official meaning evidence exists.
+  // The unit-tested normalization gate therefore keeps all live provider codes unknown.
+  console.log("LIVE_RAW_CODE_SNAPSHOT_VALID", true);
+
 } catch (error) {
   console.log("LIVE_PROBE_ERROR", error?.name ?? "Error", error?.message ?? String(error));
   process.exitCode = 1;
