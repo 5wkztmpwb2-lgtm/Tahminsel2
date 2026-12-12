@@ -52,9 +52,10 @@ try {
   }
   console.log("PRODUCTION_ADAPTER_VALID", true);
   const selectedFixture = fixtures.find(fixture => Array.isArray(fixture.rawMarkets) && fixture.rawMarkets.length > 0);
-  if (!selectedFixture) throw new Error("Live fixtures did not retain raw Nesine market rows");
-  const rawOutcomeCount = selectedFixture.rawMarkets.reduce((sum, market) => sum + market.outcomes.length, 0);
-  const validRawCodeCount = selectedFixture.rawMarkets.reduce((sum, market) =>
+  if (!selectedFixture || !Array.isArray(selectedFixture.rawMarkets) || selectedFixture.rawMarkets.length === 0) throw new Error("Live fixtures did not retain raw Nesine market rows");
+  const rawMarkets = selectedFixture.rawMarkets;
+  const rawOutcomeCount = rawMarkets.reduce((sum, market) => sum + market.outcomes.length, 0);
+  const validRawCodeCount = rawMarkets.reduce((sum, market) =>
     sum + market.outcomes.filter(outcome =>
       (typeof outcome.selectionCode === "string" && outcome.selectionCode.trim().length > 0) ||
       (typeof outcome.selectionCode === "number" && Number.isSafeInteger(outcome.selectionCode))
@@ -63,12 +64,12 @@ try {
     matchId: selectedFixture.nesineMatchId,
     home: selectedFixture.homeTeam,
     away: selectedFixture.awayTeam,
-    marketRows: selectedFixture.rawMarkets.length,
+    marketRows: rawMarkets.length,
     rawOutcomes: rawOutcomeCount,
     outcomesWithProviderCodes: validRawCodeCount,
     semanticMappingsConfigured: 0,
   }));
-  if (selectedFixture.rawMarkets.some(market =>
+  if (rawMarkets.some(market =>
     market.marketTypeId === undefined || !Array.isArray(market.outcomes))) {
     throw new Error("Live Nesine market snapshot lost its provider identity fields");
   }
