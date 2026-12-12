@@ -20,9 +20,11 @@ export interface TeamSplitMetrics {
   goalsForPerMatch: number | null;
   goalsAgainstPerMatch: number | null;
   firstHalfGoalsForPerMatch: number | null;
+  firstHalfGoalsAgainstPerMatch: number | null;
   /** Included matches with a recorded half-time score for this team. */
   firstHalfMatches: number;
   secondHalfGoalsForPerMatch: number | null;
+  secondHalfGoalsAgainstPerMatch: number | null;
   /** Included matches from which second-half goals can be calculated. */
   secondHalfMatches: number;
   xgForPerMatch: number | null;
@@ -96,15 +98,17 @@ function validMatch(match: HistoricalTeamMatch, asOfMs: number): boolean {
 function average(values: number[]): number | null {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
-type Row = { gf:number; ga:number; fh?:number; sh?:number; xg?:number; opponent?:number };
+type Row = { gf:number; ga:number; fh?:number; fha?:number; sh?:number; sha?:number; xg?:number; opponent?:number };
 function splitMetrics(rows: Row[]): TeamSplitMetrics {
   return {
     matches: rows.length,
     goalsForPerMatch: average(rows.map(x => x.gf)),
     goalsAgainstPerMatch: average(rows.map(x => x.ga)),
     firstHalfGoalsForPerMatch: average(rows.flatMap(x => x.fh === undefined ? [] : [x.fh])),
+    firstHalfGoalsAgainstPerMatch: average(rows.flatMap(x => x.fha === undefined ? [] : [x.fha])),
     firstHalfMatches: rows.filter(x => x.fh !== undefined).length,
     secondHalfGoalsForPerMatch: average(rows.flatMap(x => x.sh === undefined ? [] : [x.sh])),
+    secondHalfGoalsAgainstPerMatch: average(rows.flatMap(x => x.sha === undefined ? [] : [x.sha])),
     secondHalfMatches: rows.filter(x => x.sh !== undefined).length,
     xgForPerMatch: average(rows.flatMap(x => x.xg === undefined ? [] : [x.xg])),
     xgMatches: rows.filter(x => x.xg !== undefined).length,
@@ -155,19 +159,24 @@ export function buildHistoricalTeamProfile(
     const fh = home ? m.homeFirstHalfGoals : m.awayFirstHalfGoals;
     return {
       gf, ga: home ? m.awayGoals : m.homeGoals, fh,
+      fha: home ? m.awayFirstHalfGoals : m.homeFirstHalfGoals,
       sh: fh === undefined ? undefined : gf - fh,
+      sha: (home ? m.awayFirstHalfGoals : m.homeFirstHalfGoals) === undefined ? undefined :
+        (home ? m.awayGoals - m.awayFirstHalfGoals! : m.homeGoals - m.homeFirstHalfGoals!),
       xg: home ? m.homeXg : m.awayXg,
       opponent: home ? m.homeOpponentStrength : m.awayOpponentStrength,
     };
   });
   const homeRows: Row[] = teamRows.filter(m => normalized(m.homeTeam) === teamKey).map(m => ({
-    gf:m.homeGoals, ga:m.awayGoals, fh:m.homeFirstHalfGoals,
+    gf:m.homeGoals, ga:m.awayGoals, fh:m.homeFirstHalfGoals, fha:m.awayFirstHalfGoals,
     sh:m.homeFirstHalfGoals === undefined ? undefined : m.homeGoals-m.homeFirstHalfGoals,
+    sha:m.awayFirstHalfGoals === undefined ? undefined : m.awayGoals-m.awayFirstHalfGoals,
     xg:m.homeXg, opponent:m.homeOpponentStrength,
   }));
   const awayRows: Row[] = teamRows.filter(m => normalized(m.awayTeam) === teamKey).map(m => ({
-    gf:m.awayGoals, ga:m.homeGoals, fh:m.awayFirstHalfGoals,
+    gf:m.awayGoals, ga:m.homeGoals, fh:m.awayFirstHalfGoals, fha:m.homeFirstHalfGoals,
     sh:m.awayFirstHalfGoals === undefined ? undefined : m.awayGoals-m.awayFirstHalfGoals,
+    sha:m.homeFirstHalfGoals === undefined ? undefined : m.homeGoals-m.homeFirstHalfGoals,
     xg:m.awayXg, opponent:m.awayOpponentStrength,
   }));
 
