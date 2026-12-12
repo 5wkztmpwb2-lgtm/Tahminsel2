@@ -1,4 +1,4 @@
-import { createMackolikPublicMatchSource } from "../src/domain/matches/mackolik-public-source.ts";
+import { buildMackolikStatisticsUrl, createMackolikPublicMatchSource } from "../src/domain/matches/mackolik-public-source.ts";
 import { recheckVerifiedMatchIdentity, verifyManualMatchSelection } from "../src/domain/matches/match-identity.ts";
 
 const fixture = {
@@ -28,7 +28,7 @@ if (candidates.length === 1) {
     console.log("MACKOLIK_PUBLIC_STATISTICS", result.publiclyAccessible);
     console.log("MACKOLIK_STATISTICS_COUNT", result.statistics.length);
     console.log("MACKOLIK_STATISTICS_SAMPLE", JSON.stringify(result.statistics.slice(0, 8)));
-    const statsUrl = "https://www.mackolik.com/mac/levante-vs-deportivo-alaves/istatistik/" + encodeURIComponent(selected.matchId);
+    const statsUrl = buildMackolikStatisticsUrl(selected.homeTeam, selected.awayTeam, selected.matchId);
     try {
       const page = await fetch(statsUrl, {
         headers: {
