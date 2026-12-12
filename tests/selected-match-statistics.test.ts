@@ -75,7 +75,7 @@ describe("loadStatisticsForClickedNesineMatch", () => {
       fetchFixture: vi.fn(async () => ({ ...mackolik, awayTeam: "Another Club" })),
     });
     const result = await loadStatisticsForClickedNesineMatch(nesine, true, adapter);
-    expect(result).toEqual({ status: "rejected", reason: "identity_changed" });
+    expect(result).toMatchObject({ status: "rejected", reason: "identity_changed", matchId: "mackolik-123" });
   });
 
   it("rejects data that is not publicly accessible", async () => {
@@ -83,7 +83,7 @@ describe("loadStatisticsForClickedNesineMatch", () => {
       fetchStatistics: vi.fn(async () => ({ publiclyAccessible: false, statistics })),
     });
     const result = await loadStatisticsForClickedNesineMatch(nesine, true, adapter);
-    expect(result).toEqual({ status: "rejected", reason: "statistics_not_public" });
+    expect(result).toMatchObject({ status: "rejected", reason: "statistics_not_public", matchId: "mackolik-123" });
     expect(adapter.fetchFixture).not.toHaveBeenCalled();
   });
 });
