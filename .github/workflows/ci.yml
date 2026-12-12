@@ -44,6 +44,9 @@ jobs:
           done
           echo "Render API health check did not pass; deployment requires manual verification"
           exit 1
+      - name: Probe one selected Maçkolik public match only
+        continue-on-error: true
+        run: node --experimental-strip-types scripts/probe-mackolik-selected-live.mjs
       - name: Probe live Nesine bulletin through production adapter
         continue-on-error: true
         run: node --experimental-strip-types scripts/probe-nesine-live.mjs
