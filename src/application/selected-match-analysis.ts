@@ -13,7 +13,8 @@ import {
 export interface SelectedMatchAnalysisRun {
   statistics: SelectedMatchStatisticsResult;
   context: MatchAnalysisContext;
-  expertBots: Tahminsel2ExpertBotRun;\n  marketPipeline: ReturnType<typeof processTahminsel2NesineRawMarkets>;
+  expertBots: Tahminsel2ExpertBotRun;
+  marketPipeline: ReturnType<typeof processTahminsel2NesineRawMarkets>;
 }
 
 /**
@@ -27,6 +28,7 @@ export async function runAnalysisForClickedNesineMatch(
   source: MackolikPublicMatchSource,
   historicalMatches: HistoricalTeamMatch[],
   historyOptions: HistoricalProfileOptions = {},
+  codeMappingReviews: readonly NesineCodeMappingReviewRecord[] = [],
 ): Promise<SelectedMatchAnalysisRun> {
   const statistics = await loadStatisticsForClickedNesineMatch(fixture, true, source);
   const acceptedEvidence = statistics.status === "ready" ? statistics.acceptance : null;
@@ -42,9 +44,7 @@ export async function runAnalysisForClickedNesineMatch(
     acceptedEvidence,
     historyOptions,
   );
-  // Specialist bots now run on the exact same validated context returned to the app.
-  // Market predictions remain empty until real Nesine market quotes/catalog are wired;
-  // never synthesize odds or unlock outcomes from fixture-only data.
+  const marketPipeline = processTahminsel2NesineRawMarkets(context, fixture.rawMarkets ?? [], codeMappingReviews);
   const expertBots = runTahminsel2ExpertBots(context, []);
-  return { statistics, context, expertBots };
+  return { statistics, context, expertBots, marketPipeline };
 }
