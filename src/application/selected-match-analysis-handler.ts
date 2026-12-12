@@ -73,6 +73,7 @@ export function createSelectedMatchAnalysisHandler(
         source,
         historicalMatches,
         dependencies.historyOptions,
+        dependencies.codeMappingReviews ?? [],
       );
       return json(result, 200);
     } catch {
