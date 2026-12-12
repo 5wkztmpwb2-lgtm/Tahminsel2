@@ -100,10 +100,10 @@ export function buildApprovedNesineCodeMappings(
 }
 function matches(record: NesineCodeMapping, market: NesineRawMarketSnapshot): boolean {
   return String(record.marketTypeId) === String(market.marketTypeId) &&
-    (record.marketType === undefined || String(record.marketType) === String(market.marketType)) &&
-    (record.marketSubType === undefined || String(record.marketSubType) === String(market.marketSubType)) &&
-    (record.variantType === undefined || String(record.variantType) === String(market.variantType)) &&
-    (record.sourceOverUnderValue === undefined || String(record.sourceOverUnderValue) === String(market.sourceOverUnderValue));
+    String(record.marketType) === String(market.marketType) &&
+    String(record.marketSubType) === String(market.marketSubType) &&
+    String(record.variantType) === String(market.variantType) &&
+    String(record.sourceOverUnderValue) === String(market.sourceOverUnderValue);
 }
 /** Converts only explicitly approved code pairs to canonical quotes; raw codes are never guessed. */
 export function normalizeNesineRawMarketCodes(
