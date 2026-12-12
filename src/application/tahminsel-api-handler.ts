@@ -99,13 +99,13 @@ export function createTahminselApiHandler(
     if (url.pathname === "/api/matches/analyze-selected") {
       if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
       if (!request.headers.get("content-type")?.toLocaleLowerCase().includes("application/json")) {
-        return selectedAnalysis(request);
+        return json({ error: "application_json_required" }, 415);
       }
       let payload: unknown;
       try {
         payload = await request.clone().json();
       } catch {
-        return selectedAnalysis(request);
+        return json({ error: "invalid_json" }, 400);
       }
       const submitted = payload && typeof payload === "object"
         ? (payload as Record<string, unknown>).fixture
