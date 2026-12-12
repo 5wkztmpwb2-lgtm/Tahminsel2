@@ -1,5 +1,6 @@
 import type { HistoricalTeamMatch, HistoricalProfileOptions } from "../domain/analysis/historical-profile.js";
 import type { NesineFixture } from "../domain/matches/match-identity.js";
+import type { NesineCodeMappingReviewRecord } from "../domain/bets/nesine-code-mapping.js";
 import { createMackolikPublicMatchSource } from "../domain/matches/mackolik-public-source.js";
 import { createNesinePublicFixtureSource } from "../domain/matches/nesine-public-fixture-source.js";
 import { createTahminselApiHandler } from "./tahminsel-api-handler.js";
@@ -9,6 +10,7 @@ export interface TahminselRuntimeOptions {
   /** Read existing historical rows; this factory never backfills or mutates storage. */
   loadHistoricalMatches: (fixture: NesineFixture) => Promise<HistoricalTeamMatch[]>;
   historyOptions?: HistoricalProfileOptions;
+  codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
   fetchImpl?: typeof fetch;
   now?: () => Date;
 }
@@ -35,6 +37,7 @@ export function createTahminselRuntime(options: TahminselRuntimeOptions) {
     }),
     loadHistoricalMatches: options.loadHistoricalMatches,
     historyOptions: options.historyOptions,
+    codeMappingReviews: options.codeMappingReviews,
     now,
   });
 }
