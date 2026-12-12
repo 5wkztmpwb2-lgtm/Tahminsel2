@@ -94,6 +94,15 @@ export function parseMackolikStatisticsHtml(html: string): import("./statistics-
   return [...result.values()];
 }
 
+export function buildMackolikStatisticsUrl(homeTeam: string, awayTeam: string, matchId: string): string {
+  const slugPart = (value: string) => value.normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("tr-TR").replace(/ı/g, "i")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const slug = slugPart(homeTeam) + "-vs-" + slugPart(awayTeam);
+  return MACKOLIK_BASE_URL + "/mac/" + slug + "/istatistik/" + encodeURIComponent(matchId);
+}
+
 export function createMackolikPublicMatchSource(
   options: MackolikPublicSourceOptions = {},
 ): MackolikPublicMatchSource {
@@ -113,15 +122,6 @@ export function createMackolikPublicMatchSource(
       .replace(/\bdeportivo alaves\b/g, "alaves")
       .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
   }
-
-export function buildMackolikStatisticsUrl(homeTeam: string, awayTeam: string, matchId: string): string {
-  const slugPart = (value: string) => value.normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("tr-TR").replace(/ı/g, "i")
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  const slug = slugPart(homeTeam) + "-vs-" + slugPart(awayTeam);
-  return MACKOLIK_BASE_URL + "/mac/" + slug + "/istatistik/" + encodeURIComponent(matchId);
-}
 
   function trDate(value: string): string {
     const timestamp = Date.parse(value);
