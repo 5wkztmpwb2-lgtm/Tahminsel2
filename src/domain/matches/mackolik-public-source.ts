@@ -114,13 +114,14 @@ export function createMackolikPublicMatchSource(
       .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
   }
 
-  function statisticsSlug(homeTeam: string, awayTeam: string): string {
-    const slugPart = (value: string) => value.normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLocaleLowerCase("tr-TR").replace(/ı/g, "i")
-      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-    return slugPart(homeTeam) + "-vs-" + slugPart(awayTeam);
-  }
+export function buildMackolikStatisticsUrl(homeTeam: string, awayTeam: string, matchId: string): string {
+  const slugPart = (value: string) => value.normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("tr-TR").replace(/ı/g, "i")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const slug = slugPart(homeTeam) + "-vs-" + slugPart(awayTeam);
+  return MACKOLIK_BASE_URL + "/mac/" + slug + "/istatistik/" + encodeURIComponent(matchId);
+}
 
   function trDate(value: string): string {
     const timestamp = Date.parse(value);
@@ -255,8 +256,7 @@ export function createMackolikPublicMatchSource(
         // optional session cookie is obtained from the public results page;
         // no login, token, or access-control bypass is attempted.
         await ensurePublicSession();
-        const slug = statisticsSlug(selected.fixture.homeTeam, selected.fixture.awayTeam);
-        const url = MACKOLIK_BASE_URL + "/mac/" + slug + "/istatistik/" + encodeURIComponent(matchId);
+        const url = buildMackolikStatisticsUrl(selected.fixture.homeTeam, selected.fixture.awayTeam, matchId);
         const response = await fetchImpl(url, {
           headers: {
             Accept: "text/html,application/xhtml+xml",
