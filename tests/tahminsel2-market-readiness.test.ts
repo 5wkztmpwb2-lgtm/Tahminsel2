@@ -51,7 +51,7 @@ describe("Tahminsel2 market readiness integration", () => {
       .toEqual([...catalogIds].sort());
   });
 
-  it("contracts reviewed match-result markets but leaves unsupported scoreline and event markets blocked", () => {
+  it("contracts reviewed match-result and first-half score markets while leaving unsupported events blocked", () => {
     const requirements = getHistoricalGoalMarketRequirements([
       "match-result", "double-chance", "draw-no-bet", "handicap-match-result",
       "match-score", "first-half-score", "winning-margin", "team-to-qualify",
@@ -61,9 +61,9 @@ describe("Tahminsel2 market readiness integration", () => {
       "double-chance", "draw-no-bet", "first-half-score", "handicap-match-result", "match-result",
     ]);
     const blocked = evaluateTahminsel2MarketReadiness(context, []).filter(row =>
-      ["match-score", "first-half-score", "winning-margin", "team-to-qualify", "penalty-shootout-winner"].includes(row.marketId)
+      ["match-score", "winning-margin", "team-to-qualify", "penalty-shootout-winner"].includes(row.marketId)
     );
-    expect(blocked).toHaveLength(5);
+    expect(blocked).toHaveLength(4);
     expect(blocked.every(row => row.status === "invalid_requirement")).toBe(true);
   });
 
