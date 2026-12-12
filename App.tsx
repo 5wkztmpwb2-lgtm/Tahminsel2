@@ -225,7 +225,7 @@ export default function App() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [apiConfigured]);
+  }, [apiConfigured, apiBase, apiHeaders]);
 
   useEffect(() => { if (apiConfigured) void loadFixtures(); }, [loadFixtures, apiConfigured]);
 
@@ -249,7 +249,7 @@ export default function App() {
     } finally {
       setAnalysing(false);
     }
-  }, [apiConfigured, analysing]);
+  }, [apiConfigured, analysing, apiBase, apiHeaders]);
 
   const selectedKickoff = useMemo(
     () => selected ? localKickoff(selected.kickoff) : "",
