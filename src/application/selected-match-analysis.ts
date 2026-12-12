@@ -45,6 +45,8 @@ export async function runAnalysisForClickedNesineMatch(
     historyOptions,
   );
   const marketPipeline = processTahminsel2NesineRawMarkets(context, fixture.rawMarkets ?? [], codeMappingReviews);
-  const expertBots = runTahminsel2ExpertBots(context, []);
+  // Feed only the pipeline's fail-closed allowlist into the prediction engine.
+  // Raw, unmapped, unavailable, or evidence-incomplete Nesine outcomes never reach a bot.
+  const expertBots = runTahminsel2ExpertBots(context, marketPipeline.predictionEligibleOutcomes);
   return { statistics, context, expertBots, marketPipeline };
 }
