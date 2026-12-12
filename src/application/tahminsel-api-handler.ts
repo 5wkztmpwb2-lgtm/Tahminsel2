@@ -11,7 +11,8 @@ export interface TahminselApiDependencies {
   loadUpcomingFixtures: () => Promise<NesineFixture[]>;
   createMackolikSource: () => MackolikPublicMatchSource;
   loadHistoricalMatches: (fixture: NesineFixture) => Promise<HistoricalTeamMatch[]>;
-  historyOptions?: HistoricalProfileOptions;\n  codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
+  historyOptions?: HistoricalProfileOptions;
+  codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
   now?: () => Date;
 }
 
@@ -63,7 +64,8 @@ export function createTahminselApiHandler(
   const selectedAnalysis = createSelectedMatchAnalysisHandler({
     createSource: dependencies.createMackolikSource,
     loadHistoricalMatches: dependencies.loadHistoricalMatches,
-    historyOptions: dependencies.historyOptions,\n    codeMappingReviews: dependencies.codeMappingReviews,
+    historyOptions: dependencies.historyOptions,
+    codeMappingReviews: dependencies.codeMappingReviews,
   });
 
   return async (request: Request): Promise<Response> => {
@@ -87,7 +89,8 @@ export function createTahminselApiHandler(
         if (!Array.isArray(rows)) return json({ error: "fixture_provider_invalid_response" }, 502);
         const fixtures = rows.filter(item => validUpcomingFixture(item, now.getTime()))
           .sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
-        // Raw market rows stay server-side; the mobile fixture list receives only match identity.\n        return json({ fixtures: fixtures.map(({ rawMarkets: _rawMarkets, ...fixture }) => fixture) }, 200);
+        // Raw market rows stay server-side; the mobile fixture list receives only match identity.
+        return json({ fixtures: fixtures.map(({ rawMarkets: _rawMarkets, ...fixture }) => fixture) }, 200);
       } catch {
         return json({ error: "nesine_fixtures_unavailable" }, 502);
       }
@@ -107,9 +110,10 @@ export function createTahminselApiHandler(
       const submitted = payload && typeof payload === "object"
         ? (payload as Record<string, unknown>).fixture
         : undefined;
+      let providerFixtures: NesineFixture[];
       try {
         const now = dependencies.now?.() ?? new Date();
-        const providerFixtures = await dependencies.loadUpcomingFixtures();
+        providerFixtures = await dependencies.loadUpcomingFixtures();
         if (!Array.isArray(providerFixtures) ||
             !isSameProviderFixture(submitted, providerFixtures, now.getTime())) {
           return json({ error: "selected_fixture_not_in_current_nesine_bulletin" }, 409);
@@ -117,7 +121,17 @@ export function createTahminselApiHandler(
       } catch {
         return json({ error: "nesine_fixtures_unavailable" }, 502);
       }
-      return selectedAnalysis(request);
+      const canonicalFixture = providerFixtures.find(item =>
+        item.nesineMatchId === (submitted as { nesineMatchId?: string } | undefined)?.nesineMatchId);
+      if (!canonicalFixture) return json({ error: "selected_fixture_not_in_current_nesine_bulletin" }, 409);
+      const headers = new Headers(request.headers);
+      headers.delete("content-length");
+      const canonicalRequest = new Request(request.url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ ...(payload as Record<string, unknown>), fixture: canonicalFixture }),
+      });
+      return selectedAnalysis(canonicalRequest);
     }
 
     return json({ error: "not_found" }, 404);
