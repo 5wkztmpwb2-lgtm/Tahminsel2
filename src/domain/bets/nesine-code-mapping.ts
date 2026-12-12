@@ -43,7 +43,11 @@ function validCode(value: unknown): value is string | number {
   return (typeof value === "string" && value.trim().length > 0) ||
     (typeof value === "number" && Number.isSafeInteger(value));
 }
-function validSourceValue(value: unknown): value is string | number {\n  return (typeof value === "string" && value.trim().length > 0) ||\n    (typeof value === "number" && Number.isFinite(value));\n}\nfunction keyOf(record: NesineCodeMapping): string {
+function validSourceValue(value: unknown): value is string | number {
+  return (typeof value === "string" && value.trim().length > 0) ||
+    (typeof value === "number" && Number.isFinite(value));
+}
+function keyOf(record: NesineCodeMapping): string {
   return [record.marketTypeId, String(record.selectionCode), record.sourceOverUnderValue ?? "any-sov",
     record.marketType ?? "any-type", record.marketSubType ?? "any-subtype", record.variantType ?? "any-variant"].join("|");
 }
@@ -60,7 +64,10 @@ export function buildApprovedNesineCodeMappings(
   records.forEach((review, index) => {
     const item = review?.record;
     if (!review || !item || !validCode(item.marketTypeId) ||
-        !validCode(item.selectionCode) || !item.mapping || item.mapping.bookmaker !== "nesine") {
+        !validCode(item.selectionCode) || !item.mapping || item.mapping.bookmaker !== "nesine" ||
+        (item.marketType !== undefined && !validCode(item.marketType)) ||
+        (item.marketSubType !== undefined && !validCode(item.marketSubType)) ||
+        (item.variantType !== undefined && !validCode(item.variantType))) {
       blocked.push({ index, reason: "malformed_or_non_nesine_code_mapping" }); return;
     }
     if (review.status !== "approved" || review.reviewerConfirmed !== true) {
