@@ -22,6 +22,8 @@ type Fixture = {
 };
 
 type FixturesResponse = { fixtures: Fixture[] };
+type HistoricalRecord = { matchId: string; competition: string; kickoff: string; homeTeam: string; awayTeam: string; homeGoals: number; awayGoals: number; homeFirstHalfGoals?: number; awayFirstHalfGoals?: number; homeXg?: number; awayXg?: number };
+type ArchiveResponse = { total: number; offset: number; limit: number; competitions: string[]; summary: { matches: number; competitions: number; firstRecord: string | null; lastRecord: string | null }; records: HistoricalRecord[]; availableFields: string[] };
 type MainTab = "status" | "predictions" | "coupons" | "archive";
 type AnalysisResponse = {
   statistics: {
@@ -123,6 +125,12 @@ export default function App() {
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
   const [analysing, setAnalysing] = useState(false);
   const [activeTab, setActiveTab] = useState<MainTab>("predictions");
+  const [archive, setArchive] = useState<ArchiveResponse | null>(null);
+  const [archiveQuery, setArchiveQuery] = useState("");
+  const [archiveCompetition, setArchiveCompetition] = useState("");
+  const [archiveOffset, setArchiveOffset] = useState(0);
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
 
   const apiConfigured = apiBase.length > 0 && Boolean(sessionToken);
   useEffect(() => {
@@ -261,6 +269,24 @@ export default function App() {
       setAnalysing(false);
     }
   }, [apiConfigured, analysing, apiBase, apiHeaders]);
+
+  const loadArchive = useCallback(async (offset = 0) => {
+    if (!apiConfigured) return;
+    setArchiveLoading(true); setArchiveError(null);
+    try {
+      const params = new URLSearchParams({ limit: "50", offset: String(offset) });
+      if (archiveQuery.trim()) params.set("q", archiveQuery.trim());
+      if (archiveCompetition) params.set("competition", archiveCompetition);
+      const response = await fetch(apiBase + "/api/archive?" + params.toString(), { headers: apiHeaders });
+      if (!response.ok) throw new Error(await readError(response));
+      const payload = await response.json() as ArchiveResponse;
+      if (!Array.isArray(payload.records) || typeof payload.total !== "number") throw new Error("Arşiv servisi geçersiz yanıt verdi.");
+      setArchive(payload); setArchiveOffset(offset);
+    } catch (cause) { setArchiveError(cause instanceof Error ? cause.message : "Veri havuzu yüklenemedi."); }
+    finally { setArchiveLoading(false); }
+  }, [apiConfigured, apiBase, apiHeaders, archiveQuery, archiveCompetition]);
+
+  useEffect(() => { if (apiConfigured && activeTab === "archive") void loadArchive(0); }, [apiConfigured, activeTab, loadArchive]);
 
   const selectedKickoff = useMemo(
     () => selected ? localKickoff(selected.kickoff) : "",
