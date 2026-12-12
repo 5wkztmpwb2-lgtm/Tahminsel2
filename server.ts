@@ -41,6 +41,7 @@ const runtime = createTahminselRuntime({
   // Read only the selected fixture's competition from the mounted JSONL archive.
   // Missing archive returns no history; malformed rows are rejected by the store.
   loadHistoricalMatches: fixture => historicalStore.loadCompetitionMatches(fixture),
+  loadHistoricalArchive: () => historicalStore.loadAllMatches(),
 });
 
 const pairingAttempts = new Map<string, { count: number; resetAt: number }>();
