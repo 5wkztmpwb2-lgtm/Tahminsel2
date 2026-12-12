@@ -126,7 +126,7 @@ export function normalizeNesineRawMarketCodes(
     if (!market || !validCode(market.marketTypeId) || !Array.isArray(market.outcomes)) {
       rejected.push({ marketIndex, outcomeIndex: -1, reason: "malformed_raw_market" }); return;
     }
-    market.outcomes.forEach((outcome, outcomeIndex) => {
+    market.outcomes.forEach((outcome: NesineRawMarketSnapshot["outcomes"][number], outcomeIndex: number) => {
       if (!outcome || !validCode(outcome.selectionCode) || !outcome.available ||
           typeof outcome.decimalOdds !== "number" || !Number.isFinite(outcome.decimalOdds) || outcome.decimalOdds <= 1) {
         rejected.push({ marketIndex, outcomeIndex, reason: "unavailable_or_invalid_raw_outcome" }); return;
