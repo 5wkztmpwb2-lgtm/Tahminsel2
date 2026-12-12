@@ -357,12 +357,34 @@ export default function App() {
         </View>
       ) : activeTab === "archive" ? (
         <View style={styles.content}>
-          <Text style={styles.sectionEyebrow}>TAMAMLANAN MAÇLAR</Text>
-          <Text style={styles.sectionTitle}>Veri Havuzu</Text>
-          <View style={[styles.empty, { marginTop: 18 }]}>
-            <Text style={styles.emptyTitle}>Arşiv kaydı bekleniyor</Text>
-            <Text style={styles.muted}>Bu ekranda yalnızca doğrulanmış tamamlanmış maçlar ve mevcut oran verileri gösterilecek. Henüz uygulamaya bağlı arşiv uç noktası bulunmadığı için sahte kayıt gösterilmiyor.</Text>
+          <View style={styles.sectionHeader}>
+            <View><Text style={styles.sectionEyebrow}>TAMAMLANMIŞ VE DOĞRULANMIŞ KAYITLAR</Text><Text style={styles.sectionTitle}>Veri Havuzu</Text></View>
+            <Pressable onPress={() => void loadArchive(0)} disabled={archiveLoading} style={styles.refresh}><Text style={styles.refreshText}>{archiveLoading ? "YÜKLENİYOR…" : "YENİLE"}</Text></Pressable>
           </View>
+          <Text style={styles.helper}>{archive ? String(archive.total) + " eşleşen kayıt · " + String(archive.summary.competitions) + " lig" : "Sunucudaki doğrulanmış arşiv okunuyor"}</Text>
+          <TextInput value={archiveQuery} onChangeText={setArchiveQuery} placeholder="Takım, lig veya maç ID ara" placeholderTextColor="#61796b" style={styles.pairInput} autoCapitalize="none" />
+          <TextInput value={archiveCompetition} onChangeText={setArchiveCompetition} placeholder="Lig filtresi (boş = tüm ligler)" placeholderTextColor="#61796b" style={[styles.pairInput, { marginTop: 0 }]} />
+          <Pressable onPress={() => void loadArchive(0)} style={[styles.refresh, { alignSelf: "flex-start", marginBottom: 12 }]}><Text style={styles.refreshText}>FİLTRELE</Text></Pressable>
+          {archiveError ? <Text style={styles.error}>{archiveError}</Text> : null}
+          {archiveLoading && !archive ? <View style={styles.center}><ActivityIndicator color="#8de0ae" size="large" /></View> : archive?.records.length ? (
+            <FlatList data={archive.records} keyExtractor={item => item.matchId} contentContainerStyle={styles.list}
+              renderItem={({ item }) => <View style={styles.matchCard}>
+                <View style={styles.matchMeta}><Text style={styles.league}>{item.competition}</Text><Text style={styles.time}>{localKickoff(item.kickoff)}</Text></View>
+                <View style={styles.statusRow}><Text style={styles.team}>{item.homeTeam}</Text><Text style={styles.value}>{item.homeGoals}</Text></View>
+                <View style={styles.statusRow}><Text style={styles.team}>{item.awayTeam}</Text><Text style={styles.value}>{item.awayGoals}</Text></View>
+                <View style={styles.divider} />
+                <Text style={styles.small}>İlk yarı: {item.homeFirstHalfGoals === undefined || item.awayFirstHalfGoals === undefined ? "Kayıt yok" : String(item.homeFirstHalfGoals) + " - " + String(item.awayFirstHalfGoals)}</Text>
+                <Text style={styles.small}>xG: {item.homeXg === undefined || item.awayXg === undefined ? "Kayıt yok" : item.homeXg.toFixed(2) + " - " + item.awayXg.toFixed(2)}</Text>
+                <Text style={styles.small}>Arşiv ID: {item.matchId}</Text>
+              </View>}
+              ListFooterComponent={<View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 14 }}>
+                <Pressable disabled={archiveOffset === 0 || archiveLoading} onPress={() => void loadArchive(Math.max(0, archiveOffset - 50))} style={styles.refresh}><Text style={styles.refreshText}>ÖNCEKİ</Text></Pressable>
+                <Text style={styles.small}>{archiveOffset + 1}–{Math.min(archiveOffset + archive.records.length, archive.total)} / {archive.total}</Text>
+                <Pressable disabled={archiveOffset + 50 >= archive.total || archiveLoading} onPress={() => void loadArchive(archiveOffset + 50)} style={styles.refresh}><Text style={styles.refreshText}>SONRAKİ</Text></Pressable>
+              </View>}
+            />
+          ) : <View style={styles.empty}><Text style={styles.emptyTitle}>{archive ? "Bu filtrede kayıt yok" : "Arşiv bağlantısı bekleniyor"}</Text><Text style={styles.muted}>{archive ? "Seçtiğin takım veya lig için doğrulanmış tamamlanmış maç bulunamadı." : "Sunucu arşiv servisine henüz yanıt vermedi. Sahte maç gösterilmiyor."}</Text></View>}
+          <Text style={styles.small}>Arşiv yalnızca kayıtlı tamamlanmış maç verilerini okur. Mevcut kayıt şeması skor, ilk yarı ve xG alanlarını destekler; arşivde bulunmayan oran geçmişi gösterilmez.</Text>
         </View>
       ) : selected ? (
         <View style={styles.detail}>
