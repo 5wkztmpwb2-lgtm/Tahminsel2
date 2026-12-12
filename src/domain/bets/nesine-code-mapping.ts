@@ -4,13 +4,13 @@ import type { NesineMarketQuote } from "../analysis/market-readiness.js";
 import { validateProductionMapping } from "./validation.js";
 
 export interface NesineCodeMapping {
-  marketTypeId: number;
+  marketTypeId: string | number;
   selectionCode: string | number;
   /** Exact provider SOV value, when the code's meaning depends on it. */
-  sourceOverUnderValue?: number;
-  marketType?: number;
-  marketSubType?: number;
-  variantType?: number;
+  sourceOverUnderValue?: string | number;
+  marketType?: string | number;
+  marketSubType?: string | number;
+  variantType?: string | number;
   mapping: SourceMarketLabel;
   /** Explicitly reviewed interpretation of SOV; never inferred from the raw field. */
   line?: number;
@@ -59,7 +59,7 @@ export function buildApprovedNesineCodeMappings(
   }
   records.forEach((review, index) => {
     const item = review?.record;
-    if (!review || !item || !Number.isSafeInteger(item.marketTypeId) || item.marketTypeId < 0 ||
+    if (!review || !item || !validCode(item.marketTypeId) ||
         !validCode(item.selectionCode) || !item.mapping || item.mapping.bookmaker !== "nesine") {
       blocked.push({ index, reason: "malformed_or_non_nesine_code_mapping" }); return;
     }
@@ -70,7 +70,7 @@ export function buildApprovedNesineCodeMappings(
       blocked.push({ index, reason: "code_mapping_review_timestamp_invalid" }); return;
     }
     if (item.sourceOverUnderValue !== undefined &&
-        (typeof item.sourceOverUnderValue !== "number" || !Number.isFinite(item.sourceOverUnderValue))) {
+        !validCode(item.sourceOverUnderValue)) {
       blocked.push({ index, reason: "invalid_source_over_under_value" }); return;
     }
     const mapping: SourceMarketLabel = {
@@ -99,11 +99,11 @@ export function buildApprovedNesineCodeMappings(
   return { approved, blocked };
 }
 function matches(record: NesineCodeMapping, market: NesineRawMarketSnapshot): boolean {
-  return record.marketTypeId === market.marketTypeId &&
-    (record.marketType === undefined || record.marketType === market.marketType) &&
-    (record.marketSubType === undefined || record.marketSubType === market.marketSubType) &&
-    (record.variantType === undefined || record.variantType === market.variantType) &&
-    (record.sourceOverUnderValue === undefined || record.sourceOverUnderValue === market.sourceOverUnderValue);
+  return String(record.marketTypeId) === String(market.marketTypeId) &&
+    (record.marketType === undefined || String(record.marketType) === String(market.marketType)) &&
+    (record.marketSubType === undefined || String(record.marketSubType) === String(market.marketSubType)) &&
+    (record.variantType === undefined || String(record.variantType) === String(market.variantType)) &&
+    (record.sourceOverUnderValue === undefined || String(record.sourceOverUnderValue) === String(market.sourceOverUnderValue));
 }
 /** Converts only explicitly approved code pairs to canonical quotes; raw codes are never guessed. */
 export function normalizeNesineRawMarketCodes(
