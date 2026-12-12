@@ -114,6 +114,14 @@ export function createMackolikPublicMatchSource(
       .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
   }
 
+  function statisticsSlug(homeTeam: string, awayTeam: string): string {
+    const slugPart = (value: string) => value.normalize("NFKD")
+      .replace(/[\\u0300-\\u036f]/g, "")
+      .toLocaleLowerCase("tr-TR").replace(/ı/g, "i")
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return slugPart(homeTeam) + "-vs-" + slugPart(awayTeam);
+  }
+
   function trDate(value: string): string {
     const timestamp = Date.parse(value);
     if (!Number.isFinite(timestamp)) throw new Error("Nesine maçının başlama tarihi geçersiz.");
@@ -247,7 +255,8 @@ export function createMackolikPublicMatchSource(
         // optional session cookie is obtained from the public results page;
         // no login, token, or access-control bypass is attempted.
         await ensurePublicSession();
-        const url = MACKOLIK_BASE_URL + "/mac/mac/istatistik/" + encodeURIComponent(matchId);
+        const slug = statisticsSlug(selected.fixture.homeTeam, selected.fixture.awayTeam);
+        const url = MACKOLIK_BASE_URL + "/mac/" + slug + "/istatistik/" + encodeURIComponent(matchId);
         const response = await fetchImpl(url, {
           headers: {
             Accept: "text/html,application/xhtml+xml",
