@@ -279,7 +279,7 @@ export default function App() {
   }, [fixtures]);
   const stats = analysis?.statistics.statistics ?? [];
   const menu = ([["predictions", "Maçlar", "▦"], ["status", "Sistem", "⚙"], ["coupons", "Kuponlar", "▤"], ["archive", "Veri Havuzu", "▥"]] as const);
-  const logo = <View style={styles.brandRow}><View style={styles.logoMark}><Text style={styles.logoBall}>⬡</Text><Text style={styles.logoDot}>●</Text></View><View><Text style={styles.brand}>TAHMİNSEL</Text><Text style={styles.subtitle}>Football Intelligence</Text></View></View>;
+  const logo = <View style={styles.brandRow}><View style={styles.logoMark}><Text style={styles.logoBall}>⚽</Text><Text style={styles.logoDot}>●</Text></View><View><Text style={styles.brand}>TAHMİNSEL</Text><Text style={styles.subtitle}>Football Intelligence</Text></View></View>;
   const matchList = (
     <View style={styles.panel}>
       <View style={styles.panelHeadingRow}><View><Text style={styles.panelTitle}>Maçlar</Text><Text style={styles.muted}>Bahis seçeneği bulunan tüm maçlar.</Text></View><Pressable onPress={() => void loadFixtures(true)} style={styles.iconButton}><Text style={styles.iconButtonText}>↻</Text></Pressable></View>
