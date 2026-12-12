@@ -33,6 +33,19 @@ describe("Tahminsel2 Nesine pipeline review gate", () => {
   expect(result.normalization.rejected).toHaveLength(1);
  });
 
+ it("keeps live raw provider codes blocked when no code mappings have been reviewed", () => {
+  const result = processTahminsel2NesineRawMarkets(context, [{
+   marketTypeId: 20,
+   outcomes: [
+    { selectionCode: 1, decimalOdds: 1.91, available: true },
+    { selectionCode: 2, decimalOdds: 3.2, available: true },
+   ],
+  }], []);
+  expect(result.normalization.accepted).toHaveLength(0);
+  expect(result.normalization.rejected).toHaveLength(2);
+  expect(result.predictionEligibleOutcomes).toEqual([]);
+ });
+
  it("rejects rows with no approved mapping records", () => {
   const result = processTahminsel2NesineMarkets(context, [{
    bookmaker: "nesine", marketName: "Unknown", selectionName: "1", decimalOdds: 1.91, available: true,
