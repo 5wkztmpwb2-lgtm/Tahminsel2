@@ -377,7 +377,7 @@ export default function App() {
                   ["Gol ve maç sonucu", analysis.expertBots.goalsAndResult],
                   ["Maç istatistikleri", analysis.expertBots.matchStatistics],
                   ["Takım performansı", analysis.expertBots.teamPerformance],
-                ].map(([label, bot]) => (
+                ] as const).map(([label, bot]) => (
                   <View key={String(label)} style={styles.statusRow}>
                     <Text style={styles.muted}>{String(label)}</Text>
                     <Text style={bot.status === "ready" ? styles.good : styles.unavailable}>{bot.status === "ready" ? "HAZIR" : bot.status === "partial" ? "KISMİ" : "VERİ BEKLİYOR"}</Text>
