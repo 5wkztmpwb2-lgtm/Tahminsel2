@@ -61,11 +61,14 @@ function validSystem(system: UserCouponSystem, available: number): boolean {
     system.selectionCount <= 10 && system.selectionCount <= available &&
     (system.combinationSizes === undefined ||
       (system.combinationSizes.length > 0 &&
+       new Set(system.combinationSizes).size === system.combinationSizes.length &&
        system.combinationSizes.every(size => Number.isInteger(size) && size >= 1 && size <= system.selectionCount)));
 }
 
 /**
  * Generates only the system definition explicitly supplied by the user.
+ * A match can contribute at most one leg, so a 10-match system always means
+ * 10 distinct fixtures rather than 10 market rows from fewer matches.
  * No preset 2/3/4 system is created or selected by this engine.
  */
 export function createSystemCoupons(
@@ -77,13 +80,14 @@ export function createSystemCoupons(
     throw new Error("invalid_coupon_generation_context");
   }
   const maxMatches = Math.min(10, Math.max(1, Math.floor(options.maxMatches ?? 10)));
-  const unique = new Map<string, VerifiedCouponOutcome>();
+  const uniqueFixtures = new Map<string, VerifiedCouponOutcome>();
   for (const item of outcomes) {
     if (!validOutcome(item, now)) continue;
-    const key = item.fixtureId + ":" + item.marketId + ":" + item.selectionId;
-    if (!unique.has(key)) unique.set(key, item);
+    // Keep the first verified eligible market for each fixture; never count
+    // multiple markets from one match as separate coupon selections.
+    if (!uniqueFixtures.has(item.fixtureId)) uniqueFixtures.set(item.fixtureId, item);
   }
-  const eligible = [...unique.values()]
+  const eligible = [...uniqueFixtures.values()]
     .sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff))
     .slice(0, maxMatches);
   const coupons: SystemCoupon[] = [];
