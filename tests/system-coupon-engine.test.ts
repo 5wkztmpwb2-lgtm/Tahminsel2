@@ -13,31 +13,36 @@ function outcome(index: number, overrides: Partial<VerifiedCouponOutcome> = {}):
 }
 const context = { now, createdAt: now.toISOString(), idPrefix: "daily-2026-12-12" };
 
-describe("system coupon engine", () => {
-  it("creates 2, 3 and 4 systems only from verified eligible outcomes", () => {
-    const coupons = createSystemCoupons([outcome(0), outcome(1), outcome(2), outcome(3), outcome(4)], context);
-    expect(coupons.map(c => c.systemSize)).toEqual([2, 3, 4]);
-    expect(coupons[2].legs).toHaveLength(4);
-    expect(coupons[0].combinedOdds).toBeCloseTo(3.24);
+describe("user-defined system coupon engine", () => {
+  it("creates only the system structure explicitly supplied by the user", () => {
+    const systems = [{ name: "My chosen structure", selectionCount: 5, combinationSizes: [2, 4] }];
+    const coupons = createSystemCoupons(Array.from({ length: 6 }, (_, i) => outcome(i)), { ...context, systems });
+    expect(coupons).toHaveLength(1);
+    expect(coupons[0].system).toEqual(systems[0]);
+    expect(coupons[0].legs).toHaveLength(5);
+  });
+  it("does not invent a default system when the user has not selected one", () => {
+    expect(createSystemCoupons([outcome(0), outcome(1), outcome(2), outcome(3)], { ...context, systems: [] })).toEqual([]);
   });
   it("rejects unsupported, unverified, incomplete and invalid odds", () => {
+    const systems = [{ name: "User system", selectionCount: 2 }];
     const coupons = createSystemCoupons([
       outcome(0, { verified: false as true }),
       outcome(1, { marketClass: "six_plus_goals", evidenceComplete: false as true }),
       outcome(2, { marketClass: "half_time_full_time", decimalOdds: 1 }),
       outcome(3, { marketClass: "both_halves_btts_yes" }),
-    ], context);
+    ], { ...context, systems });
     expect(coupons).toHaveLength(0);
   });
   it("caps at ten fixtures and deduplicates identical outcomes", () => {
     const rows = Array.from({ length: 12 }, (_, i) => outcome(i));
     rows.push(outcome(0));
-    const coupons = createSystemCoupons(rows, context);
-    expect(coupons[2].legs).toHaveLength(4);
-    expect(coupons[2].legs.every(leg => Number(leg.fixtureId.split("-")[1]) < 10)).toBe(true);
+    const coupons = createSystemCoupons(rows, { ...context, systems: [{ name: "Ten picks", selectionCount: 10 }] });
+    expect(coupons[0].legs).toHaveLength(10);
+    expect(coupons[0].legs.every(leg => Number(leg.fixtureId.split("-")[1]) < 10)).toBe(true);
   });
   it("settles using payout minus stake, not correct-leg count", () => {
-    const coupon = createSystemCoupons([outcome(0), outcome(1)], context)[0];
+    const coupon = createSystemCoupons([outcome(0), outcome(1)], { ...context, systems: [{ name: "Two selected", selectionCount: 2 }] })[0];
     expect(settleSystemCoupon(coupon, { stake: 100, payout: 75 }).profitLoss).toBe(-25);
     expect(settleSystemCoupon(coupon, { stake: 100, payout: 250 }).profitLoss).toBe(150);
   });
