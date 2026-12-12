@@ -327,7 +327,7 @@ export default function App() {
             <Text style={styles.emptyTitle}>Henüz doğrulanmış kupon yok</Text>
             <Text style={styles.muted}>Kuponlar yalnızca doğrulanmış İki Yarı KG Var, İY/MS ve 6+ gol seçimlerinden üretilecek. Eksik market veya kanıt varsa kupon oluşturulmaz.</Text>
           </View>
-          <Text style={styles.small}>Sistem türleri: 2’li · 3’lü · 4’lü. Kupon performansı gerçek ödeme / tutar üzerinden hesaplanır.</Text>
+          <Text style={styles.small}>Sistem yapısını sen belirlersin. Önceden tanımlı 2’li, 3’lü veya 4’lü dayatması yoktur. Kupon performansı gerçek ödeme / tutar üzerinden hesaplanır.</Text>
         </View>
       ) : activeTab === "archive" ? (
         <View style={styles.content}>
