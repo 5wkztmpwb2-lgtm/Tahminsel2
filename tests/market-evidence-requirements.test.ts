@@ -10,6 +10,11 @@ describe("explicit historical market requirements",()=>{
   expect(rows[0]?.marketId).toBe("total-goals-over-under");
   expect(rows[0]?.historical).toContain("full_time_goals");
  });
+ it("declares first-half scoreline probabilities against first-half goal evidence",()=>{
+  expect(getHistoricalGoalMarketRequirements(["first-half-score"])).toEqual([{
+   marketId:"first-half-score",historical:["first_half_goals"],mackolikStatisticKeys:[]
+  }]);
+ });
  it("does not invent Maçkolik stat keys for statistical markets",()=>{
   expect(getHistoricalGoalMarketRequirements(["total-shots-over-under","team-possession"])).toEqual([]);
  });
