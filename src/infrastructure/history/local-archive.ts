@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import type { HistoricalTeamMatch } from "../domain/analysis/historical-profile.js";
+import type { HistoricalTeamMatch } from "../../domain/analysis/historical-profile.js";
 
 const DB_NAME = "tahminsel-data-pool.db";
 const WEB_KEY = "tahminsel_data_pool_v1";
