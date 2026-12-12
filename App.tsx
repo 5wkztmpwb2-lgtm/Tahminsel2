@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Platform, TextInput } from "react-native";
 import * as SecureStore from "expo-secure-store";
-import { exportLocalArchive, importLocalArchive, listLocalArchive, parseArchiveImport } from "./src/infrastructure/history/local-archive.js";
+import { exportLocalArchive, importLocalArchive, listLocalArchive, parseArchiveImport } from "./src/infrastructure/history/local-archive";
 import type { HistoricalTeamMatch } from "./src/domain/analysis/historical-profile.js";
 import {
   ActivityIndicator,
