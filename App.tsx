@@ -310,7 +310,7 @@ export default function App() {
                 ["Gol ve maç sonucu",analysis.expertBots.goalsAndResult],
                 ["Maç istatistikleri",analysis.expertBots.matchStatistics],
                 ["Takım performansı",analysis.expertBots.teamPerformance],
-              ].map(([label,bot])=><View key={String(label)} style={styles.botRow}><Text style={styles.botName}>{String(label)}</Text><Text style={bot.status==="ready"?styles.good:styles.unavailable}>{bot.status==="ready"?"HAZIR":bot.status==="partial"?"KISMİ":"VERİ BEKLİYOR"}</Text><Text style={styles.small}>{bot.reason}</Text></View>)}
+              ] as const).map(([label,bot])=><View key={String(label)} style={styles.botRow}><Text style={styles.botName}>{String(label)}</Text><Text style={bot.status==="ready"?styles.good:styles.unavailable}>{bot.status==="ready"?"HAZIR":bot.status==="partial"?"KISMİ":"VERİ BEKLİYOR"}</Text><Text style={styles.small}>{bot.reason}</Text></View>)}
             </View>
             <View style={styles.innerCard}><Text style={styles.innerTitle}>Maç Verileri (Özet)</Text>
               <Text style={styles.muted}>Beklenen gol: {analysis.expertBots.goalProbabilities.expectedGoals.total.toFixed(2)}</Text>
@@ -321,7 +321,7 @@ export default function App() {
           </View>
           <View style={styles.statusStrip}><Text style={styles.small}>Maçkolik: {analysis.statistics.status.toUpperCase()} · Maç ID: {analysis.statistics.matchId ?? "Doğrulanmadı"}</Text><Text style={styles.small}>Veri durumu: {analysis.context.status.toUpperCase()}</Text></View>
           <Text style={styles.panelSubTitle}>KANIT DURUMU</Text>
-          {Object.entries(analysis.context.evidence).map(([key,value])=><View key={key} style={styles.statusRow}><Text style={styles.muted}>{({fullTimeGoals:"Maç gol verisi",firstHalfGoals:"İlk yarı gol verisi",secondHalfGoals:"İkinci yarı gol verisi",expectedGoals:"xG verisi",mackolikMatchStatistics:"Maçkolik istatistikleri"} as Record<string,string>)[key] ?? key}</Text><Text style={value?styles.good:styles.unavailable}>{value?"MEVCUT":"YOK"}</Text></View>)}
+          {Object.entries(analysis.context.evidence).map(([key,value])=><View key={key} style={styles.statusRow}><Text style={styles.muted}>{({fullTimeGoals:"Maç gol verisi",firstHalfGoals:"İlk yarı gol verisi",secondHalfGoals:"İkinci yarı gol verisi",expectedGoals:"xG verisi",mackolikMatchStatistics:"Maçkolik istatistikleri"} as Record<string,string>)[key] ?? key}</Text><Text style={Boolean(value)?styles.good:styles.unavailable}>{Boolean(value)?"MEVCUT":"YOK"}</Text></View>)}
         </> : <View style={styles.empty}><Text style={styles.emptyTitle}>Analiz hazır</Text><Text style={styles.muted}>Seçilen maçın analizini görmek için bekleyin.</Text></View>}
       </> : <View style={styles.empty}><Text style={styles.emptyTitle}>Henüz maç seçilmedi</Text><Text style={styles.muted}>Soldaki maç listesinden “Analiz Et” seçeneğine dokun.</Text></View>}
     </View>
