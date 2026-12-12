@@ -329,231 +329,59 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" />
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.brand}>TAHMİNSEL</Text>
-          <Text style={styles.subtitle}>FUTBOL ANALİZ TERMİNALİ</Text>
-        </View>
-        <View style={styles.livePill}>
-          <View style={styles.dot} />
-          <Text style={styles.liveText}>48 SAAT</Text>
-        </View>
-      </View>
-
-      {!sessionToken ? (
-        <View style={styles.content}>
-          <View style={styles.panel}>
-            <Text style={styles.panelTitle}>SUNUCU BAĞLANTISI</Text>
-            <Text style={styles.muted}>Render servisinin https:// ile başlayan adresini girip kaydet.</Text>
-            <TextInput value={apiAddressDraft} onChangeText={value => { setApiAddressDraft(value); setApiAddressSaved(false); }} placeholder="https://tahminsel2-api.onrender.com" placeholderTextColor="#61796b" autoCapitalize="none" autoCorrect={false} keyboardType="url" style={styles.pairInput} />
-            <Pressable onPress={() => void checkApiHealth()} disabled={apiHealth === "checking" || !apiAddressDraft.trim()} style={[styles.pairButton, { marginTop: 10 }]}>
-              <Text style={styles.refreshText}>{apiHealth === "checking" ? "SUNUCU KONTROL EDİLİYOR…" : "API BAĞLANTISINI TEST ET"}</Text>
-            </Pressable>
-            {apiHealth === "ok" ? <Text style={styles.good}>TAHMİNSEL2 API ÇALIŞIYOR</Text> : null}
-            <Pressable onPress={() => void saveApiAddress()} style={styles.pairButton}>
-              <Text style={styles.refreshText}>{apiAddressSaved ? "API ADRESİ KAYITLI · DEĞİŞTİR" : "API ADRESİNİ KAYDET"}</Text>
-            </Pressable>
-            <Text style={[styles.panelTitle, { marginTop: 22 }]}>CİHAZ GÜVENLİ EŞLEŞTİRME</Text>
-            <Text style={styles.muted}>Render üzerinde tanımlanan eşleştirme kodunu gir. Kod saklanmaz; iPhone’da güvenli oturum anahtarı tutulur.</Text>
-            <TextInput value={pairingCode} onChangeText={setPairingCode} placeholder="Eşleştirme kodu" placeholderTextColor="#61796b" autoCapitalize="none" secureTextEntry style={styles.pairInput} />
-            <Pressable onPress={() => void pairDevice()} disabled={pairing || pairingCode.trim().length < 24 || !apiAddressSaved || !apiBase} style={styles.pairButton}>
-              <Text style={styles.refreshText}>{pairing ? "EŞLEŞTİRİLİYOR…" : "CİHAZI EŞLEŞTİR"}</Text>
-            </Pressable>
-            {!apiAddressSaved ? <Text style={styles.error}>Önce geçerli API adresini kaydet.</Text> : null}
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+      <View style={[styles.appShell, wide ? styles.shellWide : null]}>
+        <View style={[styles.sidebar, medium ? styles.sidebarMedium : null, !wide && !medium ? styles.sidebarCompact : null]}>
+          {logo}
+          <View style={[styles.menuList, !wide && !medium ? styles.menuListCompact : null]}>
+            {menu.map(([tab, label, glyph]) => (
+              <Pressable key={tab} onPress={() => { setActiveTab(tab); if (tab !== "predictions") { setSelected(null); setAnalysis(null); } }} style={[styles.menuItem, activeTab === tab && styles.menuItemActive]}>
+                <Text style={styles.menuIcon}>{glyph}</Text>
+                {wide || medium ? <Text style={[styles.menuText, activeTab === tab && styles.menuTextActive]}>{label}</Text> : null}
+              </Pressable>
+            ))}
+          </View>
+          <View style={styles.sidebarBottom}>
+            <View style={styles.activeDot} />
+            {wide || medium ? <Text style={styles.sidebarStatus}>Sistem hazır</Text> : null}
+            <Text style={styles.version}>TAHMİNSEL · 1.0</Text>
           </View>
         </View>
-      ) : activeTab === "status" ? (
-        <View style={styles.content}>
-          <Text style={styles.sectionEyebrow}>SİSTEM KONTROL MERKEZİ</Text>
-          <Text style={styles.sectionTitle}>Sistem Durumu</Text>
-          <View style={[styles.panel, { marginTop: 18 }]}>
-            <Text style={styles.statusRow}>API bağlantısı: {apiHealth === "ok" ? "Kontrol başarılı" : "Cihaz oturumu aktif"}</Text>
-            <Text style={styles.statusRow}>Nesine fikstürü: {fixtures.length} doğrulanmış maç</Text>
-            <Text style={styles.statusRow}>Fikstür penceresi: 48 saat</Text>
-            <Text style={styles.statusRow}>Maçkolik: Yalnızca seçilen maçta sorgulanır</Text>
-            <Text style={styles.statusRow}>BSD kota kullanımı: Kapalı</Text>
-            <Text style={styles.statusRow}>Otomatik Maçkolik taraması: Kapalı</Text>
-          </View>
-          <Pressable onPress={() => void loadFixtures(true)} style={[styles.refresh, { alignSelf: "flex-start", marginTop: 16 }]}><Text style={styles.refreshText}>FİKSTÜRÜ YENİLE</Text></Pressable>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-        </View>
-      ) : activeTab === "coupons" ? (
-        <View style={styles.content}>
-          <Text style={styles.sectionEyebrow}>OTOMATİK SİSTEM KUPONLARI</Text>
-          <Text style={styles.sectionTitle}>Hazır Kuponlar</Text>
-          <View style={[styles.empty, { marginTop: 18 }]}>
-            <Text style={styles.emptyTitle}>Henüz doğrulanmış kupon yok</Text>
-            <Text style={styles.muted}>Kuponlar yalnızca doğrulanmış İki Yarı KG Var, İY/MS ve 6+ gol seçimlerinden üretilecek. Eksik market veya kanıt varsa kupon oluşturulmaz.</Text>
-          </View>
-          <Text style={styles.small}>Sistem yapısını sen belirlersin. Önceden tanımlı 2’li, 3’lü veya 4’lü dayatması yoktur. Kupon performansı gerçek ödeme / tutar üzerinden hesaplanır.</Text>
-        </View>
-      ) : activeTab === "archive" ? (
-        <View style={styles.content}>
-          <Text style={styles.sectionEyebrow}>TAMAMLANAN MAÇLAR</Text>
-          <Text style={styles.sectionTitle}>Veri Havuzu</Text>
-          <View style={[styles.empty, { marginTop: 18 }]}>
-            <Text style={styles.emptyTitle}>Arşiv kaydı bekleniyor</Text>
-            <Text style={styles.muted}>Bu ekranda yalnızca doğrulanmış tamamlanmış maçlar ve mevcut oran verileri gösterilecek. Henüz uygulamaya bağlı arşiv uç noktası bulunmadığı için sahte kayıt gösterilmiyor.</Text>
-          </View>
-        </View>
-      ) : selected ? (
-        <View style={styles.detail}>
-          <Pressable onPress={() => { setSelected(null); setAnalysis(null); setError(null); }} style={styles.back}>
-            <Text style={styles.backText}>‹  MAÇLARA DÖN</Text>
-          </Pressable>
-          <Text style={styles.sectionEyebrow}>{selected.competition}</Text>
-          <Text style={styles.detailTeams}>{selected.homeTeam}</Text>
-          <Text style={styles.vs}>VS</Text>
-          <Text style={styles.detailTeams}>{selected.awayTeam}</Text>
-          <Text style={styles.kickoff}>{selectedKickoff}</Text>
-          <View style={styles.panel}>
-            <Text style={styles.panelTitle}>MAÇKOLİK VERİSİ VE ANALİZ</Text>
-            {analysing ? (
-              <View style={styles.center}>
-                <ActivityIndicator color="#8de0ae" size="large" />
-                <Text style={styles.muted}>Maç kimliği doğrulanıyor, herkese açık istatistik aranıyor…</Text>
-              </View>
-            ) : analysis ? (
-              <>
-                <View style={styles.statusRow}>
-                  <Text style={styles.muted}>Maçkolik bağlantısı</Text>
-                  <Text style={styles.value}>{analysis.statistics.status === "ready" ? "DOĞRULANDI" : analysis.statistics.status === "rejected" && analysis.statistics.reason === "statistics_not_public" ? "MAÇ KİMLİĞİ DOĞRULANDI · İSTATİSTİK YAYINDA DEĞİL" : analysis.statistics.status.toUpperCase()}</Text>
-                </View>
-                {analysis.statistics.reason ? <Text style={styles.small}>Kontrol sonucu: {analysis.statistics.reason}</Text> : null}
-                {analysis.statistics.diagnostics ? (
-                  <View style={{ marginTop: 10 }}>
-                    <Text style={styles.panelSubTitle}>MAÇKOLİK EŞLEŞTİRME TEŞHİSİ</Text>
-                    {[
-                      ["İstenen tarih", analysis.statistics.diagnostics.requestedDate],
-                      ["Akıştaki satır", analysis.statistics.diagnostics.feedRows],
-                      ["Okunabilen maç", analysis.statistics.diagnostics.parsedRows],
-                      ["Ev sahibi adı eşleşen", analysis.statistics.diagnostics.sameHomeTeamRows],
-                      ["Deplasman adı eşleşen", analysis.statistics.diagnostics.sameAwayTeamRows],
-                      ["İki takım (iki yönde)", analysis.statistics.diagnostics.sameTeamsEitherOrderRows],
-                      ["Ev/deplasman sırası tam", analysis.statistics.diagnostics.exactHomeAwayRows],
-                      ["Nesine ligi", analysis.statistics.diagnostics.nesineCompetition ?? "—"],
-                      ["Maçkolik ligi", analysis.statistics.diagnostics.mackolikCompetition ?? "—"],
-                      ["Nesine başlama", analysis.statistics.diagnostics.nesineKickoff ?? "—"],
-                      ["Maçkolik başlama", analysis.statistics.diagnostics.mackolikKickoff ?? "—"],
-                      ["Güvenlik kontrolü", analysis.statistics.diagnostics.verificationReason ?? "—"],
-                      ["Saat farkı (dk)", analysis.statistics.diagnostics.kickoffDifferenceMinutes ?? "—"],
-                    ].map(([label, value]) => (
-                      <View key={String(label)} style={styles.statusRow}>
-                        <Text style={styles.muted}>{String(label)}</Text>
-                        <Text style={styles.value}>{String(value)}</Text>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-                {analysis.statistics.matchId ? (
-                  <View style={styles.statusRow}>
-                    <Text style={styles.muted}>Maçkolik maç ID</Text>
-                    <Text style={styles.value}>{analysis.statistics.matchId}</Text>
-                  </View>
-                ) : null}
-                <View style={styles.divider} />
-                <Text style={styles.panelSubTitle}>KANIT DURUMU</Text>
-                {[
-                  ["Maç gol verisi", analysis.context.evidence.fullTimeGoals],
-                  ["İlk yarı gol verisi", analysis.context.evidence.firstHalfGoals],
-                  ["İkinci yarı gol verisi", analysis.context.evidence.secondHalfGoals],
-                  ["xG verisi", analysis.context.evidence.expectedGoals],
-                  ["Maçkolik istatistikleri", analysis.context.evidence.mackolikMatchStatistics],
-                ].map(([label, ready]) => (
-                  <View key={String(label)} style={styles.statusRow}>
-                    <Text style={styles.muted}>{String(label)}</Text>
-                    <Text style={ready ? styles.good : styles.unavailable}>{ready ? "MEVCUT" : "YOK"}</Text>
-                  </View>
-                ))}
-                <View style={styles.divider} />
-                <Text style={styles.panelSubTitle}>TAHMİN BOTLARI · UZMAN DURUMU</Text>
-                {([
-                  ["Gol ve maç sonucu", analysis.expertBots.goalsAndResult],
-                  ["Maç istatistikleri", analysis.expertBots.matchStatistics],
-                  ["Takım performansı", analysis.expertBots.teamPerformance],
-                ] as const).map(([label, bot]) => (
-                  <View key={String(label)} style={styles.statusRow}>
-                    <Text style={styles.muted}>{String(label)}</Text>
-                    <Text style={bot.status === "ready" ? styles.good : styles.unavailable}>{bot.status === "ready" ? "HAZIR" : bot.status === "partial" ? "KISMİ" : "VERİ BEKLİYOR"}</Text>
-                  </View>
-                ))}
-                <Text style={styles.small}>Gol modeli: {analysis.expertBots.goalProbabilities.status === "ready" ? "Hesaplandı" : "Yeterli doğrulanmış geçmiş veri yok"} · Beklenen gol: {analysis.expertBots.goalProbabilities.expectedGoals.total.toFixed(2)}</Text>
-                <Text style={styles.small}>Piyasaya uygun doğrulanmış seçim: {analysis.expertBots.eligibleMarketOutcomes.length} · Üretilen market tahmini: {analysis.expertBots.marketPredictions.predictions.length}</Text>
-                <Text style={styles.small}>Market tahmini yalnızca oranı ve anlamı doğrulanmış seçimler için açılır.</Text>
-                <View style={styles.divider} />
-                <Text style={styles.muted}>Analiz girdisi: {analysis.context.status.toUpperCase()}</Text>
-                <Text style={styles.small}>{analysis.context.reason}</Text>
-                {analysis.statistics.statistics?.map(stat => (
-                  <View key={stat.period + stat.key} style={styles.statusRow}>
-                    <Text style={styles.muted}>{stat.key}</Text>
-                    <Text style={styles.value}>{stat.value}</Text>
-                  </View>
-                ))}
-              </>
-            ) : (
-              <Text style={styles.muted}>Bu maç için analiz henüz başlatılmadı.</Text>
-            )}
-          </View>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-        </View>
-      ) : (
-        <View style={styles.content}>
-          <View style={styles.sectionHeader}>
+        <ScrollView style={styles.mainScroll} contentContainerStyle={styles.mainContent}>
+          <View style={styles.panelHeadingRow}>
             <View>
-              <Text style={styles.sectionEyebrow}>NESİNE FİKSTÜRÜ</Text>
-              <Text style={styles.sectionTitle}>Yaklaşan Maçlar</Text>
+              <Text style={styles.pageTitle}>{activeTab === "predictions" ? "Futbol Analiz Terminali" : activeTab === "status" ? "Sistem Durumu" : activeTab === "coupons" ? "Hazır Kuponlar" : "Veri Havuzu"}</Text>
+              <Text style={styles.muted}>TAHMİNSEL  /  KANITA DAYALI FUTBOL ANALİZİ</Text>
             </View>
-            <Pressable onPress={() => void loadFixtures(true)} style={styles.refresh}>
-              <Text style={styles.refreshText}>YENİLE</Text>
-            </Pressable>
+            <View style={styles.livePill}><View style={styles.dot} /><Text style={styles.liveText}>48 SAAT</Text></View>
           </View>
-          <Text style={styles.helper}>Yalnızca önümüzdeki 48 saat · Başlama saatine göre sıralı</Text>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          {loading ? (
-            <View style={styles.center}><ActivityIndicator color="#8de0ae" size="large" /></View>
+          {activeTab === "predictions" ? (
+            <View style={[styles.dashboardGrid, wide ? styles.dashboardWide : null]}>
+              <View style={styles.matchesColumn}>{matchList}</View>
+              <View style={styles.analysisColumn}>{analysisPanel}</View>
+            </View>
+          ) : activeTab === "status" ? (
+            <View style={styles.panel}>
+              <Text style={styles.panelTitle}>SİSTEM KONTROL MERKEZİ</Text>
+              <View style={styles.statusRow}><Text style={styles.muted}>API bağlantısı</Text><Text style={styles.value}>{sessionToken ? "Cihaz oturumu aktif" : "Eşleştirme bekleniyor"}</Text></View>
+              <View style={styles.statusRow}><Text style={styles.muted}>Nesine fikstürü</Text><Text style={styles.value}>{fixtures.length} doğrulanmış maç</Text></View>
+              <View style={styles.statusRow}><Text style={styles.muted}>Fikstür penceresi</Text><Text style={styles.value}>48 saat</Text></View>
+              <View style={styles.statusRow}><Text style={styles.muted}>Maçkolik sorgusu</Text><Text style={styles.value}>Yalnızca seçilen maç</Text></View>
+              <View style={styles.statusRow}><Text style={styles.muted}>Otomatik tarama</Text><Text style={styles.value}>Kapalı</Text></View>
+              <Pressable onPress={() => void loadFixtures(true)} style={styles.primaryButton}><Text style={styles.primaryButtonText}>FİKSTÜRÜ YENİLE</Text></Pressable>
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+            </View>
+          ) : activeTab === "coupons" ? (
+            <View style={styles.panel}>
+              <Text style={styles.panelTitle}>SİSTEM KUPONLARI</Text>
+              <View style={styles.empty}><Text style={styles.emptyTitle}>Doğrulanmış kupon bekleniyor</Text><Text style={styles.muted}>Yalnızca market anlamı, oranı ve maç verisi doğrulanan seçimler kupona alınır.</Text></View>
+            </View>
           ) : (
-            <FlatList
-              data={fixtures}
-              keyExtractor={item => item.nesineMatchId}
-              refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadFixtures(true)} tintColor="#8de0ae" />}
-              contentContainerStyle={fixtures.length ? styles.list : styles.emptyList}
-              ListEmptyComponent={
-                <View style={styles.empty}>
-                  <Text style={styles.emptyTitle}>Fikstür bekleniyor</Text>
-                  <Text style={styles.muted}>Sunucu gerçek Nesine fikstürlerini sağladığında maçlar burada görünecek. Örnek veya uydurma maç gösterilmiyor.</Text>
-                </View>
-              }
-              renderItem={({ item }) => (
-                <Pressable onPress={() => void selectFixture(item)} style={({ pressed }) => [styles.matchCard, pressed && styles.pressed]}>
-                  <View style={styles.matchMeta}>
-                    <Text style={styles.league}>{item.competition}</Text>
-                    <Text style={styles.time}>{localKickoff(item.kickoff)}</Text>
-                  </View>
-                  <View style={styles.teams}>
-                    <Text style={styles.team}>{item.homeTeam}</Text>
-                    <Text style={styles.vsSmall}>—</Text>
-                    <Text style={styles.team}>{item.awayTeam}</Text>
-                  </View>
-                  <Text style={styles.openMatch}>MAÇ ANALİZİNİ AÇ  ›</Text>
-                </Pressable>
-              )}
-            />
+            <View style={styles.panel}>
+              <Text style={styles.panelTitle}>TAMAMLANAN MAÇLAR</Text>
+              <View style={styles.empty}><Text style={styles.emptyTitle}>Arşiv bağlantısı bekleniyor</Text><Text style={styles.muted}>Tamamlanan maçlar ve mevcut oran kayıtları burada listelenecek.</Text></View>
+            </View>
           )}
-        </View>
-      )}
-      {sessionToken ? (
-        <View style={styles.tabBar}>
-          {([["status", "SİSTEM"], ["predictions", "TAHMİN BOTU"], ["coupons", "KUPONLAR"], ["archive", "VERİ HAVUZU"]] as const).map(([tab, label]) => (
-            <Pressable key={tab} onPress={() => { setActiveTab(tab); if (tab !== "predictions") { setSelected(null); setAnalysis(null); } }} style={[styles.tabButton, activeTab === tab && styles.tabButtonActive]}>
-              <Text style={[styles.tabLabel, activeTab === tab && styles.tabLabelActive]}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>TAHMİNSEL  ·  KANITA DAYALI ANALİZ</Text>
-        <Text style={styles.footerText}>{apiConfigured ? "SUNUCU ADRESİ TANIMLI" : "SUNUCU BAĞLANTISI BEKLENİYOR"}</Text>
+        </ScrollView>
       </View>
     </SafeAreaView>
   );
