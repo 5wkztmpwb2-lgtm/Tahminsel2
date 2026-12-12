@@ -60,32 +60,35 @@ export function parseMackolikStatisticsHtml(html: string): import("./statistics-
     return known.find(([pattern]) => pattern.test(normalized))?.[1] ??
       (normalized.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "unknown_stat");
   };
-  const tabs = /<li\b[^>]*nav-item=["'](\d+)["'][^>]*>([\s\S]*?)<\/li>/gi;
-  let tab: RegExpExecArray | null;
-  while ((tab = tabs.exec(html)) !== null) {
-    const tabIndex = Number(tab[1]);
-    if (!Number.isInteger(tabIndex) || tabIndex < 0 || tabIndex > 4) continue;
-    const tables = /<table\b[^>]*class=["'][^"']*Opta-Stats-Bars[^"']*["'][^>]*>([\s\S]*?)<\/table>/gi;
-    let table: RegExpExecArray | null;
-    while ((table = tables.exec(tab[2])) !== null) {
-      const rows = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
-      let row: RegExpExecArray | null;
-      let label = "";
-      while ((row = rows.exec(table[1])) !== null) {
-        const heading = row[1].match(/<th\b[^>]*>([\s\S]*?)<\/th>/i);
-        if (heading) {
-          label = textOnly(heading[1]);
-          continue;
-        }
-        if (!label) continue;
-        const cells = [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(cell => cell[1]);
-        if (cells.length !== 3) continue;
-        const key = statKey(label);
-        const home = numericValue(cells[0]);
-        const away = numericValue(cells[2]);
-        if (home !== null) result.set(key + "_home", { key: key + "_home", value: home, period: "match" });
-        if (away !== null) result.set(key + "_away", { key: key + "_away", value: away, period: "match" });
+  // Maçkolik has changed the placement of its statistics tabs over time.
+  // Do not require a specific <li nav-item> wrapper: public pages may render
+  // the same Opta table outside that navigation container.
+  const tables = /<table\\b([^>]*)>([\\s\\S]*?)<\\/table>/gi;
+  let table: RegExpExecArray | null;
+  while ((table = tables.exec(html)) !== null) {
+    const tableMarkup = table[1] + table[2];
+    const isStatisticsTable = /Opta-Stats-Bars|statistic|istatistik|stats/i.test(tableMarkup) ||
+      /<th\\b/i.test(table[2]);
+    if (!isStatisticsTable) continue;
+    const rows = /<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi;
+    let row: RegExpExecArray | null;
+    let label = "";
+    while ((row = rows.exec(table[2])) !== null) {
+      const heading = row[1].match(/<th\\b[^>]*>([\\s\\S]*?)<\\/th>/i);
+      if (heading) {
+        label = textOnly(heading[1]);
+        continue;
       }
+      if (!label) continue;
+      const cells = [...row[1].matchAll(/<td\\b[^>]*>([\\s\\S]*?)<\\/td>/gi)].map(cell => cell[1]);
+      if (cells.length < 2) continue;
+      const key = statKey(label);
+      // Public match pages normally show home, label, away. Some render
+      // only the two team values; both layouts are accepted.
+      const home = numericValue(cells.length >= 3 ? cells[0] : cells[0]);
+      const away = numericValue(cells.length >= 3 ? cells[cells.length - 1] : cells[1]);
+      if (home !== null) result.set(key + "_home", { key: key + "_home", value: home, period: "match" });
+      if (away !== null) result.set(key + "_away", { key: key + "_away", value: away, period: "match" });
     }
   }
   return [...result.values()];
