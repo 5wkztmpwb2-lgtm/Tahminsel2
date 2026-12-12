@@ -9,6 +9,7 @@ export interface TahminselRuntimeOptions {
   authorize: (request: Request) => boolean | Promise<boolean>;
   /** Read existing historical rows; this factory never backfills or mutates storage. */
   loadHistoricalMatches: (fixture: NesineFixture) => Promise<HistoricalTeamMatch[]>;
+  loadHistoricalArchive?: () => Promise<HistoricalTeamMatch[]>;
   historyOptions?: HistoricalProfileOptions;
   codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
   fetchImpl?: typeof fetch;
@@ -36,6 +37,7 @@ export function createTahminselRuntime(options: TahminselRuntimeOptions) {
       now,
     }),
     loadHistoricalMatches: options.loadHistoricalMatches,
+    loadHistoricalArchive: options.loadHistoricalArchive,
     historyOptions: options.historyOptions,
     codeMappingReviews: options.codeMappingReviews,
     now,

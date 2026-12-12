@@ -36,6 +36,7 @@ function makeHandler(overrides: Record<string, unknown> = {}) {
     loadUpcomingFixtures: async () => [fixture],
     createMackolikSource: source,
     loadHistoricalMatches: async () => [],
+    loadHistoricalArchive: async () => [],
     historyOptions: { asOf: now },
     now: () => now,
     ...overrides,
@@ -153,4 +154,25 @@ describe("Tahminsel mobile API router", () => {
     const response = await handler(new Request("https://api.example/api/not-real"));
     expect(response.status).toBe(404);
   });
+  it("serves a searchable, paginated archive without exposing unlisted fields", async () => {
+    const rows = [
+      { status: "completed" as const, matchId: "archive-1", competition: "Premier League", kickoff: "2026-12-10T18:00:00.000Z", homeTeam: "Home FC", awayTeam: "Away FC", homeGoals: 2, awayGoals: 1, homeFirstHalfGoals: 1, awayFirstHalfGoals: 0 },
+      { status: "completed" as const, matchId: "archive-2", competition: "La Liga", kickoff: "2026-12-09T18:00:00.000Z", homeTeam: "Real Example", awayTeam: "Away Example", homeGoals: 0, awayGoals: 0 },
+    ];
+    const handler = makeHandler({ loadHistoricalArchive: async () => rows });
+    const response = await handler(new Request("https://api.example/api/archive?q=home&limit=1&offset=0"));
+    const body = await response.json() as { total: number; competitions: string[]; records: Array<Record<string, unknown>> };
+    expect(response.status).toBe(200);
+    expect(body.total).toBe(1);
+    expect(body.competitions).toEqual(["La Liga", "Premier League"]);
+    expect(body.records[0]).toMatchObject({ matchId: "archive-1", homeGoals: 2, awayGoals: 1 });
+    expect(body.records[0]).not.toHaveProperty("odds");
+  });
+
+  it("rejects invalid archive pagination", async () => {
+    const handler = makeHandler();
+    const response = await handler(new Request("https://api.example/api/archive?limit=500"));
+    expect(response.status).toBe(400);
+  });
+
 });

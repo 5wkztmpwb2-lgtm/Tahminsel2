@@ -50,7 +50,7 @@ export class JsonlHistoricalMatchStore {
     if (!filePath.trim()) throw new Error("history_archive_path_required");
   }
 
-  async loadCompetitionMatches(fixture: Pick<NesineFixture, "competition">): Promise<HistoricalTeamMatch[]> {
+  async loadAllMatches(): Promise<HistoricalTeamMatch[]> {
     let metadata;
     try {
       metadata = await stat(this.filePath);
@@ -69,11 +69,7 @@ export class JsonlHistoricalMatchStore {
       const seen = new Set<string>();
       for (const line of lines) {
         let parsed: unknown;
-        try {
-          parsed = JSON.parse(line);
-        } catch {
-          continue;
-        }
+        try { parsed = JSON.parse(line); } catch { continue; }
         if (!isHistoricalMatch(parsed)) continue;
         const match = parsed as HistoricalTeamMatch;
         if (seen.has(match.matchId)) continue;
@@ -83,7 +79,12 @@ export class JsonlHistoricalMatchStore {
       this.cachedRows = rows;
       this.cachedMtimeMs = metadata.mtimeMs;
     }
+    return [...this.cachedRows];
+  }
+
+  async loadCompetitionMatches(fixture: Pick<NesineFixture, "competition">): Promise<HistoricalTeamMatch[]> {
+    const rows = await this.loadAllMatches();
     const competition = normalize(fixture.competition);
-    return this.cachedRows.filter(row => normalize(row.competition) === competition);
+    return rows.filter(row => normalize(row.competition) === competition);
   }
 }
