@@ -23,7 +23,7 @@ Independent personal football analysis application.
 - `createNesinePublicFixtureSource` maps the public Nesine bulletin's football events, league names, event IDs, and UTC kickoff timestamps; it keeps only upcoming events with at least one available price and caches the bulletin briefly. The endpoint/schema is unofficial and empirically mapped, so live verification is still required.
 - `createTahminselApiHandler` defines both authenticated endpoints, enforces the 48-hour fixture window, filters expired/invalid fixtures, and delegates the selected-match POST to the analysis handler.
 - `createTahminselRuntime` wires the Nesine public feed and request-scoped Maçkolik source into that API. The host server still injects its authenticated-session check and trusted historical-data loader.
-- The host API server and live Nesine fixture provider are not yet deployed or wired in this repository. Storage is injected by the host; this runtime does not require Supabase. Without the configured backend, the app deliberately displays a connection/setup message and no sample fixtures.
+- `server.ts` is the Node host for this runtime. `render.yaml` configures the `tahminsel2-api` Render web service, `/health` health check, Node 22, and generated pairing/session secrets. A successful repository build does not by itself prove that the Render service is deployed or reachable; verify `https://<service>.onrender.com/health` before pairing the iPhone. The runtime does not require Supabase.
 - The public statistics-page URL and HTML structure remain subject to live fixture verification. If the page is unavailable or returns no parseable statistics, the result remains unavailable and the analysis layer must not invent evidence.
 
 ## Run the iPhone app
