@@ -7,3 +7,4 @@ export * from "./tahminsel2-catalog.js";
 export * from "./nesine-adapter.js";
 export * from "./nesine-mapping-review.js";
 export * from "./tahminsel2-nesine-pipeline.js";
+export * from "./nesine-code-mapping.js";
