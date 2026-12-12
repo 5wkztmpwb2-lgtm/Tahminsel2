@@ -36,6 +36,14 @@ describe("market evidence readiness",()=>{
   expect(r.status).toBe("insufficient_data");
   expect(r.missingMackolikStatisticKeys).toEqual(["shots_on_target"]);
  });
+ it("rejects European half lines outside the product's four approved goal lines even without an allowlist",()=>{
+  for(const line of [4.5,5.5,6.5]){
+   expect(evaluateMarketReadiness(context,[market],req,[{...quote,line}])[0]?.status).toBe("unavailable");
+  }
+  for(const line of [0.5,1.5,2.5,3.5]){
+   expect(evaluateMarketReadiness(context,[market],req,[{...quote,line}])[0]?.status).toBe("ready");
+  }
+ });
  it("rejects quarter lines and requires a line for European half-line markets",()=>{
   expect(evaluateMarketReadiness(context,[market],req,[{...quote,line:2.25}])[0]?.status).toBe("unavailable");
   expect(evaluateMarketReadiness(context,[market],req,[{...quote,line:undefined}])[0]?.status).toBe("unavailable");
