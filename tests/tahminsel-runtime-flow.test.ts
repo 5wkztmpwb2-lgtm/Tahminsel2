@@ -114,7 +114,7 @@ describe("Tahminsel runtime selected-match flow", () => {
       { key: "shots_away", value: 8, period: "match" },
     ]);
     expect(analysis.context.evidence.mackolikMatchStatistics).toBe(true);
-    expect(requested.filter(url => url.includes("/mac/home-vs-away/istatistik/"))).toEqual([
+    expect(requested.filter(url => url.includes("/mac/home-fc-vs-away-fc/istatistik/"))).toEqual([
       "https://www.mackolik.com/mac/home-fc-vs-away-fc/istatistik/mackolik-9001",
     ]);
   });
