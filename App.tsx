@@ -6,11 +6,13 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
+  ScrollView,
   SafeAreaView,
   StatusBar,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 
 type Fixture = {
@@ -267,6 +269,63 @@ export default function App() {
     [selected],
   );
 
+  const { width } = useWindowDimensions();
+  const wide = width >= 900;
+  const medium = width >= 620 && width < 900;
+  const groupedFixtures = useMemo(() => {
+    const groups = new Map<string, Fixture[]>();
+    fixtures.forEach(item => groups.set(item.competition, [...(groups.get(item.competition) ?? []), item]));
+    return Array.from(groups.entries());
+  }, [fixtures]);
+  const stats = analysis?.statistics.statistics ?? [];
+  const menu = ([["predictions", "Maçlar", "▦"], ["status", "Sistem", "⚙"], ["coupons", "Kuponlar", "▤"], ["archive", "Veri Havuzu", "▥"]] as const);
+  const logo = <View style={styles.brandRow}><View style={styles.logoMark}><Text style={styles.logoBall}>⬡</Text><Text style={styles.logoDot}>●</Text></View><View><Text style={styles.brand}>TAHMİNSEL</Text><Text style={styles.subtitle}>Football Intelligence</Text></View></View>;
+  const matchList = (
+    <View style={styles.panel}>
+      <View style={styles.panelHeadingRow}><View><Text style={styles.panelTitle}>Maçlar</Text><Text style={styles.muted}>Bahis seçeneği bulunan tüm maçlar.</Text></View><Pressable onPress={() => void loadFixtures(true)} style={styles.iconButton}><Text style={styles.iconButtonText}>↻</Text></Pressable></View>
+      <View style={styles.filterRow}><Text style={styles.filterActive}>Tümü</Text><Text style={styles.filter}>Bugün</Text><Text style={styles.filter}>Yarın</Text><Text style={styles.filter}>48 Saat</Text><Text style={styles.filterIcon}>⌕</Text><Text style={styles.filterIcon}>▽</Text></View>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {loading ? <View style={styles.center}><ActivityIndicator color="#20e58b" size="large" /></View> : groupedFixtures.length ? groupedFixtures.map(([league, rows]) => (
+        <View key={league} style={styles.leagueGroup}>
+          <View style={styles.leagueHeader}><Text style={styles.leagueChevron}>⌄</Text><Text style={styles.league}>{league}</Text><Text style={styles.leagueCount}>({rows.length})</Text></View>
+          {rows.map(item => <Pressable key={item.nesineMatchId} onPress={() => void selectFixture(item)} style={[styles.fixtureRow, selected?.nesineMatchId===item.nesineMatchId && styles.fixtureSelected]}>
+            <Text style={styles.fixtureTime}>{new Intl.DateTimeFormat("tr-TR",{hour:"2-digit",minute:"2-digit"}).format(new Date(item.kickoff))}</Text>
+            <View style={styles.fixtureTeams}><Text style={styles.fixtureTeam}>{item.homeTeam}</Text><Text style={styles.fixtureTeam}>{item.awayTeam}</Text></View>
+            <Text style={styles.analyzeButton}>{selected?.nesineMatchId===item.nesineMatchId && analysing ? "Analiz…" : "Analiz Et  ›"}</Text>
+          </Pressable>)}
+        </View>
+      )) : <View style={styles.empty}><Text style={styles.emptyTitle}>Fikstür bekleniyor</Text><Text style={styles.muted}>Doğrulanmış Nesine maçları burada, başlama saatine göre listelenir.</Text></View>}
+    </View>
+  );
+  const analysisPanel = (
+    <View style={styles.panel}>
+      <View style={styles.panelHeadingRow}><View><Text style={styles.panelTitle}>Maç Analizi</Text><Text style={styles.muted}>{selected ? selected.competition+" · "+selectedKickoff : "Analiz etmek için bir maç seç."}</Text></View>{selected ? <Pressable onPress={() => {setSelected(null);setAnalysis(null);}} style={styles.iconButton}><Text style={styles.iconButtonText}>×</Text></Pressable> : null}</View>
+      {selected ? <>
+        <View style={styles.fixtureHero}><Text style={styles.heroTeam}>{selected.homeTeam}</Text><Text style={styles.heroVs}>VS</Text><Text style={styles.heroTeam}>{selected.awayTeam}</Text></View>
+        {analysing ? <View style={styles.center}><ActivityIndicator color="#20e58b" size="large"/><Text style={styles.muted}>Maç kimliği doğrulanıyor, istatistikler aranıyor…</Text></View> : analysis ? <>
+          <View style={styles.insight}><Text style={styles.insightTitle}>ⓘ  Tahminsel'in Maç Yorumu</Text><Text style={styles.muted}>{analysis.context.reason}</Text></View>
+          <View style={styles.twoCards}>
+            <View style={styles.innerCard}><Text style={styles.innerTitle}>Botun Tercihleri</Text>
+              {[
+                ["Gol ve maç sonucu",analysis.expertBots.goalsAndResult],
+                ["Maç istatistikleri",analysis.expertBots.matchStatistics],
+                ["Takım performansı",analysis.expertBots.teamPerformance],
+              ].map(([label,bot])=><View key={String(label)} style={styles.botRow}><Text style={styles.botName}>{String(label)}</Text><Text style={bot.status==="ready"?styles.good:styles.unavailable}>{bot.status==="ready"?"HAZIR":bot.status==="partial"?"KISMİ":"VERİ BEKLİYOR"}</Text><Text style={styles.small}>{bot.reason}</Text></View>)}
+            </View>
+            <View style={styles.innerCard}><Text style={styles.innerTitle}>Maç Verileri (Özet)</Text>
+              <Text style={styles.muted}>Beklenen gol: {analysis.expertBots.goalProbabilities.expectedGoals.total.toFixed(2)}</Text>
+              <Text style={styles.muted}>Doğrulanmış market: {analysis.expertBots.eligibleMarketOutcomes.length}</Text>
+              <Text style={styles.muted}>Üretilen tahmin: {analysis.expertBots.marketPredictions.predictions.length}</Text>
+              {stats.map(stat=><View key={stat.period+stat.key} style={styles.statusRow}><Text style={styles.muted}>{stat.key}</Text><Text style={styles.value}>{stat.value}</Text></View>)}
+            </View>
+          </View>
+          <View style={styles.statusStrip}><Text style={styles.small}>Maçkolik: {analysis.statistics.status.toUpperCase()} · Maç ID: {analysis.statistics.matchId ?? "Doğrulanmadı"}</Text><Text style={styles.small}>Veri durumu: {analysis.context.status.toUpperCase()}</Text></View>
+          <Text style={styles.panelSubTitle}>KANIT DURUMU</Text>
+          {Object.entries(analysis.context.evidence).map(([key,value])=><View key={key} style={styles.statusRow}><Text style={styles.muted}>{({fullTimeGoals:"Maç gol verisi",firstHalfGoals:"İlk yarı gol verisi",secondHalfGoals:"İkinci yarı gol verisi",expectedGoals:"xG verisi",mackolikMatchStatistics:"Maçkolik istatistikleri"} as Record<string,string>)[key] ?? key}</Text><Text style={value?styles.good:styles.unavailable}>{value?"MEVCUT":"YOK"}</Text></View>)}
+        </> : <View style={styles.empty}><Text style={styles.emptyTitle}>Analiz hazır</Text><Text style={styles.muted}>Seçilen maçın analizini görmek için bekleyin.</Text></View>}
+      </> : <View style={styles.empty}><Text style={styles.emptyTitle}>Henüz maç seçilmedi</Text><Text style={styles.muted}>Soldaki maç listesinden “Analiz Et” seçeneğine dokun.</Text></View>}
+    </View>
+  );
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" />
@@ -501,58 +560,48 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#07130f" },
-  header: { paddingHorizontal: 22, paddingTop: 18, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: "#1b3028", flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  brand: { color: "#f2f7f3", fontSize: 23, fontWeight: "900", letterSpacing: 3 },
-  subtitle: { color: "#789386", fontSize: 9, fontWeight: "700", letterSpacing: 2, marginTop: 4 },
-  livePill: { flexDirection: "row", alignItems: "center", gap: 7, borderColor: "#315a44", borderWidth: 1, borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#8de0ae" },
-  liveText: { color: "#a7d9b9", fontSize: 10, fontWeight: "800", letterSpacing: 1 },
-  content: { flex: 1, paddingHorizontal: 18, paddingTop: 22 },
-  sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
-  sectionEyebrow: { color: "#82bd98", fontSize: 10, fontWeight: "800", letterSpacing: 1.8, marginBottom: 7 },
-  sectionTitle: { color: "#f1f6f2", fontSize: 25, fontWeight: "800" },
-  helper: { color: "#71877c", fontSize: 12, marginTop: 8, marginBottom: 16 },
-  refresh: { borderColor: "#315a44", borderWidth: 1, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8 },
-  refreshText: { color: "#a7d9b9", fontWeight: "800", fontSize: 10, letterSpacing: 1 },
-  pairInput: { color: "#f0f5f1", backgroundColor: "#07130f", borderColor: "#315a44", borderWidth: 1, borderRadius: 8, padding: 14, marginTop: 18, marginBottom: 12 },
-  pairButton: { alignItems: "center", backgroundColor: "#173b29", borderColor: "#477b59", borderWidth: 1, borderRadius: 8, padding: 14 },
-  list: { paddingBottom: 20, gap: 11 },
-  emptyList: { flexGrow: 1, justifyContent: "center" },
-  empty: { backgroundColor: "#0d2018", borderColor: "#1b3829", borderWidth: 1, borderRadius: 14, padding: 22, alignItems: "center" },
-  emptyTitle: { color: "#eaf4ed", fontWeight: "800", fontSize: 17, marginBottom: 9 },
-  matchCard: { backgroundColor: "#0d2018", borderColor: "#1b3829", borderWidth: 1, borderRadius: 13, padding: 15 },
-  pressed: { opacity: 0.7, backgroundColor: "#142d21" },
-  matchMeta: { flexDirection: "row", justifyContent: "space-between", marginBottom: 13 },
-  league: { color: "#8ec5a1", fontSize: 11, fontWeight: "800", letterSpacing: 0.6, flex: 1 },
-  time: { color: "#9daf9f", fontSize: 11, fontVariant: ["tabular-nums"] },
-  teams: { gap: 7 },
-  team: { color: "#f0f5f1", fontSize: 17, fontWeight: "700" },
-  vsSmall: { color: "#557665", fontSize: 11, fontWeight: "800" },
-  openMatch: { color: "#83c69a", fontSize: 9, fontWeight: "900", letterSpacing: 1.2, marginTop: 13 },
-  tabBar: { flexDirection: "row", borderTopWidth: 1, borderTopColor: "#1b3829", backgroundColor: "#091a12", paddingVertical: 8 },
-  tabButton: { flex: 1, alignItems: "center", paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: "transparent" },
-  tabButtonActive: { borderBottomColor: "#8de0ae" },
-  tabLabel: { color: "#627b6d", fontSize: 8, fontWeight: "900", letterSpacing: 0.5 },
-  tabLabelActive: { color: "#a7d9b9" },
-  footer: { paddingHorizontal: 18, paddingVertical: 12, borderTopWidth: 1, borderTopColor: "#1b3028", flexDirection: "row", justifyContent: "space-between" },
-  footerText: { color: "#536c60", fontSize: 8, fontWeight: "800", letterSpacing: 0.8 },
-  detail: { flex: 1, padding: 18 },
-  back: { alignSelf: "flex-start", paddingVertical: 8, marginBottom: 18 },
-  backText: { color: "#8ec5a1", fontSize: 11, fontWeight: "900", letterSpacing: 1 },
-  detailTeams: { color: "#f2f7f3", fontSize: 25, fontWeight: "900", textAlign: "center" },
-  vs: { color: "#60816e", fontSize: 11, fontWeight: "900", textAlign: "center", marginVertical: 8 },
-  kickoff: { color: "#a4b9ab", textAlign: "center", fontSize: 12, marginTop: 10, marginBottom: 20 },
-  panel: { backgroundColor: "#0d2018", borderColor: "#1b3829", borderWidth: 1, borderRadius: 13, padding: 16 },
-  panelTitle: { color: "#e9f4ec", fontSize: 12, fontWeight: "900", letterSpacing: 1.1, marginBottom: 16 },
-  panelSubTitle: { color: "#8ec5a1", fontSize: 10, fontWeight: "900", letterSpacing: 1.2, marginBottom: 10 },
-  statusRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 7, gap: 8 },
-  muted: { color: "#91a89a", fontSize: 12, flexShrink: 1 },
-  value: { color: "#e4eee7", fontSize: 12, fontWeight: "800" },
-  good: { color: "#8de0ae", fontSize: 10, fontWeight: "900" },
-  unavailable: { color: "#c58e76", fontSize: 10, fontWeight: "900" },
-  divider: { height: 1, backgroundColor: "#244333", marginVertical: 12 },
-  center: { alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
-  small: { color: "#6f8879", fontSize: 10, marginTop: 5 },
-  error: { color: "#ff9e8f", backgroundColor: "#351b18", padding: 12, borderRadius: 8, fontSize: 12, marginTop: 12 },
+  safe:{flex:1,backgroundColor:"#061426"}, appShell:{flex:1,flexDirection:"row",backgroundColor:"#061426"}, shellWide:{},
+  sidebar:{width:198,backgroundColor:"#06101f",borderRightWidth:1,borderRightColor:"#20354d",paddingHorizontal:10,paddingTop:20,paddingBottom:16},
+  sidebarMedium:{width:170,paddingHorizontal:8}, sidebarCompact:{width:64,paddingHorizontal:6},
+  brandRow:{flexDirection:"row",alignItems:"center",gap:9,marginBottom:30}, logoMark:{width:38,height:38,borderRadius:20,borderWidth:2,borderColor:"#20e58b",alignItems:"center",justifyContent:"center",position:"relative"},
+  logoBall:{color:"#20e58b",fontSize:29,fontWeight:"900",lineHeight:32},logoDot:{position:"absolute",color:"#20e58b",fontSize:8,top:4,right:4},
+  brand:{color:"#f3f7fc",fontSize:18,fontWeight:"900",letterSpacing:.4},subtitle:{color:"#b7c6d7",fontSize:9,marginTop:1},
+  menuList:{gap:7},menuListCompact:{alignItems:"center"},menuItem:{height:46,borderRadius:11,flexDirection:"row",alignItems:"center",gap:12,paddingHorizontal:12},
+  menuItemActive:{backgroundColor:"#087f59",borderWidth:1,borderColor:"#18d98a"},menuIcon:{color:"#d7e4f1",fontSize:20,width:22,textAlign:"center"},
+  menuText:{color:"#dce6f1",fontSize:14,fontWeight:"600"},menuTextActive:{color:"#fff"},
+  sidebarBottom:{marginTop:"auto",paddingTop:15,borderTopWidth:1,borderTopColor:"#20354d",flexDirection:"row",alignItems:"center",gap:7,flexWrap:"wrap"},
+  activeDot:{width:10,height:10,borderRadius:5,backgroundColor:"#20e58b"},sidebarStatus:{color:"#d5e1ed",fontSize:11},version:{width:"100%",color:"#8094aa",fontSize:10,paddingLeft:17},
+  mainScroll:{flex:1},mainContent:{padding:14,paddingBottom:32},dashboardGrid:{gap:12},dashboardWide:{flexDirection:"row",alignItems:"flex-start"},
+  matchesColumn:{flex:1.02,minWidth:0},analysisColumn:{flex:1.15,minWidth:0},
+  panel:{backgroundColor:"#0a1b30",borderColor:"#263f5c",borderWidth:1,borderRadius:14,padding:14,marginBottom:12},
+  panelHeadingRow:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginBottom:12},panelTitle:{color:"#f1f6fc",fontSize:18,fontWeight:"800",marginBottom:4},
+  muted:{color:"#b3c2d2",fontSize:12,lineHeight:18,flexShrink:1},iconButton:{width:36,height:36,borderRadius:9,backgroundColor:"#102942",borderWidth:1,borderColor:"#34516e",alignItems:"center",justifyContent:"center"},
+  iconButtonText:{color:"#e7f0fa",fontSize:22},filterRow:{flexDirection:"row",alignItems:"center",gap:6,flexWrap:"wrap",marginBottom:13},
+  filterActive:{overflow:"hidden",color:"#042117",backgroundColor:"#20e58b",paddingHorizontal:13,paddingVertical:9,borderRadius:9,fontSize:11,fontWeight:"900"},
+  filter:{overflow:"hidden",color:"#e2ebf4",backgroundColor:"#10263e",borderColor:"#29435f",borderWidth:1,paddingHorizontal:12,paddingVertical:9,borderRadius:9,fontSize:11},
+  filterIcon:{color:"#d8e5f1",backgroundColor:"#10263e",borderWidth:1,borderColor:"#29435f",paddingHorizontal:11,paddingVertical:7,borderRadius:9,fontSize:16},
+  leagueGroup:{borderWidth:1,borderColor:"#263f5c",borderRadius:11,overflow:"hidden",marginBottom:9,backgroundColor:"#0b2038"},
+  leagueHeader:{flexDirection:"row",alignItems:"center",paddingHorizontal:12,paddingVertical:11,backgroundColor:"#112943"},leagueChevron:{color:"#d9e6f2",fontSize:18,marginRight:8},
+  league:{color:"#f1f6fc",fontSize:13,fontWeight:"800"},leagueCount:{color:"#b3c2d2",fontSize:12,marginLeft:5},
+  fixtureRow:{flexDirection:"row",alignItems:"center",gap:9,paddingHorizontal:10,paddingVertical:13,borderTopWidth:1,borderTopColor:"#1e3853"},
+  fixtureSelected:{backgroundColor:"#0d3b36"},fixtureTime:{color:"#e4edf7",fontSize:12,width:42,fontVariant:["tabular-nums"]},
+  fixtureTeams:{flex:1,gap:4},fixtureTeam:{color:"#f0f5fb",fontSize:13,fontWeight:"700"},
+  analyzeButton:{color:"#3aefa1",fontSize:10,fontWeight:"800",borderWidth:1,borderColor:"#159b68",borderRadius:8,paddingHorizontal:8,paddingVertical:8},
+  fixtureHero:{backgroundColor:"#102943",borderColor:"#294765",borderWidth:1,borderRadius:12,padding:18,flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:12},
+  heroTeam:{color:"#f4f7fc",fontSize:15,fontWeight:"800",flex:1,textAlign:"center"},heroVs:{color:"#a9bed3",fontSize:18,fontWeight:"900",paddingHorizontal:8},
+  insight:{backgroundColor:"#073c3b",borderColor:"#19bd8a",borderWidth:1,borderRadius:11,padding:13,marginBottom:12,gap:7},
+  insightTitle:{color:"#f0f8f7",fontSize:13,fontWeight:"900"},twoCards:{flexDirection:"row",gap:9},innerCard:{flex:1,minWidth:0,backgroundColor:"#0d223a",borderColor:"#29445f",borderWidth:1,borderRadius:11,padding:11,marginBottom:10},
+  innerTitle:{color:"#f1f6fc",fontSize:14,fontWeight:"900",marginBottom:10},botRow:{paddingVertical:9,borderTopWidth:1,borderTopColor:"#29445f",gap:4},
+  botName:{color:"#eef4fa",fontSize:12,fontWeight:"700"},good:{color:"#28e89a",fontSize:10,fontWeight:"900"},unavailable:{color:"#f0bd55",fontSize:10,fontWeight:"900"},
+  small:{color:"#8fa6bd",fontSize:10,lineHeight:15,marginTop:3},statusStrip:{backgroundColor:"#0c2038",borderRadius:8,padding:10,marginBottom:12,gap:4},
+  panelSubTitle:{color:"#35e69b",fontSize:10,fontWeight:"900",letterSpacing:1,marginTop:8,marginBottom:5},
+  statusRow:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",paddingVertical:7,gap:8,borderBottomWidth:1,borderBottomColor:"#203a55"},
+  value:{color:"#edf4fa",fontSize:11,fontWeight:"800",textAlign:"right",flexShrink:1},empty:{backgroundColor:"#0c2038",borderColor:"#29445f",borderWidth:1,borderRadius:12,padding:20,alignItems:"center",gap:7},
+  emptyTitle:{color:"#f0f5fb",fontWeight:"800",fontSize:15,textAlign:"center"},center:{alignItems:"center",justifyContent:"center",padding:26,gap:10},
+  singlePage:{flex:1,padding:8,gap:12},pageTitle:{color:"#f1f6fc",fontSize:26,fontWeight:"900"},pageSubtitle:{color:"#b3c2d2",fontSize:13,marginBottom:8},
+  pairScreen:{flexGrow:1,justifyContent:"center",padding:18,backgroundColor:"#061426"},pairBrand:{alignItems:"center",marginBottom:18},pairPanel:{width:"100%",maxWidth:520,alignSelf:"center"},
+  pairInput:{color:"#f0f5fb",backgroundColor:"#07172a",borderColor:"#34516e",borderWidth:1,borderRadius:8,padding:14,marginTop:15,marginBottom:10},
+  primaryButton:{alignItems:"center",backgroundColor:"#17d987",borderColor:"#37f0a0",borderWidth:1,borderRadius:9,padding:14,marginTop:10},
+  primaryButtonText:{color:"#052519",fontWeight:"900",fontSize:11,letterSpacing:.6},secondaryButton:{alignItems:"center",backgroundColor:"#102943",borderColor:"#34516e",borderWidth:1,borderRadius:9,padding:14,marginTop:9},
+  secondaryButtonText:{color:"#d8e5f1",fontWeight:"800",fontSize:10},error:{color:"#ffb0a5",backgroundColor:"#3a1d27",padding:12,borderRadius:8,fontSize:12,marginTop:10}
 });
