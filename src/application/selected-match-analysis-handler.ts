@@ -1,5 +1,6 @@
 import type { HistoricalTeamMatch, HistoricalProfileOptions } from "../domain/analysis/historical-profile.js";
 import type { NesineFixture } from "../domain/matches/match-identity.js";
+import type { NesineCodeMappingReviewRecord } from "../domain/bets/nesine-code-mapping.js";
 import type { MackolikPublicMatchSource } from "../domain/matches/selected-match-statistics.js";
 import { runAnalysisForClickedNesineMatch } from "./selected-match-analysis.js";
 
@@ -8,7 +9,7 @@ export interface SelectedMatchAnalysisHandlerDependencies {
   createSource: () => MackolikPublicMatchSource;
   /** Load trusted historical records server-side; never accept them from the client. */
   loadHistoricalMatches: (fixture: NesineFixture) => Promise<HistoricalTeamMatch[]>;
-  historyOptions?: HistoricalProfileOptions;
+  historyOptions?: HistoricalProfileOptions;\n  codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
 }
 
 function isNesineFixture(value: unknown): value is NesineFixture {
