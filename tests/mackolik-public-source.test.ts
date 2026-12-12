@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { parseMackolikStatisticsHtml } from "../src/domain/matches/mackolik-public-source.js";
+import { buildMackolikStatisticsUrl, parseMackolikStatisticsHtml } from "../src/domain/matches/mackolik-public-source.js";
 
 describe("Maçkolik public statistics HTML parser", () => {
+  it("builds the public statistics URL with normalized Turkish team names", () => {
+    expect(buildMackolikStatisticsUrl("İstanbul Başakşehir", "Beşiktaş", "4492414"))
+      .toBe("https://www.mackolik.com/mac/istanbul-basaksehir-vs-besiktas/istatistik/4492414");
+  });
+
   it("reads Opta statistics tables without requiring the legacy nav-item wrapper", () => {
     const html = `
       <section id="statistics">
