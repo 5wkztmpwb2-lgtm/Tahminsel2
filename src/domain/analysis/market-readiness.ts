@@ -45,9 +45,11 @@ export interface MarketReadiness {
   secondHalfLine?: number;
 }
 
+const ALLOWED_EUROPEAN_HALF_LINES = new Set([0.5, 1.5, 2.5, 3.5]);
+
 function europeanHalfLine(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) &&
-    value >= 0.5 && Number.isInteger(value * 2) && Math.abs(value * 2 % 2) === 1;
+    ALLOWED_EUROPEAN_HALF_LINES.has(value);
 }
 function europeanHandicapLine(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && Number.isInteger(value * 2);
