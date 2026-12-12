@@ -63,24 +63,24 @@ export function parseMackolikStatisticsHtml(html: string): import("./statistics-
   // Maçkolik has changed the placement of its statistics tabs over time.
   // Do not require a specific <li nav-item> wrapper: public pages may render
   // the same Opta table outside that navigation container.
-  const tables = /<table\\b([^>]*)>([\\s\\S]*?)<\\/table>/gi;
+  const tables = /<table\b([^>]*)>([\s\S]*?)<\/table>/gi;
   let table: RegExpExecArray | null;
   while ((table = tables.exec(html)) !== null) {
     const tableMarkup = table[1] + table[2];
     const isStatisticsTable = /Opta-Stats-Bars|statistic|istatistik|stats/i.test(tableMarkup) ||
-      /<th\\b/i.test(table[2]);
+      /<th\b/i.test(table[2]);
     if (!isStatisticsTable) continue;
-    const rows = /<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi;
+    const rows = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
     let row: RegExpExecArray | null;
     let label = "";
     while ((row = rows.exec(table[2])) !== null) {
-      const heading = row[1].match(/<th\\b[^>]*>([\\s\\S]*?)<\\/th>/i);
+      const heading = row[1].match(/<th\b[^>]*>([\s\S]*?)<\/th>/i);
       if (heading) {
         label = textOnly(heading[1]);
         continue;
       }
       if (!label) continue;
-      const cells = [...row[1].matchAll(/<td\\b[^>]*>([\\s\\S]*?)<\\/td>/gi)].map(cell => cell[1]);
+      const cells = [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(cell => cell[1]);
       if (cells.length < 2) continue;
       const key = statKey(label);
       // Public match pages normally show home, label, away. Some render
