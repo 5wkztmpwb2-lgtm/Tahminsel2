@@ -10,8 +10,8 @@ export type ArchiveImportResult = { imported: number; skipped: number; total: nu
 let databasePromise: Promise<import("expo-sqlite").SQLiteDatabase> | null = null;
 
 function normalize(value: string): string {
-  return value.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
-    .toLocaleLowerCase("tr-TR").replace(/ı/g, "i").trim().replace(/\\s+/g, " ");
+  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("tr-TR").replace(/ı/g, "i").trim().replace(/\s+/g, " ");
 }
 function validRecord(value: unknown): value is HistoricalTeamMatch {
   if (!value || typeof value !== "object") return false;
@@ -118,7 +118,7 @@ export function parseArchiveImport(source: string): unknown[] {
     if (!rows) throw new Error("JSON, maç dizisi veya records dizisi içermeli.");
     return rows;
   }
-  const lines = trimmed.split(/\\r?\\n/).filter(Boolean);
+  const lines = trimmed.split(/\r?\n/).filter(Boolean);
   if (lines.length < 2 || lines.length > MAX_IMPORT_ROWS + 1) throw new Error("CSV satır sayısı geçersiz.");
   const parseLine = (line: string): string[] => {
     const cells: string[] = []; let cell = ""; let quoted = false;
