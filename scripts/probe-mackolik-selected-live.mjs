@@ -28,6 +28,31 @@ if (candidates.length === 1) {
     console.log("MACKOLIK_PUBLIC_STATISTICS", result.publiclyAccessible);
     console.log("MACKOLIK_STATISTICS_COUNT", result.statistics.length);
     console.log("MACKOLIK_STATISTICS_SAMPLE", JSON.stringify(result.statistics.slice(0, 8)));
+    const statsUrl = "https://www.mackolik.com/mac/levante-vs-deportivo-alaves/istatistik/" + encodeURIComponent(selected.matchId);
+    try {
+      const page = await fetch(statsUrl, {
+        headers: {
+          Accept: "text/html,application/xhtml+xml",
+          "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
+          "User-Agent": "Mozilla/5.0 (compatible; Tahminsel/1.0)",
+          Referer: "https://www.mackolik.com/canli-sonuclar"
+        },
+        signal: AbortSignal.timeout(12000)
+      });
+      const html = await page.text();
+      console.log("MACKOLIK_STATS_PAGE_HTTP", page.status);
+      console.log("MACKOLIK_STATS_PAGE_URL", page.url);
+      console.log("MACKOLIK_STATS_PAGE_BYTES", html.length);
+      console.log("MACKOLIK_STATS_PAGE_TITLE", html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]?.replace(/<[^>]+>/g, " ").trim() ?? "missing");
+      console.log("MACKOLIK_STATS_PAGE_MARKERS", JSON.stringify({
+        opta: /Opta-Stats|Opta/i.test(html),
+        stats: /istatistik|statistics|stats/i.test(html),
+        challenge: /captcha|cloudflare|access denied|robot/i.test(html.slice(0, 12000))
+      }));
+    } catch (error) {
+      console.log("MACKOLIK_STATS_PAGE_ERROR", error?.message ?? String(error));
+    }
+
   } else {
     console.log("MACKOLIK_RECHECK_RESULT", JSON.stringify(recheck));
     console.log("MACKOLIK_PUBLIC_STATISTICS", false);
