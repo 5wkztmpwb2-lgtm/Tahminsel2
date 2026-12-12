@@ -1,4 +1,4 @@
-import type { NesineFixture } from "./match-identity.js";
+import type { NesineFixture, NesineRawMarketSnapshot, NesineRawMarketOutcome } from "./match-identity.js";
 
 const BULLETIN_URL = "https://cdnbulten.nesine.com/api/bulten/getprebultenfull";
 const REQUEST_TIMEOUT_MS = 12_000;
@@ -13,6 +13,11 @@ export interface NesinePublicFixtureSourceOptions {
 
 function record(value: unknown): value is UnknownRecord {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function sourceScalar(value: unknown): string | number | undefined {
+  return typeof value === "string" || (typeof value === "number" && Number.isFinite(value))
+    ? value : undefined;
 }
 
 function normalizeCompetitionName(value: string): string {
@@ -42,24 +47,49 @@ function isSupportedCompetition(name: string): boolean {
   return SUPPORTED_COMPETITIONS.has(normalizeCompetitionName(name));
 }
 
-function hasAvailableMarket(event: UnknownRecord): boolean {
-  if (!Array.isArray(event.MA)) return false;
-  return event.MA.some(market => {
-    if (!record(market) || !Array.isArray(market.OCA)) return false;
-    return market.OCA.some(outcome =>
-      record(outcome) && typeof outcome.O === "number" &&
-      Number.isFinite(outcome.O) && outcome.O > 1.01,
-    );
-  });
+function parseRawMarkets(event: UnknownRecord): NesineRawMarketSnapshot[] {
+  if (!Array.isArray(event.MA)) return [];
+  const markets: NesineRawMarketSnapshot[] = [];
+  for (const value of event.MA) {
+    if (!record(value) || !Array.isArray(value.OCA)) continue;
+    const outcomes: NesineRawMarketOutcome[] = [];
+    for (const rawOutcome of value.OCA) {
+      if (!record(rawOutcome)) continue;
+      const decimalOdds = typeof rawOutcome.O === "number" && Number.isFinite(rawOutcome.O) && rawOutcome.O > 1.01
+        ? rawOutcome.O : undefined;
+      outcomes.push({
+        ...(sourceScalar(rawOutcome.N) === undefined ? {} : { selectionCode: sourceScalar(rawOutcome.N) }),
+        ...(decimalOdds === undefined ? {} : { decimalOdds }),
+        available: decimalOdds !== undefined,
+      });
+    }
+    markets.push({
+      ...(sourceScalar(value.ID) === undefined ? {} : { sourceMarketRowId: sourceScalar(value.ID) }),
+      ...(sourceScalar(value.NO) === undefined ? {} : { sourceMarketNumber: sourceScalar(value.NO) }),
+      ...(sourceScalar(value.MV) === undefined ? {} : { sourceMarketValue: sourceScalar(value.MV) }),
+      ...(sourceScalar(value.MTID) === undefined ? {} : { marketTypeId: sourceScalar(value.MTID) }),
+      ...(sourceScalar(value.MBS) === undefined ? {} : { marketBaseStatus: sourceScalar(value.MBS) }),
+      ...(sourceScalar(value.SOV) === undefined ? {} : { sourceOverUnderValue: sourceScalar(value.SOV) }),
+      ...(sourceScalar(value.MS) === undefined ? {} : { marketStatus: sourceScalar(value.MS) }),
+      ...(sourceScalar(value.MSD) === undefined ? {} : { marketStartAt: sourceScalar(value.MSD) }),
+      ...(sourceScalar(value.MED) === undefined ? {} : { marketEndAt: sourceScalar(value.MED) }),
+      ...(sourceScalar(value.MT) === undefined ? {} : { marketType: sourceScalar(value.MT) }),
+      ...(sourceScalar(value.MST) === undefined ? {} : { marketSubType: sourceScalar(value.MST) }),
+      ...(sourceScalar(value.VT) === undefined ? {} : { variantType: sourceScalar(value.VT) }),
+      outcomes,
+    });
+  }
+  return markets;
+}
+
+function hasAvailableMarket(markets: readonly NesineRawMarketSnapshot[]): boolean {
+  return markets.some(market => market.outcomes.some(outcome => outcome.available));
 }
 
 /**
  * Read-only adapter for the public Nesine pre-match bulletin.
- * The endpoint/schema is unofficial and empirically mapped. It is fetched
- * once per cache interval; no account credentials or private API are used.
- * Only upcoming football events with at least one currently offered price
- * and an explicitly supported top-flight/UEFA competition are returned.
- * Unknown, reserve, youth and lower-division competitions are excluded.
+ * Raw market and outcome codes are preserved as uninterpreted source evidence;
+ * this adapter never assigns canonical betting meanings to those codes.
  */
 export function createNesinePublicFixtureSource(
   options: NesinePublicFixtureSourceOptions = {},
@@ -105,7 +135,9 @@ export function createNesinePublicFixtureSource(
       const fixtures: NesineFixture[] = [];
       const seen = new Set<string>();
       for (const event of payload.sg.EA) {
-        if (!record(event) || event.GT !== 1 || !hasAvailableMarket(event)) continue;
+        if (!record(event) || event.GT !== 1) continue;
+        const rawMarkets = parseRawMarkets(event);
+        if (!hasAvailableMarket(rawMarkets)) continue;
         if (typeof event.C !== "number" && typeof event.C !== "string") continue;
         const nesineMatchId = String(event.C).trim();
         const homeTeam = typeof event.HN === "string" ? event.HN.trim() : "";
@@ -129,6 +161,7 @@ export function createNesinePublicFixtureSource(
           awayTeam,
           competition,
           kickoff: kickoff.toISOString(),
+          rawMarkets,
         });
       }
       fixtures.sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
