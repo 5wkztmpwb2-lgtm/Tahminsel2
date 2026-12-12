@@ -1,5 +1,6 @@
 import type { HistoricalTeamMatch, HistoricalProfileOptions } from "../domain/analysis/historical-profile.js";
 import { buildMatchAnalysisContext, type MatchAnalysisContext } from "../domain/analysis/match-analysis-context.js";
+import { runTahminsel2ExpertBots, type Tahminsel2ExpertBotRun } from "../domain/engines/expert-bots.js";
 import type { NesineFixture } from "../domain/matches/match-identity.js";
 import {
   loadStatisticsForClickedNesineMatch,
@@ -10,6 +11,7 @@ import {
 export interface SelectedMatchAnalysisRun {
   statistics: SelectedMatchStatisticsResult;
   context: MatchAnalysisContext;
+  expertBots: Tahminsel2ExpertBotRun;
 }
 
 /**
@@ -38,5 +40,9 @@ export async function runAnalysisForClickedNesineMatch(
     acceptedEvidence,
     historyOptions,
   );
-  return { statistics, context };
+  // Specialist bots now run on the exact same validated context returned to the app.
+  // Market predictions remain empty until real Nesine market quotes/catalog are wired;
+  // never synthesize odds or unlock outcomes from fixture-only data.
+  const expertBots = runTahminsel2ExpertBots(context, []);
+  return { statistics, context, expertBots };
 }
