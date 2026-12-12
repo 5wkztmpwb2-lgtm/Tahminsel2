@@ -200,7 +200,7 @@ describe("createMackolikPublicMatchSource", () => {
       ],
     });
     expect(fetchImpl).toHaveBeenCalledTimes(3);
-    expect(String(vi.mocked(fetchImpl).mock.calls[2]?.[0])).toContain("/mac/home-vs-away/istatistik/mackolik-778");
+    expect(String(vi.mocked(fetchImpl).mock.calls[2]?.[0])).toContain("/mac/home-fc-vs-away-fc/istatistik/mackolik-778");
     expect(vi.mocked(fetchImpl).mock.calls[2]?.[1]?.headers).toMatchObject({ Cookie: "laravel_session=public-session" });
   });
 });
