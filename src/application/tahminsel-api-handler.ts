@@ -1,5 +1,6 @@
 import type { HistoricalTeamMatch, HistoricalProfileOptions } from "../domain/analysis/historical-profile.js";
 import type { NesineFixture } from "../domain/matches/match-identity.js";
+import type { NesineCodeMappingReviewRecord } from "../domain/bets/nesine-code-mapping.js";
 import type { MackolikPublicMatchSource } from "../domain/matches/selected-match-statistics.js";
 import { createSelectedMatchAnalysisHandler } from "./selected-match-analysis-handler.js";
 
@@ -10,7 +11,7 @@ export interface TahminselApiDependencies {
   loadUpcomingFixtures: () => Promise<NesineFixture[]>;
   createMackolikSource: () => MackolikPublicMatchSource;
   loadHistoricalMatches: (fixture: NesineFixture) => Promise<HistoricalTeamMatch[]>;
-  historyOptions?: HistoricalProfileOptions;
+  historyOptions?: HistoricalProfileOptions;\n  codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
   now?: () => Date;
 }
 
@@ -62,7 +63,7 @@ export function createTahminselApiHandler(
   const selectedAnalysis = createSelectedMatchAnalysisHandler({
     createSource: dependencies.createMackolikSource,
     loadHistoricalMatches: dependencies.loadHistoricalMatches,
-    historyOptions: dependencies.historyOptions,
+    historyOptions: dependencies.historyOptions,\n    codeMappingReviews: dependencies.codeMappingReviews,
   });
 
   return async (request: Request): Promise<Response> => {
@@ -86,7 +87,7 @@ export function createTahminselApiHandler(
         if (!Array.isArray(rows)) return json({ error: "fixture_provider_invalid_response" }, 502);
         const fixtures = rows.filter(item => validUpcomingFixture(item, now.getTime()))
           .sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
-        return json({ fixtures }, 200);
+        // Raw market rows stay server-side; the mobile fixture list receives only match identity.\n        return json({ fixtures: fixtures.map(({ rawMarkets: _rawMarkets, ...fixture }) => fixture) }, 200);
       } catch {
         return json({ error: "nesine_fixtures_unavailable" }, 502);
       }
