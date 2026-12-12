@@ -11,6 +11,8 @@ export interface TahminselApiDependencies {
   loadUpcomingFixtures: () => Promise<NesineFixture[]>;
   createMackolikSource: () => MackolikPublicMatchSource;
   loadHistoricalMatches: (fixture: NesineFixture) => Promise<HistoricalTeamMatch[]>;
+  /** Read-only, validated archive listing for the Data Pool screen. */
+  loadHistoricalArchive?: () => Promise<HistoricalTeamMatch[]>;
   historyOptions?: HistoricalProfileOptions;
   codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
   now?: () => Date;
@@ -78,6 +80,39 @@ export function createTahminselApiHandler(
     if (!authorized) return json({ error: "unauthorized" }, 401);
 
     const url = new URL(request.url);
+    if (url.pathname === "/api/archive") {
+      if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
+      if (!dependencies.loadHistoricalArchive) return json({ error: "archive_not_configured" }, 503);
+      try {
+        const rows = await dependencies.loadHistoricalArchive();
+        if (!Array.isArray(rows)) return json({ error: "archive_provider_invalid_response" }, 502);
+        const params = url.searchParams;
+        const query = (params.get("q") ?? "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("tr-TR").replace(/ı/g, "i").trim();
+        const competition = (params.get("competition") ?? "").trim();
+        const requestedLimit = Number(params.get("limit") ?? 50);
+        const requestedOffset = Number(params.get("offset") ?? 0);
+        if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100 ||
+            !Number.isInteger(requestedOffset) || requestedOffset < 0) {
+          return json({ error: "invalid_archive_pagination" }, 400);
+        }
+        const norm = (value: string) => value.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("tr-TR").replace(/ı/g, "i");
+        const filtered = rows.filter(row => (!competition || norm(row.competition) === norm(competition)) &&
+          (!query || [row.homeTeam, row.awayTeam, row.competition, row.matchId].some(value => norm(value).includes(query))));
+        filtered.sort((a, b) => Date.parse(b.kickoff) - Date.parse(a.kickoff));
+        const competitions = [...new Set(rows.map(row => row.competition))].sort((a, b) => a.localeCompare(b, "tr"));
+        return json({
+          total: filtered.length,
+          offset: requestedOffset,
+          limit: requestedLimit,
+          competitions,
+          summary: { matches: rows.length, competitions: competitions.length, firstRecord: rows.length ? rows.reduce((v, row) => Date.parse(row.kickoff) < Date.parse(v) ? row.kickoff : v, rows[0].kickoff) : null, lastRecord: rows.length ? rows.reduce((v, row) => Date.parse(row.kickoff) > Date.parse(v) ? row.kickoff : v, rows[0].kickoff) : null },
+          records: filtered.slice(requestedOffset, requestedOffset + requestedLimit),
+          availableFields: ["matchId", "competition", "kickoff", "homeTeam", "awayTeam", "homeGoals", "awayGoals", "homeFirstHalfGoals", "awayFirstHalfGoals", "homeXg", "awayXg"],
+        }, 200);
+      } catch {
+        return json({ error: "historical_archive_unavailable" }, 502);
+      }
+    }
     if (url.pathname === "/api/fixtures") {
       if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
       if (url.searchParams.get("windowHours") !== "48") {
