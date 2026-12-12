@@ -58,7 +58,7 @@ describe("Tahminsel2 market readiness integration", () => {
       "penalty-shootout-winner",
     ]);
     expect(requirements.map(row => row.marketId).sort()).toEqual([
-      "double-chance", "draw-no-bet", "handicap-match-result", "match-result",
+      "double-chance", "draw-no-bet", "first-half-score", "handicap-match-result", "match-result",
     ]);
     const blocked = evaluateTahminsel2MarketReadiness(context, []).filter(row =>
       ["match-score", "first-half-score", "winning-margin", "team-to-qualify", "penalty-shootout-winner"].includes(row.marketId)
