@@ -47,6 +47,14 @@ describe("Nesine public fixture source", () => {
       awayTeam: "Away FC",
       competition: "İngiltere Premier Lig",
       kickoff: "2026-12-11T18:00:00.000Z",
+      rawMarkets: [{
+        marketTypeId: 1,
+        outcomes: [
+          { selectionCode: 1, decimalOdds: 2.1, available: true },
+          { selectionCode: 2, decimalOdds: 3.2, available: true },
+          { selectionCode: 3, decimalOdds: 3.4, available: true },
+        ],
+      }],
     }]);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(fetchImpl.mock.calls[0][0]).toBe("https://cdnbulten.nesine.com/api/bulten/getprebultenfull");
