@@ -106,10 +106,16 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
   const fullHomeTeamGoals = teamGoalResult(lh, la);
   const fullAwayTeamGoals = teamGoalResult(la, lh);
   const fullOver = Object.fromEntries(LINES.map(line => [line, totalOver(hd, ad, line)])) as Record<GoalLine, number>;
-  const firstValues = [home.firstHalfGoalsFor, away.firstHalfGoalsFor];
-  const secondValues = [home.secondHalfGoalsFor, away.secondHalfGoalsFor];
-  const firstLambda = firstValues.every(validRate) ? firstValues[0]! + firstValues[1]! : null;
-  const secondLambda = secondValues.every(validRate) ? secondValues[0]! + secondValues[1]! : null;
+  // Each side's half-goal expectation blends its own scoring with the opponent's
+  // conceded rate for that half; attack-only sums ignore defensive strength.
+  const firstValues = [home.firstHalfGoalsFor, home.firstHalfGoalsAgainst, away.firstHalfGoalsFor, away.firstHalfGoalsAgainst];
+  const secondValues = [home.secondHalfGoalsFor, home.secondHalfGoalsAgainst, away.secondHalfGoalsFor, away.secondHalfGoalsAgainst];
+  const firstHomeLambda = firstValues.every(validRate) ? (home.firstHalfGoalsFor! + away.firstHalfGoalsAgainst!) / 2 : null;
+  const firstAwayLambda = firstValues.every(validRate) ? (away.firstHalfGoalsFor! + home.firstHalfGoalsAgainst!) / 2 : null;
+  const secondHomeLambda = secondValues.every(validRate) ? (home.secondHalfGoalsFor! + away.secondHalfGoalsAgainst!) / 2 : null;
+  const secondAwayLambda = secondValues.every(validRate) ? (away.secondHalfGoalsFor! + home.secondHalfGoalsAgainst!) / 2 : null;
+  const firstLambda = firstHomeLambda !== null && firstAwayLambda !== null ? firstHomeLambda + firstAwayLambda : null;
+  const secondLambda = secondHomeLambda !== null && secondAwayLambda !== null ? secondHomeLambda + secondAwayLambda : null;
   const firstValid = firstLambda !== null && firstLambda <= 6;
   const secondValid = secondLambda !== null && secondLambda <= 6;
   const halfResult = (lambda: number, homeLambda: number, awayLambda: number) => {
@@ -125,10 +131,10 @@ export function calculateGoalProbabilities(evidence: GoalsAndResultEvidence): Go
     return { teamGoals: { home: homeTeamGoals, away: awayTeamGoals }, expectedGoals: Math.round(lambda * 100) / 100, homeWin: round(homeWin), draw: round(draw), awayWin: round(awayWin), bttsYes: round(bttsYes), bttsNo: round(1 - bttsYes), over, under: invert(over) };
   };
   const halvesReady = firstValid && secondValid;
-  const firstHome = validRate(home.firstHalfGoalsFor) ? home.firstHalfGoalsFor : null;
-  const firstAway = validRate(away.firstHalfGoalsFor) ? away.firstHalfGoalsFor : null;
-  const secondHome = validRate(home.secondHalfGoalsFor) ? home.secondHalfGoalsFor : null;
-  const secondAway = validRate(away.secondHalfGoalsFor) ? away.secondHalfGoalsFor : null;
+  const firstHome = firstHomeLambda;
+  const firstAway = firstAwayLambda;
+  const secondHome = secondHomeLambda;
+  const secondAway = secondAwayLambda;
   let halfTimeFullTime: GoalProbabilityModel["halfTimeFullTime"] = null;
   let bothHalvesBtts: GoalProbabilityModel["bothHalvesBtts"] = null;
   let homeScoresBothHalves: GoalProbabilityModel["homeScoresBothHalves"] = null;

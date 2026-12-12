@@ -3,8 +3,8 @@ import { calculateGoalProbabilities } from "../src/domain/engines/goal-probabili
 import type { GoalsAndResultEvidence } from "../src/domain/engines/expert-bots.js";
 
 const evidence: GoalsAndResultEvidence = {
-  home: { matches: 8, goalsFor: 1.75, goalsAgainst: 0.875, firstHalfGoalsFor: 0.75, secondHalfGoalsFor: 1, xgFor: 1.6 },
-  away: { matches: 8, goalsFor: 1.125, goalsAgainst: 1.5, firstHalfGoalsFor: 0.375, secondHalfGoalsFor: 0.75, xgFor: 1.1 },
+  home: { matches: 8, goalsFor: 1.75, goalsAgainst: 0.875, firstHalfGoalsFor: 0.75, firstHalfGoalsAgainst: 0.25, secondHalfGoalsFor: 1, secondHalfGoalsAgainst: 0.625, xgFor: 1.6 },
+  away: { matches: 8, goalsFor: 1.125, goalsAgainst: 1.5, firstHalfGoalsFor: 0.375, firstHalfGoalsAgainst: 0.625, secondHalfGoalsFor: 0.75, secondHalfGoalsAgainst: 0.875, xgFor: 1.1 },
   league: { goalsPerMatch: 2.7, firstHalfGoalsPerMatch: 1.1, secondHalfGoalsPerMatch: 1.6, matches: 100 },
 };
 
@@ -27,7 +27,7 @@ describe("independent Poisson goal probability model", () => {
   it("keeps full-time estimates but withholds half markets when half data is missing", () => {
     const incomplete = {
       ...evidence,
-      home: { ...evidence.home!, firstHalfGoalsFor: null, secondHalfGoalsFor: null },
+      home: { ...evidence.home!, firstHalfGoalsFor: null, firstHalfGoalsAgainst: null, secondHalfGoalsFor: null, secondHalfGoalsAgainst: null },
       away: { ...evidence.away!, firstHalfGoalsFor: null, secondHalfGoalsFor: null },
     };
     const result = calculateGoalProbabilities(incomplete);

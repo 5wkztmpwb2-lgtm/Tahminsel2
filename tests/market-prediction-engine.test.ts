@@ -5,8 +5,8 @@ import type { GoalsAndResultEvidence } from "../src/domain/engines/expert-bots.j
 import type { MarketReadiness } from "../src/domain/analysis/market-readiness.js";
 
 const model = calculateGoalProbabilities({
-  home: { matches: 8, goalsFor: 1.75, goalsAgainst: 0.875, firstHalfGoalsFor: 0.75, secondHalfGoalsFor: 1, xgFor: 1.6 },
-  away: { matches: 8, goalsFor: 1.125, goalsAgainst: 1.5, firstHalfGoalsFor: 0.375, secondHalfGoalsFor: 0.75, xgFor: 1.1 },
+  home: { matches: 8, goalsFor: 1.75, goalsAgainst: 0.875, firstHalfGoalsFor: 0.75, firstHalfGoalsAgainst: 0.375, secondHalfGoalsFor: 1, secondHalfGoalsAgainst: 0.5, xgFor: 1.6 },
+  away: { matches: 8, goalsFor: 1.125, goalsAgainst: 1.5, firstHalfGoalsFor: 0.375, firstHalfGoalsAgainst: 0.75, secondHalfGoalsFor: 0.75, secondHalfGoalsAgainst: 0.75, xgFor: 1.1 },
   league: { goalsPerMatch: 2.7, firstHalfGoalsPerMatch: 1.1, secondHalfGoalsPerMatch: 1.6, matches: 100 },
 } satisfies GoalsAndResultEvidence);
 
