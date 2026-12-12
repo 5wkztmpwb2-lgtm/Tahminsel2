@@ -373,7 +373,7 @@ export default function App() {
                 ))}
                 <View style={styles.divider} />
                 <Text style={styles.panelSubTitle}>TAHMİN BOTLARI · UZMAN DURUMU</Text>
-                {[
+                {([
                   ["Gol ve maç sonucu", analysis.expertBots.goalsAndResult],
                   ["Maç istatistikleri", analysis.expertBots.matchStatistics],
                   ["Takım performansı", analysis.expertBots.teamPerformance],
