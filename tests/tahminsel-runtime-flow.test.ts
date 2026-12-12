@@ -54,7 +54,7 @@ describe("Tahminsel runtime selected-match flow", () => {
           headers: { "set-cookie": "laravel_session=public-session; Path=/" },
         });
       }
-      if (url === "https://www.mackolik.com/mac/mac/istatistik/mackolik-9001") {
+      if (url === "https://www.mackolik.com/mac/home-vs-away/istatistik/mackolik-9001") {
         return new Response(
           '<li nav-item="0"><table class="Opta-Stats-Bars"><tr><th>Toplam Şut</th></tr><tr><td>12</td><td></td><td>8</td></tr></table></li>',
           { status: 200, headers: { "content-type": "text/html" } },
@@ -114,8 +114,8 @@ describe("Tahminsel runtime selected-match flow", () => {
       { key: "shots_away", value: 8, period: "match" },
     ]);
     expect(analysis.context.evidence.mackolikMatchStatistics).toBe(true);
-    expect(requested.filter(url => url.includes("/mac/mac/istatistik/"))).toEqual([
-      "https://www.mackolik.com/mac/mac/istatistik/mackolik-9001",
+    expect(requested.filter(url => url.includes("/mac/home-vs-away/istatistik/"))).toEqual([
+      "https://www.mackolik.com/mac/home-vs-away/istatistik/mackolik-9001",
     ]);
   });
 });
