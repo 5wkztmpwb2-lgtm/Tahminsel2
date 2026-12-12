@@ -43,7 +43,7 @@ function validCode(value: unknown): value is string | number {
   return (typeof value === "string" && value.trim().length > 0) ||
     (typeof value === "number" && Number.isSafeInteger(value));
 }
-function keyOf(record: NesineCodeMapping): string {
+function validSourceValue(value: unknown): value is string | number {\n  return (typeof value === "string" && value.trim().length > 0) ||\n    (typeof value === "number" && Number.isFinite(value));\n}\nfunction keyOf(record: NesineCodeMapping): string {
   return [record.marketTypeId, String(record.selectionCode), record.sourceOverUnderValue ?? "any-sov",
     record.marketType ?? "any-type", record.marketSubType ?? "any-subtype", record.variantType ?? "any-variant"].join("|");
 }
@@ -70,7 +70,7 @@ export function buildApprovedNesineCodeMappings(
       blocked.push({ index, reason: "code_mapping_review_timestamp_invalid" }); return;
     }
     if (item.sourceOverUnderValue !== undefined &&
-        !validCode(item.sourceOverUnderValue)) {
+        !validSourceValue(item.sourceOverUnderValue)) {
       blocked.push({ index, reason: "invalid_source_over_under_value" }); return;
     }
     const mapping: SourceMarketLabel = {
@@ -116,7 +116,7 @@ export function normalizeNesineRawMarketCodes(
     return { accepted, rejected: [{ marketIndex: -1, outcomeIndex: -1, reason: "malformed_code_adapter_input" }] };
   }
   markets.forEach((market, marketIndex) => {
-    if (!market || !Number.isSafeInteger(market.marketTypeId) || !Array.isArray(market.outcomes)) {
+    if (!market || !validCode(market.marketTypeId) || !Array.isArray(market.outcomes)) {
       rejected.push({ marketIndex, outcomeIndex: -1, reason: "malformed_raw_market" }); return;
     }
     market.outcomes.forEach((outcome, outcomeIndex) => {
