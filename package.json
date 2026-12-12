@@ -25,7 +25,8 @@
     "expo-secure-store": "~15.0.8",
     "react-dom": "19.3.0",
     "react-native-web": "~0.21.0",
-    "@expo/metro-runtime": "~58.0.19"
+    "@expo/metro-runtime": "~58.0.19",
+    "expo-sqlite": "~58.0.18"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",

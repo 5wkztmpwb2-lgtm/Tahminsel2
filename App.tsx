@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Platform, TextInput } from "react-native";
 import * as SecureStore from "expo-secure-store";
+import { exportLocalArchive, importLocalArchive, listLocalArchive, parseArchiveImport } from "./src/infrastructure/history/local-archive";
+import type { HistoricalTeamMatch } from "./src/domain/analysis/historical-profile.js";
 import {
   ActivityIndicator,
   FlatList,
@@ -123,6 +125,14 @@ export default function App() {
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
   const [analysing, setAnalysing] = useState(false);
   const [activeTab, setActiveTab] = useState<MainTab>("predictions");
+  const [archiveRows, setArchiveRows] = useState<HistoricalTeamMatch[]>([]);
+  const [archiveQuery, setArchiveQuery] = useState("");
+  const [archiveCompetition, setArchiveCompetition] = useState("");
+  const [archiveImportText, setArchiveImportText] = useState("");
+  const [archiveExportText, setArchiveExportText] = useState("");
+  const [archiveBusy, setArchiveBusy] = useState(false);
+  const [archiveMessage, setArchiveMessage] = useState<string | null>(null);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
 
   const apiConfigured = apiBase.length > 0 && Boolean(sessionToken);
   useEffect(() => {
@@ -262,6 +272,34 @@ export default function App() {
     }
   }, [apiConfigured, analysing, apiBase, apiHeaders]);
 
+  const refreshLocalArchive = useCallback(async () => {
+    setArchiveBusy(true); setArchiveError(null);
+    try { setArchiveRows(await listLocalArchive({ query: archiveQuery, competition: archiveCompetition })); }
+    catch (cause) { setArchiveError(cause instanceof Error ? cause.message : "Yerel arşiv okunamadı."); }
+    finally { setArchiveBusy(false); }
+  }, [archiveQuery, archiveCompetition]);
+
+  useEffect(() => { if (activeTab === "archive") void refreshLocalArchive(); }, [activeTab, refreshLocalArchive]);
+
+  const handleArchiveImport = useCallback(async () => {
+    setArchiveBusy(true); setArchiveError(null); setArchiveMessage(null);
+    try {
+      const records = parseArchiveImport(archiveImportText);
+      const result = await importLocalArchive(records);
+      setArchiveImportText(""); setArchiveExportText("");
+      setArchiveMessage(result.imported + " yeni maç eklendi, " + result.skipped + " kayıt atlandı. Toplam: " + result.total);
+      setArchiveRows(await listLocalArchive({ query: archiveQuery, competition: archiveCompetition }));
+    } catch (cause) { setArchiveError(cause instanceof Error ? cause.message : "İçe aktarma başarısız."); }
+    finally { setArchiveBusy(false); }
+  }, [archiveImportText, archiveQuery, archiveCompetition]);
+
+  const handleArchiveExport = useCallback(async () => {
+    setArchiveBusy(true); setArchiveError(null);
+    try { setArchiveExportText(JSON.stringify(await exportLocalArchive(), null, 2)); setArchiveMessage("Arşiv JSON olarak hazır. Metni seçip kopyalayabilirsin."); }
+    catch (cause) { setArchiveError(cause instanceof Error ? cause.message : "Dışa aktarma başarısız."); }
+    finally { setArchiveBusy(false); }
+  }, []);
+
   const selectedKickoff = useMemo(
     () => selected ? localKickoff(selected.kickoff) : "",
     [selected],
@@ -331,11 +369,36 @@ export default function App() {
         </View>
       ) : activeTab === "archive" ? (
         <View style={styles.content}>
-          <Text style={styles.sectionEyebrow}>TAMAMLANAN MAÇLAR</Text>
-          <Text style={styles.sectionTitle}>Veri Havuzu</Text>
-          <View style={[styles.empty, { marginTop: 18 }]}>
-            <Text style={styles.emptyTitle}>Arşiv kaydı bekleniyor</Text>
-            <Text style={styles.muted}>Bu ekranda yalnızca doğrulanmış tamamlanmış maçlar ve mevcut oran verileri gösterilecek. Henüz uygulamaya bağlı arşiv uç noktası bulunmadığı için sahte kayıt gösterilmiyor.</Text>
+          <View style={styles.sectionHeader}>
+            <View><Text style={styles.sectionEyebrow}>TELEFONDA KALICI · ÇEVRİMDIŞI</Text><Text style={styles.sectionTitle}>Veri Havuzu</Text></View>
+            <Pressable onPress={() => void refreshLocalArchive()} disabled={archiveBusy} style={styles.refresh}><Text style={styles.refreshText}>YENİLE</Text></Pressable>
+          </View>
+          <Text style={styles.helper}>{archiveRows.length} eşleşen yerel kayıt · ücretsiz cihaz depolaması</Text>
+          <TextInput value={archiveQuery} onChangeText={setArchiveQuery} placeholder="Takım, lig veya maç ID ara" placeholderTextColor="#61796b" style={styles.pairInput} autoCapitalize="none" />
+          <TextInput value={archiveCompetition} onChangeText={setArchiveCompetition} placeholder="Lig adı filtresi (isteğe bağlı)" placeholderTextColor="#61796b" style={[styles.pairInput, { marginTop: 0 }]} />
+          <Pressable onPress={() => void refreshLocalArchive()} style={[styles.refresh, { alignSelf: "flex-start", marginBottom: 12 }]}><Text style={styles.refreshText}>ARA / FİLTRELE</Text></Pressable>
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>GEÇMİŞ MAÇLARI İÇE AKTAR</Text>
+            <Text style={styles.muted}>JSON maç dizisi veya CSV metnini aşağıya yapıştır. Zorunlu alanlar: matchId, competition, kickoff, homeTeam, awayTeam, homeGoals, awayGoals. Yalnızca tamamlanmış, tarih ve skor doğrulaması geçen maçlar eklenir.</Text>
+            <TextInput value={archiveImportText} onChangeText={setArchiveImportText} multiline textAlignVertical="top" placeholder="JSON veya CSV içeriğini buraya yapıştır…" placeholderTextColor="#61796b" style={[styles.pairInput, { minHeight: 110, maxHeight: 180, marginTop: 12 }]} />
+            <Pressable onPress={() => void handleArchiveImport()} disabled={archiveBusy || !archiveImportText.trim()} style={styles.pairButton}><Text style={styles.refreshText}>{archiveBusy ? "İŞLENİYOR…" : "DOĞRULA VE TELEFONA KAYDET"}</Text></Pressable>
+            <Pressable onPress={() => void handleArchiveExport()} disabled={archiveBusy || archiveRows.length === 0} style={[styles.refresh, { alignSelf: "flex-start", marginTop: 10 }]}><Text style={styles.refreshText}>TÜM ARŞİVİ JSON DIŞA AKTAR</Text></Pressable>
+            {archiveMessage ? <Text style={styles.good}>{archiveMessage}</Text> : null}
+            {archiveError ? <Text style={styles.error}>{archiveError}</Text> : null}
+            {archiveExportText ? <TextInput value={archiveExportText} editable={false} multiline selectTextOnFocus textAlignVertical="top" style={[styles.pairInput, { minHeight: 100, maxHeight: 160 }]} /> : null}
+          </View>
+          <View style={{ flex: 1, marginTop: 14 }}>
+            {archiveBusy && archiveRows.length === 0 ? <View style={styles.center}><ActivityIndicator color="#8de0ae" /></View> :
+              archiveRows.length ? archiveRows.map(item => <View key={item.matchId} style={[styles.matchCard, { marginBottom: 10 }]}>
+                <View style={styles.matchMeta}><Text style={styles.league}>{item.competition}</Text><Text style={styles.time}>{localKickoff(item.kickoff)}</Text></View>
+                <View style={styles.statusRow}><Text style={styles.team}>{item.homeTeam}</Text><Text style={styles.value}>{item.homeGoals}</Text></View>
+                <View style={styles.statusRow}><Text style={styles.team}>{item.awayTeam}</Text><Text style={styles.value}>{item.awayGoals}</Text></View>
+                <View style={styles.divider} />
+                <Text style={styles.small}>İlk yarı: {item.homeFirstHalfGoals === undefined || item.awayFirstHalfGoals === undefined ? "Kayıt yok" : item.homeFirstHalfGoals + " - " + item.awayFirstHalfGoals}</Text>
+                <Text style={styles.small}>xG: {item.homeXg === undefined || item.awayXg === undefined ? "Kayıt yok" : item.homeXg.toFixed(2) + " - " + item.awayXg.toFixed(2)}</Text>
+                <Text style={styles.small}>ID: {item.matchId}</Text>
+              </View>) :
+              <View style={styles.empty}><Text style={styles.emptyTitle}>Henüz yerel maç kaydı yok</Text><Text style={styles.muted}>Geçmiş maçlarını yukarıdan JSON veya CSV olarak aktar. Kayıtlar bu cihazda saklanır.</Text></View>}
           </View>
         </View>
       ) : selected ? (
