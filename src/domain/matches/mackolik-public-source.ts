@@ -116,7 +116,7 @@ export function createMackolikPublicMatchSource(
 
   function statisticsSlug(homeTeam: string, awayTeam: string): string {
     const slugPart = (value: string) => value.normalize("NFKD")
-      .replace(/[\\u0300-\\u036f]/g, "")
+      .replace(/[\u0300-\u036f]/g, "")
       .toLocaleLowerCase("tr-TR").replace(/ı/g, "i")
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
     return slugPart(homeTeam) + "-vs-" + slugPart(awayTeam);
