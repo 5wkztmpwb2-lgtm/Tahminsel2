@@ -279,7 +279,7 @@ export default function App() {
   }, [fixtures]);
   const stats = analysis?.statistics.statistics ?? [];
   const menu = ([["predictions", "Maçlar", "▦"], ["status", "Sistem", "⚙"], ["coupons", "Kuponlar", "▤"], ["archive", "Veri Havuzu", "▥"]] as const);
-  const logo = <View style={styles.brandRow}><View style={styles.logoMark}><Text style={styles.logoBall}>⚽</Text><Text style={styles.logoDot}>●</Text></View><View><Text style={styles.brand}>TAHMİNSEL</Text><Text style={styles.subtitle}>Football Intelligence</Text></View></View>;
+  const logo = <View style={styles.brandRow}><View style={styles.logoMark}><Text style={styles.logoBall}>⬡</Text><Text style={styles.logoDot}>●</Text></View><View><Text style={styles.brand}>TAHMİNSEL</Text><Text style={styles.subtitle}>Football Intelligence</Text></View></View>;
   const matchList = (
     <View style={styles.panel}>
       <View style={styles.panelHeadingRow}><View><Text style={styles.panelTitle}>Maçlar</Text><Text style={styles.muted}>Bahis seçeneği bulunan tüm maçlar.</Text></View><Pressable onPress={() => void loadFixtures(true)} style={styles.iconButton}><Text style={styles.iconButtonText}>↻</Text></Pressable></View>
@@ -354,7 +354,20 @@ export default function App() {
             </View>
             <View style={styles.livePill}><View style={styles.dot} /><Text style={styles.liveText}>48 SAAT</Text></View>
           </View>
-          {activeTab === "predictions" ? (
+          {!sessionToken ? (
+            <View style={styles.panel}>
+              <Text style={styles.panelTitle}>SUNUCU BAĞLANTISI</Text>
+              <Text style={styles.muted}>Tahminsel2 API adresini kaydet ve cihazı eşleştir.</Text>
+              <TextInput value={apiAddressDraft} onChangeText={value => { setApiAddressDraft(value); setApiAddressSaved(false); }} placeholder="https://tahminsel2-api.onrender.com" placeholderTextColor="#61796b" autoCapitalize="none" autoCorrect={false} keyboardType="url" style={styles.pairInput} />
+              <Pressable onPress={() => void checkApiHealth()} disabled={apiHealth === "checking"} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{apiHealth === "checking" ? "KONTROL EDİLİYOR…" : "API BAĞLANTISINI TEST ET"}</Text></Pressable>
+              {apiHealth === "ok" ? <Text style={styles.good}>API BAĞLANTISI BAŞARILI</Text> : null}
+              <Pressable onPress={() => void saveApiAddress()} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>API ADRESİNİ KAYDET</Text></Pressable>
+              <Text style={[styles.panelTitle, {marginTop:20}]}>CİHAZ GÜVENLİ EŞLEŞTİRME</Text>
+              <TextInput value={pairingCode} onChangeText={setPairingCode} placeholder="Eşleştirme kodu" placeholderTextColor="#61796b" autoCapitalize="none" secureTextEntry style={styles.pairInput} />
+              <Pressable onPress={() => void pairDevice()} disabled={pairing || pairingCode.trim().length < 24 || !apiAddressSaved} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{pairing ? "EŞLEŞTİRİLİYOR…" : "CİHAZI EŞLEŞTİR"}</Text></Pressable>
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+            </View>
+          ) : activeTab === "predictions" ? (
             <View style={[styles.dashboardGrid, wide ? styles.dashboardWide : null]}>
               <View style={styles.matchesColumn}>{matchList}</View>
               <View style={styles.analysisColumn}>{analysisPanel}</View>
