@@ -44,6 +44,15 @@ type AnalysisResponse = {
     };
     statistics?: Array<{ key: string; value: number; period: string }>;
   };
+  expertBots: {
+    status: "ready" | "partial" | "blocked";
+    goalsAndResult: { status: string; reason: string };
+    matchStatistics: { status: string; reason: string };
+    teamPerformance: { status: string; reason: string };
+    goalProbabilities: { status: string; reason: string; expectedGoals: { home: number; away: number; total: number }; fullTime: { homeWin: number; draw: number; awayWin: number; bttsYes: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number> } };
+    marketPredictions: { predictions: Array<{ marketId: string; selectionId: string; probability: number }> };
+    eligibleMarketOutcomes: Array<unknown>;
+  };
   context: {
     status: string;
     reason: string;
@@ -362,6 +371,21 @@ export default function App() {
                     <Text style={ready ? styles.good : styles.unavailable}>{ready ? "MEVCUT" : "YOK"}</Text>
                   </View>
                 ))}
+                <View style={styles.divider} />
+                <Text style={styles.panelSubTitle}>TAHMİN BOTLARI · UZMAN DURUMU</Text>
+                {[
+                  ["Gol ve maç sonucu", analysis.expertBots.goalsAndResult],
+                  ["Maç istatistikleri", analysis.expertBots.matchStatistics],
+                  ["Takım performansı", analysis.expertBots.teamPerformance],
+                ].map(([label, bot]) => (
+                  <View key={String(label)} style={styles.statusRow}>
+                    <Text style={styles.muted}>{String(label)}</Text>
+                    <Text style={bot.status === "ready" ? styles.good : styles.unavailable}>{bot.status === "ready" ? "HAZIR" : bot.status === "partial" ? "KISMİ" : "VERİ BEKLİYOR"}</Text>
+                  </View>
+                ))}
+                <Text style={styles.small}>Gol modeli: {analysis.expertBots.goalProbabilities.status === "ready" ? "Hesaplandı" : "Yeterli doğrulanmış geçmiş veri yok"} · Beklenen gol: {analysis.expertBots.goalProbabilities.expectedGoals.total.toFixed(2)}</Text>
+                <Text style={styles.small}>Piyasaya uygun doğrulanmış seçim: {analysis.expertBots.eligibleMarketOutcomes.length} · Üretilen market tahmini: {analysis.expertBots.marketPredictions.predictions.length}</Text>
+                <Text style={styles.small}>Market tahmini yalnızca oranı ve anlamı doğrulanmış seçimler için açılır.</Text>
                 <View style={styles.divider} />
                 <Text style={styles.muted}>Analiz girdisi: {analysis.context.status.toUpperCase()}</Text>
                 <Text style={styles.small}>{analysis.context.reason}</Text>
