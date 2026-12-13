@@ -1,0 +1,310 @@
+// Personal coupon tracker: builds user-chosen system coupons, settles them from
+// match scores and reports profit/loss. This module only RECORDS coupons; it never
+// places a bet anywhere. It is deliberately dependency-free so the Expo app and the
+// Node tests can both import it without a bundler-specific module resolution.
+
+export type CouponMarketClass = "both_halves_btts_yes" | "half_time_full_time" | "six_plus_goals";
+
+export const MAX_COUPON_LEGS = 10;
+
+export interface CouponLeg {
+  fixtureId: string;
+  homeTeam: string;
+  awayTeam: string;
+  competition: string;
+  kickoff: string;
+  marketId: string;
+  selectionId: string;
+  selectionLabel: string;
+  decimalOdds: number;
+  marketClass: CouponMarketClass;
+}
+
+/** One saved coupon. Match scores live outside the coupon so one result settles every coupon that uses it. */
+export interface SavedCoupon {
+  id: string;
+  createdAt: string;
+  /** Size of each combination: 3 with 4 legs means every 3-leg combination (a "3 of 4" system). */
+  combinationSize: number;
+  /** Total stake for the whole coupon; split equally across all combinations. */
+  stake: number;
+  legs: CouponLeg[];
+}
+
+export type MatchResult =
+  | {
+      kind: "played";
+      homeFullTime: number;
+      awayFullTime: number;
+      homeFirstHalf: number;
+      awayFirstHalf: number;
+      source: "manual" | "mackolik";
+      enteredAt: string;
+    }
+  | {
+      /** Cancelled, postponed or abandoned: the leg is refunded at odds 1.00. */
+      kind: "void";
+      source: "manual" | "mackolik";
+      enteredAt: string;
+    };
+
+export type MatchResults = Record<string, MatchResult>;
+export type LegOutcome = "pending" | "won" | "lost" | "void";
+export type CouponStatus = "pending" | "won" | "lost";
+
+const HALF_TIME_FULL_TIME_IDS = new Set(["1-1", "1-X", "1-2", "X-1", "X-X", "X-2", "2-1", "2-X", "2-2"]);
+const BOTH_HALVES_BTTS_IDS = new Set(["yes-yes", "yes-no", "no-no", "no-yes"]);
+const GOAL_RANGE_IDS = new Set(["0-1", "2-3", "4-5", "6-plus"]);
+
+/**
+ * The only selections that may enter a coupon. Returns null for anything else so the
+ * caller can never put an unsupported or unsettleable market on a coupon.
+ */
+export function classifyCouponMarket(marketId: string, selectionId: string): CouponMarketClass | null {
+  if (marketId === "both-halves-btts" && selectionId === "yes-yes") return "both_halves_btts_yes";
+  if (marketId === "half-time-full-time" && HALF_TIME_FULL_TIME_IDS.has(selectionId)) return "half_time_full_time";
+  if (marketId === "total-goals-range" && selectionId === "6-plus") return "six_plus_goals";
+  return null;
+}
+
+export function couponSelectionLabel(marketId: string, selectionId: string): string {
+  if (marketId === "both-halves-btts" && selectionId === "yes-yes") return "Her iki yarıda KG Var";
+  if (marketId === "half-time-full-time" && HALF_TIME_FULL_TIME_IDS.has(selectionId)) {
+    const [halfTime, fullTime] = selectionId.split("-") as [string, string];
+    const symbol = (value: string) => (value === "X" ? "0" : value);
+    return "İY/MS " + symbol(halfTime) + "/" + symbol(fullTime);
+  }
+  if (marketId === "total-goals-range" && selectionId === "6-plus") return "6+ Gol";
+  return marketId + " / " + selectionId;
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 99;
+}
+
+/** A played result is accepted only when full-time totals are not below half-time totals. */
+export function isValidMatchResult(result: unknown): result is MatchResult {
+  if (!result || typeof result !== "object") return false;
+  const item = result as Record<string, unknown>;
+  if (item.source !== "manual" && item.source !== "mackolik") return false;
+  if (typeof item.enteredAt !== "string" || !Number.isFinite(Date.parse(item.enteredAt))) return false;
+  if (item.kind === "void") return true;
+  return item.kind === "played" &&
+    isCount(item.homeFullTime) && isCount(item.awayFullTime) &&
+    isCount(item.homeFirstHalf) && isCount(item.awayFirstHalf) &&
+    item.homeFullTime >= item.homeFirstHalf && item.awayFullTime >= item.awayFirstHalf;
+}
+
+const side = (home: number, away: number): "1" | "X" | "2" => (home > away ? "1" : home === away ? "X" : "2");
+
+export function evaluateLeg(leg: CouponLeg, result: MatchResult | undefined): LegOutcome {
+  if (!result) return "pending";
+  if (result.kind === "void") return "void";
+  const { homeFullTime, awayFullTime, homeFirstHalf, awayFirstHalf } = result;
+  const homeSecond = homeFullTime - homeFirstHalf;
+  const awaySecond = awayFullTime - awayFirstHalf;
+  switch (leg.marketId) {
+    case "half-time-full-time": {
+      if (!HALF_TIME_FULL_TIME_IDS.has(leg.selectionId)) throw new Error("unsupported_leg_selection");
+      const actual = side(homeFirstHalf, awayFirstHalf) + "-" + side(homeFullTime, awayFullTime);
+      return leg.selectionId === actual ? "won" : "lost";
+    }
+    case "both-halves-btts": {
+      if (!BOTH_HALVES_BTTS_IDS.has(leg.selectionId)) throw new Error("unsupported_leg_selection");
+      const first = homeFirstHalf > 0 && awayFirstHalf > 0 ? "yes" : "no";
+      const second = homeSecond > 0 && awaySecond > 0 ? "yes" : "no";
+      return leg.selectionId === first + "-" + second ? "won" : "lost";
+    }
+    case "total-goals-range": {
+      if (!GOAL_RANGE_IDS.has(leg.selectionId)) throw new Error("unsupported_leg_selection");
+      const total = homeFullTime + awayFullTime;
+      const actual = total <= 1 ? "0-1" : total <= 3 ? "2-3" : total <= 5 ? "4-5" : "6-plus";
+      return leg.selectionId === actual ? "won" : "lost";
+    }
+    default:
+      throw new Error("unsupported_leg_market");
+  }
+}
+
+/** All index combinations of size k out of n, in lexicographic order. */
+export function combinations(n: number, k: number): number[][] {
+  if (!Number.isInteger(n) || !Number.isInteger(k) || k < 1 || k > n || n > MAX_COUPON_LEGS) return [];
+  const output: number[][] = [];
+  const current: number[] = [];
+  const walk = (start: number) => {
+    if (current.length === k) { output.push([...current]); return; }
+    for (let index = start; index < n; index++) {
+      current.push(index);
+      walk(index + 1);
+      current.pop();
+    }
+  };
+  walk(0);
+  return output;
+}
+
+export interface CouponEvaluation {
+  status: CouponStatus;
+  legOutcomes: LegOutcome[];
+  comboCount: number;
+  stakePerCombo: number;
+  wonCombos: number;
+  lostCombos: number;
+  pendingCombos: number;
+  /** Money returned; null until every combination is decided. */
+  payout: number | null;
+  /** payout - stake; null until every combination is decided. */
+  profit: number | null;
+  /** Best case if every still-undecided combination wins. */
+  maxPayout: number;
+}
+
+const round2 = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
+
+export function evaluateCoupon(coupon: SavedCoupon, results: MatchResults): CouponEvaluation {
+  const legOutcomes = coupon.legs.map(leg => evaluateLeg(leg, results[leg.fixtureId]));
+  const combos = combinations(coupon.legs.length, coupon.combinationSize);
+  const stakePerCombo = combos.length > 0 ? coupon.stake / combos.length : 0;
+  let wonCombos = 0, lostCombos = 0, pendingCombos = 0;
+  let wonPayout = 0, pendingPayout = 0;
+  for (const combo of combos) {
+    const outcomes = combo.map(index => legOutcomes[index]!);
+    // A refunded (void) leg counts as won at odds 1.00; any lost leg kills the combination now.
+    const odds = combo.reduce((product, index) => {
+      const outcome = legOutcomes[index]!;
+      return product * (outcome === "void" ? 1 : coupon.legs[index]!.decimalOdds);
+    }, 1);
+    if (outcomes.includes("lost")) lostCombos++;
+    else if (outcomes.includes("pending")) { pendingCombos++; pendingPayout += stakePerCombo * odds; }
+    else { wonCombos++; wonPayout += stakePerCombo * odds; }
+  }
+  const decided = pendingCombos === 0;
+  const payout = decided ? round2(wonPayout) : null;
+  return {
+    status: !decided ? "pending" : wonPayout > 0 ? "won" : "lost",
+    legOutcomes,
+    comboCount: combos.length,
+    stakePerCombo: round2(stakePerCombo),
+    wonCombos, lostCombos, pendingCombos,
+    payout,
+    profit: payout === null ? null : round2(payout - coupon.stake),
+    maxPayout: round2(wonPayout + pendingPayout),
+  };
+}
+
+export interface BuildCouponInput {
+  id: string;
+  now: Date;
+  legs: readonly CouponLeg[];
+  combinationSize: number;
+  stake: number;
+}
+
+/** Validates and creates a coupon. Throws an Error whose message is a stable code. */
+export function buildCoupon(input: BuildCouponInput): SavedCoupon {
+  const now = input.now.getTime();
+  if (!Number.isFinite(now)) throw new Error("invalid_time");
+  if (!input.id.trim()) throw new Error("coupon_id_required");
+  if (input.legs.length < 1) throw new Error("coupon_needs_a_selection");
+  if (input.legs.length > MAX_COUPON_LEGS) throw new Error("too_many_selections");
+  if (!Number.isInteger(input.combinationSize) || input.combinationSize < 1 || input.combinationSize > input.legs.length) {
+    throw new Error("invalid_system_size");
+  }
+  if (!Number.isFinite(input.stake) || input.stake <= 0 || input.stake > 10_000_000) throw new Error("invalid_stake");
+  const seen = new Set<string>();
+  for (const leg of input.legs) {
+    if (!leg.fixtureId.trim() || !leg.homeTeam.trim() || !leg.awayTeam.trim()) throw new Error("invalid_selection");
+    if (seen.has(leg.fixtureId)) throw new Error("one_selection_per_match");
+    seen.add(leg.fixtureId);
+    if (classifyCouponMarket(leg.marketId, leg.selectionId) !== leg.marketClass) throw new Error("unsupported_market");
+    if (!Number.isFinite(leg.decimalOdds) || leg.decimalOdds <= 1) throw new Error("invalid_odds");
+    const kickoff = Date.parse(leg.kickoff);
+    if (!Number.isFinite(kickoff) || kickoff <= now) throw new Error("match_already_started");
+  }
+  return {
+    id: input.id,
+    createdAt: input.now.toISOString(),
+    combinationSize: input.combinationSize,
+    stake: round2(input.stake),
+    legs: input.legs.map(leg => ({ ...leg })),
+  };
+}
+
+export interface CouponSummary {
+  pendingCount: number;
+  wonCount: number;
+  lostCount: number;
+  /** Money still waiting on results. */
+  pendingStake: number;
+  /** Totals below count only fully decided coupons, so the balance never mixes in open bets. */
+  settledStake: number;
+  settledPayout: number;
+  net: number;
+}
+
+export function summarizeCoupons(coupons: readonly SavedCoupon[], results: MatchResults): CouponSummary {
+  const summary: CouponSummary = {
+    pendingCount: 0, wonCount: 0, lostCount: 0, pendingStake: 0, settledStake: 0, settledPayout: 0, net: 0,
+  };
+  for (const coupon of coupons) {
+    const evaluation = evaluateCoupon(coupon, results);
+    if (evaluation.status === "pending") {
+      summary.pendingCount++;
+      summary.pendingStake += coupon.stake;
+      continue;
+    }
+    if (evaluation.status === "won") summary.wonCount++; else summary.lostCount++;
+    summary.settledStake += coupon.stake;
+    summary.settledPayout += evaluation.payout ?? 0;
+  }
+  summary.pendingStake = round2(summary.pendingStake);
+  summary.settledStake = round2(summary.settledStake);
+  summary.settledPayout = round2(summary.settledPayout);
+  summary.net = round2(summary.settledPayout - summary.settledStake);
+  return summary;
+}
+
+function isCouponLeg(value: unknown): value is CouponLeg {
+  if (!value || typeof value !== "object") return false;
+  const leg = value as Record<string, unknown>;
+  return typeof leg.fixtureId === "string" && leg.fixtureId.trim().length > 0 &&
+    typeof leg.homeTeam === "string" && typeof leg.awayTeam === "string" &&
+    typeof leg.competition === "string" && typeof leg.kickoff === "string" &&
+    typeof leg.marketId === "string" && typeof leg.selectionId === "string" &&
+    typeof leg.selectionLabel === "string" &&
+    typeof leg.decimalOdds === "number" && Number.isFinite(leg.decimalOdds) && leg.decimalOdds > 1 &&
+    typeof leg.marketClass === "string" &&
+    classifyCouponMarket(leg.marketId, leg.selectionId) === leg.marketClass;
+}
+
+/** Defensive loader for data read back from device storage: bad rows are dropped, never repaired. */
+export function parseStoredCoupons(raw: unknown): SavedCoupon[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const output: SavedCoupon[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const coupon = item as Record<string, unknown>;
+    if (typeof coupon.id !== "string" || !coupon.id.trim() || seen.has(coupon.id)) continue;
+    if (typeof coupon.createdAt !== "string" || !Number.isFinite(Date.parse(coupon.createdAt))) continue;
+    if (typeof coupon.stake !== "number" || !Number.isFinite(coupon.stake) || coupon.stake <= 0) continue;
+    if (!Array.isArray(coupon.legs) || coupon.legs.length < 1 || coupon.legs.length > MAX_COUPON_LEGS) continue;
+    if (!coupon.legs.every(isCouponLeg)) continue;
+    const legs = coupon.legs as CouponLeg[];
+    if (new Set(legs.map(leg => leg.fixtureId)).size !== legs.length) continue;
+    const size = coupon.combinationSize;
+    if (typeof size !== "number" || !Number.isInteger(size) || size < 1 || size > legs.length) continue;
+    seen.add(coupon.id);
+    output.push({ id: coupon.id, createdAt: coupon.createdAt, combinationSize: size, stake: coupon.stake, legs });
+  }
+  return output;
+}
+
+export function parseStoredResults(raw: unknown): MatchResults {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const output: MatchResults = {};
+  for (const [fixtureId, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (fixtureId.trim() && isValidMatchResult(value)) output[fixtureId] = value;
+  }
+  return output;
+}
