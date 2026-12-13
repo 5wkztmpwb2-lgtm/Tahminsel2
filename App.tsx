@@ -306,7 +306,7 @@ export default function App() {
           <View style={styles.insight}><Text style={styles.insightTitle}>ⓘ  Tahminsel'in Maç Yorumu</Text><Text style={styles.muted}>{analysis.context.reason}</Text></View>
           <View style={styles.twoCards}>
             <View style={styles.innerCard}><Text style={styles.innerTitle}>Botun Tercihleri</Text>
-              {[
+              {([
                 ["Gol ve maç sonucu",analysis.expertBots.goalsAndResult],
                 ["Maç istatistikleri",analysis.expertBots.matchStatistics],
                 ["Takım performansı",analysis.expertBots.teamPerformance],
@@ -444,5 +444,8 @@ const styles = StyleSheet.create({
   pairInput:{color:"#f0f5fb",backgroundColor:"#07172a",borderColor:"#34516e",borderWidth:1,borderRadius:8,padding:14,marginTop:15,marginBottom:10},
   primaryButton:{alignItems:"center",backgroundColor:"#17d987",borderColor:"#37f0a0",borderWidth:1,borderRadius:9,padding:14,marginTop:10},
   primaryButtonText:{color:"#052519",fontWeight:"900",fontSize:11,letterSpacing:.6},secondaryButton:{alignItems:"center",backgroundColor:"#102943",borderColor:"#34516e",borderWidth:1,borderRadius:9,padding:14,marginTop:9},
-  secondaryButtonText:{color:"#d8e5f1",fontWeight:"800",fontSize:10},error:{color:"#ffb0a5",backgroundColor:"#3a1d27",padding:12,borderRadius:8,fontSize:12,marginTop:10}
+  secondaryButtonText:{color:"#d8e5f1",fontWeight:"800",fontSize:10},error:{color:"#ffb0a5",backgroundColor:"#3a1d27",padding:12,borderRadius:8,fontSize:12,marginTop:10},
+  livePill:{flexDirection:"row",alignItems:"center",gap:7,backgroundColor:"#0c2038",borderColor:"#159b68",borderWidth:1,borderRadius:999,paddingHorizontal:12,paddingVertical:7},
+  dot:{width:8,height:8,borderRadius:4,backgroundColor:"#20e58b"},
+  liveText:{color:"#3aefa1",fontSize:10,fontWeight:"900",letterSpacing:.6}
 });
