@@ -9,6 +9,7 @@ on:
     paths:
       - scripts/probe-mackolik-row-layout.mjs
       - scripts/probe-live-sources.mjs
+      - scripts/probe-app-stats-path.ts
       - .github/workflows/mackolik-row-probe.yml
 
 permissions:
@@ -23,6 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci --ignore-scripts
       - name: Run probes
         run: |
           {
@@ -31,6 +33,9 @@ jobs:
             echo
             echo "== live sources probe =="
             node scripts/probe-live-sources.mjs 2>&1 || echo "exit $?"
+            echo
+            echo "== app statistics path =="
+            node --import tsx scripts/probe-app-stats-path.ts 2>&1 || echo "exit $?"
           } > probe-output.txt
           head -c 300000 probe-output.txt > /tmp/out.txt
           cat /tmp/out.txt
