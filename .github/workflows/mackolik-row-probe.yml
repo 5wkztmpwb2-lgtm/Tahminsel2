@@ -7,6 +7,7 @@ on:
     branches: [feat/coupon-tracker]
     paths:
       - scripts/probe-mackolik-row-layout.mjs
+      - scripts/probe-live-sources.mjs
       - .github/workflows/mackolik-row-probe.yml
 
 jobs:
@@ -20,3 +21,6 @@ jobs:
           node-version: 22
       - name: Print raw feed rows (yesterday, Istanbul time)
         run: node scripts/probe-mackolik-row-layout.mjs
+      - name: Print Nesine bulletin and Mackolik page structure
+        if: always()
+        run: node scripts/probe-live-sources.mjs
