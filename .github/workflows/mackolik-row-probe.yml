@@ -1,0 +1,26 @@
+name: Mackolik row layout probe
+
+# Runs only when the probe script or this file changes on the coupon branch.
+# It prints a few raw feed rows to the job log so the score columns can be verified.
+on:
+  push:
+    branches: [feat/coupon-tracker]
+    paths:
+      - scripts/probe-mackolik-row-layout.mjs
+      - scripts/probe-live-sources.mjs
+      - .github/workflows/mackolik-row-probe.yml
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Print raw feed rows (yesterday, Istanbul time)
+        run: node scripts/probe-mackolik-row-layout.mjs
+      - name: Print Nesine bulletin and Mackolik page structure
+        if: always()
+        run: node scripts/probe-live-sources.mjs

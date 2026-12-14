@@ -9,7 +9,7 @@ Independent personal football analysis application.
 - Analyze only supported markets with available evidence. Missing required data means no prediction.
 - European goal totals only: 0.5, 1.5, 2.5, 3.5. No Asian quarter-lines or player markets.
 - Show one aggregated odds pool, not bookmaker-by-bookmaker odds.
-- No coupons or coupon-related UI.
+- Coupons are a personal record only: the app saves coupons the user builds, settles them from match scores and shows profit/loss. It never places a bet. See "Coupon tracker" below.
 - Keep the existing tahminsel repository untouched.
 
 ## Maçkolik selected-match flow
@@ -25,6 +25,14 @@ Independent personal football analysis application.
 - `createTahminselRuntime` wires the Nesine public feed and request-scoped Maçkolik source into that API. The host server still injects its authenticated-session check and trusted historical-data loader.
 - `server.ts` is the Node host for this runtime. `render.yaml` configures the `tahminsel2-api` Render web service, `/health` health check, Node 22, and generated pairing/session secrets. A successful repository build does not by itself prove that the Render service is deployed or reachable; verify `https://<service>.onrender.com/health` before pairing the iPhone. The runtime does not require Supabase.
 - The public statistics-page URL and HTML structure remain subject to live fixture verification. If the page is unavailable or returns no parseable statistics, the result remains unavailable and the analysis layer must not invent evidence.
+
+## Coupon tracker
+- Pure logic lives in `src/domain/coupons/coupon-tracker.ts` (tests: `tests/coupon-tracker.test.ts`); the screen is `src/app/CouponsScreen.tsx`.
+- Only three market kinds can enter a coupon: both-halves BTTS yes, half-time/full-time and 6+ goals. Selections come from the analysis (when it has evidence) or can be added by typing the odds yourself.
+- A coupon is a "k of n" system: every k-leg combination is played, the stake is split equally across combinations, and only winning combinations pay `stake per combination x product of odds`. One selection per match, at most 10 selections.
+- Results are entered by hand per match (half-time and full-time score). A cancelled or postponed match is refunded at odds 1.00. Coupons and scores are stored on the device only (AsyncStorage); there is no server storage, so deleting the app deletes them.
+- The Kâr / Zarar balance counts only fully decided coupons. A coupon that pays out less than its stake sits under "Kazanan" but shows a negative net.
+- Automatic scores from Maçkolik are NOT implemented: the score columns of the public feed row have not been verified against live data. `scripts/probe-mackolik-row-layout.mjs` prints raw rows for that purpose (a path-filtered workflow runs it on the coupon branch); do not guess column indexes.
 
 ## Run the iPhone app
 1. Install dependencies with `npm install`.
