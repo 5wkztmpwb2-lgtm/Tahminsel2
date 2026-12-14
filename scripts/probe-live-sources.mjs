@@ -65,6 +65,31 @@ async function probeNesine() {
   console.log("NESINE_MARKET_TYPES (MTID | MT | MST : events)");
   for (const [key, count] of [...byType].sort((a, b) => b[1] - a[1]).slice(0, 40)) console.log("  " + key + " : " + count);
 
+  // Structure of every market type: outcome count, SOV (line) values and one sample
+  // outcome list next to the same event's 1X2 odds, so mappings can be verified from data.
+  const typeInfo = new Map();
+  for (const event of events) {
+    const ma = Array.isArray(event.MA) ? event.MA : [];
+    const x12 = ma.find(m => m.MTID === 1);
+    for (const market of ma) {
+      const info = typeInfo.get(market.MTID) ?? { count: 0, sizes: new Set(), sov: new Set(), samples: [] };
+      info.count += 1;
+      info.sizes.add((market.OCA ?? []).length);
+      info.sov.add(market.SOV);
+      if (info.samples.length < 2) info.samples.push({
+        odds: (market.OCA ?? []).map(o => o.N + ":" + o.O).join(" "),
+        x12: x12 ? (x12.OCA ?? []).map(o => o.N + ":" + o.O).join(" ") : "-",
+        match: event.HN + " v " + event.AN,
+      });
+      typeInfo.set(market.MTID, info);
+    }
+  }
+  console.log("NESINE_TYPE_STRUCTURE (MTID count sizes sov | samples)");
+  for (const [mtid, info] of [...typeInfo].sort((a, b) => b[1].count - a[1].count).slice(0, 120)) {
+    console.log("  MTID " + mtid + " n=" + info.count + " sizes=" + [...info.sizes].join("/") + " sov=" + [...info.sov].slice(0, 6).join(",") +
+      " | " + info.samples.map(x => "[" + x.odds + "] 1X2[" + x.x12 + "] " + x.match).join(" || "));
+  }
+
   const sample = events.find(event => Array.isArray(event.MA) && event.MA.length > 3) ?? events[0];
   if (sample) {
     const scalars = Object.fromEntries(Object.entries(sample).filter(([, value]) => typeof value !== "object"));

@@ -3,13 +3,12 @@ import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createTahminselRuntime } from "./src/application/create-tahminsel-runtime.js";
-import { JsonlHistoricalMatchStore } from "./src/infrastructure/history/jsonl-historical-match-store.js";
+import { createFeedHistoryLoader } from "./src/domain/matches/mackolik-feed-history.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const pairingCode = process.env.TAHMINSEL_PAIRING_CODE ?? "";
 const sessionSecret = process.env.TAHMINSEL_SESSION_SECRET ?? "";
-const historyFile = process.env.TAHMINSEL_HISTORY_FILE ?? "/var/data/tahminsel-history.jsonl";
-const historicalStore = new JsonlHistoricalMatchStore(historyFile);
+const loadFeedHistory = createFeedHistoryLoader();
 
 if (pairingCode.length < 24 || sessionSecret.length < 32) {
   console.error("Set TAHMINSEL_PAIRING_CODE (24+ chars) and TAHMINSEL_SESSION_SECRET (32+ chars).");
@@ -38,9 +37,8 @@ const runtime = createTahminselRuntime({
     const h = request.headers.get('authorization') ?? '';
     return validSession(h.startsWith('Bearer ') ? h.slice(7) : '');
   },
-  // Read only the selected fixture's competition from the mounted JSONL archive.
-  // Missing archive returns no history; malformed rows are rejected by the store.
-  loadHistoricalMatches: fixture => historicalStore.loadCompetitionMatches(fixture),
+  // Per clicked match: the last 28 days of Maçkolik's public daily result feed, kept in memory only.
+  loadHistoricalMatches: fixture => loadFeedHistory(fixture),
 });
 
 const pairingAttempts = new Map<string, { count: number; resetAt: number }>();
