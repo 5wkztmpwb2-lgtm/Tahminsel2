@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Platform, TextInput } from "react-native";
 import * as SecureStore from "expo-secure-store";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { CouponsScreen } from "./src/app/CouponsScreen";
+import {
+  MAX_COUPON_LEGS, classifyCouponMarket, couponSelectionLabel, parseStoredCoupons, parseStoredResults,
+  type CouponLeg, type MatchResult, type MatchResults, type SavedCoupon,
+} from "./src/domain/coupons/coupon-tracker";
 import {
   ActivityIndicator,
   FlatList,
@@ -53,7 +59,7 @@ type AnalysisResponse = {
     matchStatistics: { status: string; reason: string };
     teamPerformance: { status: string; reason: string };
     goalProbabilities: { status: string; reason: string; expectedGoals: { home: number; away: number; total: number }; fullTime: { homeWin: number; draw: number; awayWin: number; bttsYes: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number> } };
-    marketPredictions: { predictions: Array<{ marketId: string; selectionId: string; probability: number }> };
+    marketPredictions: { predictions: Array<{ marketId: string; selectionId: string; line?: number; decimalOdds: number; modelProbability: number; edge: number }> };
     eligibleMarketOutcomes: Array<unknown>;
   };
   context: {
@@ -71,7 +77,14 @@ type AnalysisResponse = {
   };
 };
 
-const DEFAULT_API_BASE = (process.env.EXPO_PUBLIC_TAHMINSEL_API_URL ?? "https://tahminsel2-api.onrender.com").replace(/\/$/, "");
+const COUPONS_KEY = "tahminsel_coupons_v1";
+const RESULTS_KEY = "tahminsel_results_v1";
+const MANUAL_PICKS: Array<[string, string]> = [
+  ["both-halves-btts", "yes-yes"], ["total-goals-range", "6-plus"],
+  ...(["1-1", "1-X", "1-2", "X-1", "X-X", "X-2", "2-1", "2-X", "2-2"] as const).map(id => ["half-time-full-time", id] as [string, string]),
+];
+
+const DEFAULT_API_BASE =(process.env.EXPO_PUBLIC_TAHMINSEL_API_URL ?? "https://tahminsel2-api.onrender.com").replace(/\/$/, "");
 async function readLocalSecret(key: string): Promise<string | null> {
   if (Platform.OS === "web") return window.localStorage.getItem(key);
   return SecureStore.getItemAsync(key);
@@ -125,6 +138,74 @@ export default function App() {
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
   const [analysing, setAnalysing] = useState(false);
   const [activeTab, setActiveTab] = useState<MainTab>("predictions");
+  const [coupons, setCoupons] = useState<SavedCoupon[]>([]);
+  const [results, setResults] = useState<MatchResults>({});
+  const [cart, setCart] = useState<CouponLeg[]>([]);
+  const [storageReady, setStorageReady] = useState(false);
+  const [storageError, setStorageError] = useState(false);
+  const [manualPick, setManualPick] = useState(MANUAL_PICKS[0]!.join("|"));
+  const [manualOdds, setManualOdds] = useState("");
+  const [manualError, setManualError] = useState<string | null>(null);
+
+  // Saved coupons live only on this device. Saving is switched on only after a clean read,
+  // so a failed or corrupt read can never be overwritten with an empty list.
+  useEffect(() => {
+    void Promise.all([AsyncStorage.getItem(COUPONS_KEY), AsyncStorage.getItem(RESULTS_KEY)])
+      .then(([storedCoupons, storedResults]) => {
+        setCoupons(parseStoredCoupons(storedCoupons ? JSON.parse(storedCoupons) : []));
+        setResults(parseStoredResults(storedResults ? JSON.parse(storedResults) : {}));
+        setStorageReady(true);
+      })
+      .catch(() => setStorageError(true));
+  }, []);
+  useEffect(() => {
+    if (!storageReady) return;
+    void AsyncStorage.setItem(COUPONS_KEY, JSON.stringify(coupons)).catch(() => setStorageError(true));
+    void AsyncStorage.setItem(RESULTS_KEY, JSON.stringify(results)).catch(() => setStorageError(true));
+  }, [storageReady, coupons, results]);
+
+  const addToCart = useCallback((leg: CouponLeg) => {
+    setCart(current => {
+      const others = current.filter(item => item.fixtureId !== leg.fixtureId);
+      return others.length >= MAX_COUPON_LEGS ? current : [...others, leg];
+    });
+  }, []);
+  const removeFromCart = useCallback((fixtureId: string) => setCart(current => current.filter(item => item.fixtureId !== fixtureId)), []);
+  const saveCoupon = useCallback((coupon: SavedCoupon) => { setCoupons(current => [...current, coupon]); setCart([]); }, []);
+  const deleteCoupon = useCallback((id: string) => setCoupons(current => current.filter(item => item.id !== id)), []);
+  const setMatchResult = useCallback((fixtureId: string, result: MatchResult | null) => {
+    setResults(current => {
+      const next = { ...current };
+      if (result) next[fixtureId] = result; else delete next[fixtureId];
+      return next;
+    });
+  }, []);
+  const legFor = useCallback((fixture: Fixture, marketId: string, selectionId: string, decimalOdds: number): CouponLeg | null => {
+    const marketClass = classifyCouponMarket(marketId, selectionId);
+    if (!marketClass || !Number.isFinite(decimalOdds) || decimalOdds <= 1) return null;
+    return {
+      fixtureId: fixture.nesineMatchId, homeTeam: fixture.homeTeam, awayTeam: fixture.awayTeam,
+      competition: fixture.competition, kickoff: fixture.kickoff, marketId, selectionId,
+      selectionLabel: couponSelectionLabel(marketId, selectionId), decimalOdds, marketClass,
+    };
+  }, []);
+  const addManualSelection = useCallback(() => {
+    if (!selected) return;
+    const [marketId, selectionId] = manualPick.split("|") as [string, string];
+    const odds = Number(manualOdds.trim().replace(",", "."));
+    const leg = legFor(selected, marketId, selectionId, odds);
+    if (!leg) { setManualError("Oran 1.00'dan büyük bir sayı olmalı."); return; }
+    setManualError(null);
+    setManualOdds("");
+    addToCart(leg);
+  }, [selected, manualPick, manualOdds, legFor, addToCart]);
+  const couponCandidates = useMemo(() => {
+    if (!selected || !analysis) return [];
+    return analysis.expertBots.marketPredictions.predictions.flatMap(prediction => {
+      const leg = legFor(selected, prediction.marketId, prediction.selectionId, prediction.decimalOdds);
+      return leg ? [{ prediction, leg }] : [];
+    });
+  }, [selected, analysis, legFor]);
 
   const apiConfigured = apiBase.length > 0 && Boolean(sessionToken);
   useEffect(() => {
@@ -320,6 +401,38 @@ export default function App() {
             </View>
           </View>
           <View style={styles.statusStrip}><Text style={styles.small}>Maçkolik: {analysis.statistics.status.toUpperCase()} · Maç ID: {analysis.statistics.matchId ?? "Doğrulanmadı"}</Text><Text style={styles.small}>Veri durumu: {analysis.context.status.toUpperCase()}</Text></View>
+          <View style={styles.innerCard}>
+            <Text style={styles.innerTitle}>Kupona Eklenebilir Seçimler</Text>
+            {couponCandidates.length ? couponCandidates.map(({ prediction, leg }) => {
+              const inCart = cart.some(item => item.fixtureId === leg.fixtureId && item.marketId === leg.marketId && item.selectionId === leg.selectionId);
+              return (
+                <View key={leg.marketId + leg.selectionId} style={styles.botRow}>
+                  <Text style={styles.botName}>{leg.selectionLabel} · oran {leg.decimalOdds.toFixed(2)}</Text>
+                  <Text style={styles.small}>Model olasılığı %{Math.round(prediction.modelProbability * 100)} · oranın ima ettiği %{Math.round(100 / leg.decimalOdds)}</Text>
+                  <Pressable onPress={() => addToCart(leg)} style={styles.cartButton}><Text style={styles.cartButtonText}>{inCart ? "SEPETTE ✓" : "SEPETE EKLE"}</Text></Pressable>
+                </View>
+              );
+            }) : <Text style={styles.muted}>Bu maç için analizi hazır, kuponda kullanılabilen seçim yok. Analiz geçmiş maç verisi ister; veri yoksa aşağıdan oranı kendin girebilirsin.</Text>}
+            <Text style={[styles.innerTitle, { marginTop: 14 }]}>Oranı Kendin Gir</Text>
+            <View style={styles.manualChips}>
+              {MANUAL_PICKS.map(([marketId, selectionId]) => {
+                const key = marketId + "|" + selectionId;
+                return (
+                  <Pressable key={key} onPress={() => setManualPick(key)} style={[styles.manualChip, manualPick === key && styles.manualChipActive]}>
+                    <Text style={manualPick === key ? styles.manualChipTextActive : styles.manualChipText}>{couponSelectionLabel(marketId, selectionId)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <TextInput value={manualOdds} onChangeText={setManualOdds} keyboardType="decimal-pad" placeholder="Oran (örn. 2.40)" placeholderTextColor="#61796b" style={styles.pairInput} />
+            {manualError ? <Text style={styles.error}>{manualError}</Text> : null}
+            <Pressable onPress={addManualSelection} style={styles.cartButton}><Text style={styles.cartButtonText}>SEPETE EKLE</Text></Pressable>
+            {cart.length ? (
+              <Pressable onPress={() => setActiveTab("coupons")} style={styles.secondaryButton}>
+                <Text style={styles.secondaryButtonText}>SEPETİ AÇ ({cart.length} SEÇİM)</Text>
+              </Pressable>
+            ) : null}
+          </View>
           <Text style={styles.panelSubTitle}>KANIT DURUMU</Text>
           {Object.entries(analysis.context.evidence).map(([key,value])=><View key={key} style={styles.statusRow}><Text style={styles.muted}>{({fullTimeGoals:"Maç gol verisi",firstHalfGoals:"İlk yarı gol verisi",secondHalfGoals:"İkinci yarı gol verisi",expectedGoals:"xG verisi",mackolikMatchStatistics:"Maçkolik istatistikleri"} as Record<string,string>)[key] ?? key}</Text><Text style={Boolean(value)?styles.good:styles.unavailable}>{Boolean(value)?"MEVCUT":"YOK"}</Text></View>)}
         </> : <View style={styles.empty}><Text style={styles.emptyTitle}>Analiz hazır</Text><Text style={styles.muted}>Seçilen maçın analizini görmek için bekleyin.</Text></View>}
@@ -349,12 +462,12 @@ export default function App() {
         <ScrollView style={styles.mainScroll} contentContainerStyle={styles.mainContent}>
           <View style={styles.panelHeadingRow}>
             <View>
-              <Text style={styles.pageTitle}>{activeTab === "predictions" ? "Futbol Analiz Terminali" : activeTab === "status" ? "Sistem Durumu" : activeTab === "coupons" ? "Hazır Kuponlar" : "Veri Havuzu"}</Text>
+              <Text style={styles.pageTitle}>{activeTab === "predictions" ? "Futbol Analiz Terminali" : activeTab === "status" ? "Sistem Durumu" : activeTab === "coupons" ? "Kuponlarım" : "Veri Havuzu"}</Text>
               <Text style={styles.muted}>TAHMİNSEL  /  KANITA DAYALI FUTBOL ANALİZİ</Text>
             </View>
             <View style={styles.livePill}><View style={styles.dot} /><Text style={styles.liveText}>48 SAAT</Text></View>
           </View>
-          {!sessionToken ? (
+          {!sessionToken && activeTab !== "coupons" ? (
             <View style={styles.panel}>
               <Text style={styles.panelTitle}>SUNUCU BAĞLANTISI</Text>
               <Text style={styles.muted}>Tahminsel2 API adresini kaydet ve cihazı eşleştir.</Text>
@@ -384,10 +497,12 @@ export default function App() {
               {error ? <Text style={styles.error}>{error}</Text> : null}
             </View>
           ) : activeTab === "coupons" ? (
-            <View style={styles.panel}>
-              <Text style={styles.panelTitle}>SİSTEM KUPONLARI</Text>
-              <View style={styles.empty}><Text style={styles.emptyTitle}>Doğrulanmış kupon bekleniyor</Text><Text style={styles.muted}>Yalnızca market anlamı, oranı ve maç verisi doğrulanan seçimler kupona alınır.</Text></View>
-            </View>
+            <CouponsScreen
+              cart={cart} coupons={coupons} results={results}
+              storageReady={storageReady} storageError={storageError}
+              onRemoveFromCart={removeFromCart} onSave={saveCoupon}
+              onSetResult={setMatchResult} onDeleteCoupon={deleteCoupon}
+            />
           ) : (
             <View style={styles.panel}>
               <Text style={styles.panelTitle}>TAMAMLANAN MAÇLAR</Text>
@@ -445,6 +560,12 @@ const styles = StyleSheet.create({
   primaryButton:{alignItems:"center",backgroundColor:"#17d987",borderColor:"#37f0a0",borderWidth:1,borderRadius:9,padding:14,marginTop:10},
   primaryButtonText:{color:"#052519",fontWeight:"900",fontSize:11,letterSpacing:.6},secondaryButton:{alignItems:"center",backgroundColor:"#102943",borderColor:"#34516e",borderWidth:1,borderRadius:9,padding:14,marginTop:9},
   secondaryButtonText:{color:"#d8e5f1",fontWeight:"800",fontSize:10},error:{color:"#ffb0a5",backgroundColor:"#3a1d27",padding:12,borderRadius:8,fontSize:12,marginTop:10},
+  cartButton:{alignItems:"center",backgroundColor:"#102943",borderColor:"#159b68",borderWidth:1,borderRadius:9,padding:11,marginTop:8},
+  cartButtonText:{color:"#3aefa1",fontWeight:"900",fontSize:10,letterSpacing:.6},
+  manualChips:{flexDirection:"row",flexWrap:"wrap",gap:6,marginBottom:4},
+  manualChip:{backgroundColor:"#10263e",borderColor:"#29435f",borderWidth:1,borderRadius:8,paddingHorizontal:9,paddingVertical:7},
+  manualChipActive:{backgroundColor:"#087f59",borderColor:"#18d98a"},
+  manualChipText:{color:"#e2ebf4",fontSize:10},manualChipTextActive:{color:"#fff",fontSize:10,fontWeight:"900"},
   livePill:{flexDirection:"row",alignItems:"center",gap:7,backgroundColor:"#0c2038",borderColor:"#159b68",borderWidth:1,borderRadius:999,paddingHorizontal:12,paddingVertical:7},
   dot:{width:8,height:8,borderRadius:4,backgroundColor:"#20e58b"},
   liveText:{color:"#3aefa1",fontSize:10,fontWeight:"900",letterSpacing:.6}
