@@ -37,7 +37,7 @@ const runtime = createTahminselRuntime({
     const h = request.headers.get('authorization') ?? '';
     return validSession(h.startsWith('Bearer ') ? h.slice(7) : '');
   },
-  // Per clicked match: the last 28 days of Maçkolik's public daily result feed, kept in memory only.
+  // Per clicked match: the last 12 weeks (read backwards, stops once both teams have enough matches) of Maçkolik's public daily result feed, kept in memory only.
   loadHistoricalMatches: fixture => loadFeedHistory(fixture),
 });
 

@@ -13,7 +13,7 @@ const now = () => new Date("2026-12-14T12:00:00Z");
 describe("feed history loader", () => {
   it("returns same-league finished matches and renames clicked teams to Nesine names", async () => {
     const calls: string[] = [];
-    const load = createFeedHistoryLoader({ now, days: 3, fetchImpl: (async (url: string) => {
+    const load = createFeedHistoryLoader({ now, days: 7, fetchImpl: (async (url: string) => {
       calls.push(url);
       const d = new URL(url).searchParams.get("date")!;
       const rows = d === "13/12/2026"
@@ -22,14 +22,36 @@ describe("feed history loader", () => {
       return new Response(JSON.stringify({ m: rows }), { status: 200 });
     }) as unknown as typeof fetch });
     const matches = await load(fixture);
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(7);
     expect(matches.map(m => m.matchId).sort()).toEqual(["1", "3"]);
     expect(matches.find(m => m.matchId === "1")).toMatchObject({ homeTeam: "Rizespor", awayTeam: "Başakşehir", homeFirstHalfGoals: 1, competition: "Süper Lig" });
     await load(fixture);
-    expect(calls).toHaveLength(3); // cached
+    expect(calls).toHaveLength(7); // cached
   });
   it("survives failing days and returns [] when the teams are not found", async () => {
     const load = createFeedHistoryLoader({ now, days: 2, fetchImpl: (async () => new Response("no", { status: 500 })) as typeof fetch });
     expect(await load(fixture)).toEqual([]);
+  });
+});
+
+describe("adaptive window", () => {
+  it("stops after the first week when both teams already have enough matches", async () => {
+    const calls: string[] = [];
+    const rows = (d: string) => {
+      const day = Number(d.slice(0, 2));
+      return [
+        row(day * 10 + 1, "Çaykur Rizespor", "Takım" + day, [1, 0], [0, 0], d),
+        row(day * 10 + 2, "Başakşehir FK", "Rakip" + day, [2, 1], [1, 0], d),
+        row(day * 10 + 3, "X" + day, "Çaykur Rizespor", [0, 0], [0, 0], d),
+        row(day * 10 + 4, "Y" + day, "Başakşehir FK", [1, 1], [0, 1], d),
+      ];
+    };
+    const load = createFeedHistoryLoader({ now, days: 84, fetchImpl: (async (url: string) => {
+      calls.push(url);
+      return new Response(JSON.stringify({ m: rows(new URL(url).searchParams.get("date")!) }), { status: 200 });
+    }) as unknown as typeof fetch });
+    const matches = await load(fixture);
+    expect(calls.length).toBe(7);
+    expect(matches.length).toBeGreaterThan(10);
   });
 });
