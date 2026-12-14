@@ -4,7 +4,10 @@ import { parseMackolikFinishedScore } from "./mackolik-public-source.js";
 
 const FEED_URL = "https://vd.mackolik.com/livedata";
 const REQUEST_TIMEOUT_MS = 12_000;
-const DEFAULT_DAYS = 28;
+const DEFAULT_DAYS = 84;
+const STEP_DAYS = 7;
+const ENOUGH_MATCHES = 6;
+const ENOUGH_PER_VENUE = 3;
 const CONCURRENCY = 4;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
@@ -113,15 +116,31 @@ export function createFeedHistoryLoader(options: FeedHistoryOptions = {}) {
     const home = normalize(fixture.homeTeam);
     const away = normalize(fixture.awayTeam);
     const nowMs = now().getTime();
-    const dates: string[] = [];
-    for (let i = 1; i <= days; i += 1) dates.push(istanbulDate(nowMs - i * 24 * 60 * 60 * 1000));
-
-    const perDay: FinishedRow[][] = [];
-    for (let i = 0; i < dates.length; i += CONCURRENCY) {
-      const batch = await Promise.all(dates.slice(i, i + CONCURRENCY).map(d => rowsForDate(d).catch(() => [] as FinishedRow[])));
-      perDay.push(...batch);
+    // Read the feed backwards one week at a time and stop as soon as both clicked
+    // teams have enough matches (at least 6, with 3 at home and 3 away). This keeps
+    // the number of requests per click as small as the data allows.
+    const all: FinishedRow[] = [];
+    const involves = (r: FinishedRow, team: string, side: "home" | "away" | "any") => {
+      const h = sameTeam(normalize(r.homeTeam), team), a = sameTeam(normalize(r.awayTeam), team);
+      return side === "home" ? h : side === "away" ? a : h || a;
+    };
+    const enough = () => {
+      const league = all.find(r => involves(r, home, "any"));
+      const pool = league ? all.filter(r => r.league === league.league && r.country === league.country) : [];
+      return [home, away].every(team =>
+        pool.filter(r => involves(r, team, "any")).length >= ENOUGH_MATCHES &&
+        pool.filter(r => involves(r, team, team === home ? "home" : "away")).length >= ENOUGH_PER_VENUE &&
+        pool.filter(r => involves(r, team, team === home ? "away" : "home")).length >= ENOUGH_PER_VENUE);
+    };
+    for (let offset = 1; offset <= days; offset += STEP_DAYS) {
+      const dates: string[] = [];
+      for (let i = offset; i < offset + STEP_DAYS && i <= days; i += 1) dates.push(istanbulDate(nowMs - i * 24 * 60 * 60 * 1000));
+      for (let i = 0; i < dates.length; i += CONCURRENCY) {
+        const batch = await Promise.all(dates.slice(i, i + CONCURRENCY).map(d => rowsForDate(d).catch(() => [] as FinishedRow[])));
+        all.push(...batch.flat());
+      }
+      if (enough()) break;
     }
-    const all = perDay.flat();
 
     // The clicked match's league is taken from the most recent row of either team.
     const teamRows = all.filter(r => [home, away].some(t => sameTeam(normalize(r.homeTeam), t) || sameTeam(normalize(r.awayTeam), t)));
