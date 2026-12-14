@@ -90,6 +90,36 @@ async function probeNesine() {
       " | " + info.samples.map(x => "[" + x.odds + "] 1X2[" + x.x12 + "] " + x.match).join(" || "));
   }
 
+  // Exact provider field combinations (MT|MST|VT|SOV) per candidate market type, plus the
+  // outcome-N ordering evidence needed to review code mappings.
+  const combos = new Map();
+  for (const event of events) for (const market of Array.isArray(event.MA) ? event.MA : []) {
+    const size = (market.OCA ?? []).length;
+    if (![2, 4, 9].includes(size)) continue;
+    const key = market.MTID + " size=" + size;
+    const set = combos.get(key) ?? new Map();
+    const combo = [market.MT, market.MST, market.VT, market.SOV].join("|");
+    set.set(combo, (set.get(combo) ?? 0) + 1);
+    combos.set(key, set);
+  }
+  console.log("NESINE_FIELD_COMBOS (MTID size: MT|MST|VT|SOV x count)");
+  for (const [key, set] of [...combos].sort()) console.log("  " + key + ": " + [...set].slice(0, 4).map(([c, n]) => c + " x" + n).join(" ; "));
+
+  // Mean implied probability per outcome N, to identify total-goal-range style markets.
+  const stats = new Map();
+  for (const event of events) for (const market of Array.isArray(event.MA) ? event.MA : []) {
+    const oca = market.OCA ?? [];
+    if (oca.length !== 4 || !oca.every(o => o.O > 1.01)) continue;
+    const sum = oca.reduce((t, o) => t + 1 / o.O, 0);
+    const entry = stats.get(market.MTID) ?? { n: 0, p: [0, 0, 0, 0] };
+    entry.n += 1;
+    oca.forEach((o, i) => { entry.p[i] += 1 / o.O / sum; });
+    stats.set(market.MTID, entry);
+  }
+  console.log("NESINE_FOUR_OUTCOME_MEAN_PROB (MTID n: p1 p2 p3 p4)");
+  for (const [mtid, e] of [...stats].filter(([, e]) => e.n >= 20).sort((a, b) => b[1].n - a[1].n))
+    console.log("  " + mtid + " n=" + e.n + ": " + e.p.map(v => (v / e.n).toFixed(3)).join(" "));
+
   const sample = events.find(event => Array.isArray(event.MA) && event.MA.length > 3) ?? events[0];
   if (sample) {
     const scalars = Object.fromEntries(Object.entries(sample).filter(([, value]) => typeof value !== "object"));
