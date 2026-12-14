@@ -94,6 +94,39 @@ export function parseMackolikStatisticsHtml(html: string): import("./statistics-
   return [...result.values()];
 }
 
+export interface MackolikFinishedScore {
+  homeFullTime: number;
+  awayFullTime: number;
+  homeFirstHalf: number;
+  awayFirstHalf: number;
+}
+
+/**
+ * Reads a finished score from a Maçkolik day-feed row. The layout was verified
+ * against real matches: [6] status "MS", [7] half-time "H-A", [12]/[13] full-time
+ * goals, [29]/[30] string copies of full-time, [31]/[32] string copies of half-time.
+ * A score is returned only when every redundant copy agrees; otherwise null, so a
+ * shifted or partial row can never settle a coupon.
+ */
+export function parseMackolikFinishedScore(row: unknown): MackolikFinishedScore | null {
+  if (!Array.isArray(row) || row.length < 37) return null;
+  if (String(row[6] ?? "").trim() !== "MS") return null;
+  const whole = (value: unknown): number | null => {
+    const text = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
+    return /^\d{1,2}$/.test(text) ? Number(text) : null;
+  };
+  const homeFullTime = whole(row[12]);
+  const awayFullTime = whole(row[13]);
+  const half = typeof row[7] === "string" ? row[7].trim().match(/^(\d{1,2})\s*-\s*(\d{1,2})$/) : null;
+  if (homeFullTime === null || awayFullTime === null || !half) return null;
+  const homeFirstHalf = Number(half[1]);
+  const awayFirstHalf = Number(half[2]);
+  if (whole(row[29]) !== homeFullTime || whole(row[30]) !== awayFullTime) return null;
+  if (whole(row[31]) !== homeFirstHalf || whole(row[32]) !== awayFirstHalf) return null;
+  if (homeFirstHalf > homeFullTime || awayFirstHalf > awayFullTime) return null;
+  return { homeFullTime, awayFullTime, homeFirstHalf, awayFirstHalf };
+}
+
 export function buildMackolikStatisticsUrl(homeTeam: string, awayTeam: string, matchId: string): string {
   const slugPart = (value: string) => value.normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -103,9 +136,16 @@ export function buildMackolikStatisticsUrl(homeTeam: string, awayTeam: string, m
   return MACKOLIK_BASE_URL + "/mac/" + slug + "/istatistik/" + encodeURIComponent(matchId);
 }
 
+export type MackolikResultLookup =
+  | { status: "played"; score: MackolikFinishedScore }
+  | { status: "not_finished" }
+  | { status: "not_found" };
+
 export function createMackolikPublicMatchSource(
   options: MackolikPublicSourceOptions = {},
-): MackolikPublicMatchSource {
+): MackolikPublicMatchSource & {
+  findResultForNesineMatch(fixture: NesineFixture): Promise<MackolikResultLookup>;
+} {
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? (() => new Date());
   const dayCache = new Map<string, Promise<FeedRow[]>>();
@@ -232,6 +272,18 @@ export function createMackolikPublicMatchSource(
       };
       for (const item of candidates) selectedIds.set(item.matchId, { date, fixture: item });
       return candidates;
+    },
+
+    async findResultForNesineMatch(fixture: NesineFixture): Promise<MackolikResultLookup> {
+      const rows = await rowsForDate(trDate(fixture.kickoff), true);
+      const home = normalizeIdentityLabel(fixture.homeTeam);
+      const away = normalizeIdentityLabel(fixture.awayTeam);
+      const matches = rows.filter(row => Array.isArray(row) &&
+        normalizeIdentityLabel(row[2]) === home && normalizeIdentityLabel(row[4]) === away &&
+        parse(row) !== null);
+      if (matches.length !== 1) return { status: "not_found" };
+      const score = parseMackolikFinishedScore(matches[0]);
+      return score ? { status: "played", score } : { status: "not_finished" };
     },
 
     getLastLookupDiagnostics() {

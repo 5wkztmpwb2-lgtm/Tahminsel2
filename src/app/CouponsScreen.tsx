@@ -17,6 +17,8 @@ export interface CouponsScreenProps {
   onSave: (coupon: SavedCoupon) => void;
   onSetResult: (fixtureId: string, result: MatchResult | null) => void;
   onDeleteCoupon: (id: string) => void;
+  /** Fetches finished scores from the server; undefined when there is no session. */
+  onRefreshResults?: () => Promise<string>;
 }
 
 const ERRORS: Record<string, string> = {
@@ -177,6 +179,14 @@ export function CouponsScreen(props: CouponsScreenProps) {
   const [sizeChoice, setSizeChoice] = useState<number | null>(null);
   const [stakeText, setStakeText] = useState("100");
   const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshNote, setRefreshNote] = useState<string | null>(null);
+  const refreshResults = async () => {
+    if (!props.onRefreshResults || refreshing) return;
+    setRefreshing(true); setRefreshNote(null);
+    try { setRefreshNote(await props.onRefreshResults()); } catch { setRefreshNote("Sonuçlar alınamadı. Daha sonra tekrar dene veya skoru elle gir."); }
+    setRefreshing(false);
+  };
 
   const evaluations = useMemo(() => new Map(coupons.map(coupon => [coupon.id, evaluateCoupon(coupon, results)])), [coupons, results]);
   const summary = useMemo(() => summarizeCoupons(coupons, results), [coupons, results]);
@@ -289,6 +299,16 @@ export function CouponsScreen(props: CouponsScreenProps) {
         </View>
       ) : (
         <View>
+          {section === "pending" ? (
+            <View style={s.panel}>
+              {props.onRefreshResults ? (
+                <Pressable onPress={() => void refreshResults()} style={s.primaryButton}>
+                  <Text style={s.primaryButtonText}>{refreshing ? "SONUÇLAR ALINIYOR…" : "SONUÇLARI GÜNCELLE"}</Text>
+                </Pressable>
+              ) : <Text style={s.small}>Sonuçları otomatik almak için Ayarlar'dan eşleşmeyi tamamla; elle skor girmek her zaman mümkün.</Text>}
+              {refreshNote ? <Text style={s.small}>{refreshNote}</Text> : null}
+            </View>
+          ) : null}
           {listFor.length === 0 ? (
             <View style={s.panel}><View style={s.empty}><Text style={s.emptyTitle}>{emptyText}</Text></View></View>
           ) : listFor.map(coupon => (
