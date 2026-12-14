@@ -1,0 +1,153 @@
+import type { HistoricalTeamMatch } from "../analysis/historical-profile.js";
+import type { NesineFixture } from "./match-identity.js";
+import { parseMackolikFinishedScore } from "./mackolik-public-source.js";
+
+const FEED_URL = "https://vd.mackolik.com/livedata";
+const REQUEST_TIMEOUT_MS = 12_000;
+const DEFAULT_DAYS = 28;
+const CONCURRENCY = 4;
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
+interface FinishedRow {
+  matchId: string;
+  homeTeam: string;
+  awayTeam: string;
+  league: string;
+  country: string;
+  kickoff: string;
+  homeGoals: number;
+  awayGoals: number;
+  homeFirstHalfGoals: number;
+  awayFirstHalfGoals: number;
+}
+
+export interface FeedHistoryOptions {
+  fetchImpl?: typeof fetch;
+  now?: () => Date;
+  days?: number;
+}
+
+function normalize(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value.normalize("NFKD").replace(/[̀-ͯ]/g, "")
+    .toLocaleLowerCase("tr-TR").replace(/ı/g, "i")
+    .replace(/\b(football club|fc|cf|ud|cd|sad|afc|fk|sk)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+}
+
+/** A team name matches when all words of the shorter name appear in the longer one. */
+function sameTeam(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const x = new Set(a.split(" ")), y = new Set(b.split(" "));
+  const [small, large] = x.size <= y.size ? [x, y] : [y, x];
+  return [...small].every(word => large.has(word));
+}
+
+function istanbulDate(ms: number): string {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric" })
+    .formatToParts(new Date(ms));
+  const get = (type: string) => parts.find(p => p.type === type)?.value ?? "";
+  return get("day") + "/" + get("month") + "/" + get("year");
+}
+
+function rowKickoff(date: unknown, time: unknown): string | null {
+  const d = String(date ?? "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const t = String(time ?? "").match(/^(\d{1,2}):(\d{2})$/);
+  if (!d || !t) return null;
+  const parsed = new Date(d[3] + "-" + d[2] + "-" + d[1] + "T" + t[1]!.padStart(2, "0") + ":" + t[2] + ":00+03:00");
+  return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
+}
+
+function reduceRows(rows: unknown[]): FinishedRow[] {
+  const out: FinishedRow[] = [];
+  for (const row of rows) {
+    const score = parseMackolikFinishedScore(row);
+    if (!score || !Array.isArray(row)) continue;
+    const group = Array.isArray(row[36]) ? row[36] as unknown[] : [];
+    const kickoff = rowKickoff(row[35], row[16]);
+    const matchId = String(row[0] ?? "").trim();
+    const homeTeam = String(row[2] ?? "").trim();
+    const awayTeam = String(row[4] ?? "").trim();
+    const league = String(group[3] ?? "").trim();
+    if (!kickoff || !matchId || !homeTeam || !awayTeam || !league) continue;
+    out.push({
+      matchId, homeTeam, awayTeam, league, country: String(group[1] ?? "").trim(), kickoff,
+      homeGoals: score.homeFullTime, awayGoals: score.awayFullTime,
+      homeFirstHalfGoals: score.homeFirstHalf, awayFirstHalfGoals: score.awayFirstHalf,
+    });
+  }
+  return out;
+}
+
+/**
+ * Builds a team's recent history from Maçkolik's public daily result feed (the
+ * statistics pages are not reachable from servers). Per clicked match it reads the
+ * last N days' feeds, keeps only finished rows in memory (cached for a few hours),
+ * and returns the finished matches of the clicked match's league. Nothing is stored.
+ */
+export function createFeedHistoryLoader(options: FeedHistoryOptions = {}) {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const now = options.now ?? (() => new Date());
+  const days = options.days ?? DEFAULT_DAYS;
+  const cache = new Map<string, { at: number; rows: Promise<FinishedRow[]> }>();
+
+  function rowsForDate(date: string): Promise<FinishedRow[]> {
+    const hit = cache.get(date);
+    if (hit && now().getTime() - hit.at < CACHE_TTL_MS) return hit.rows;
+    const request = (async () => {
+      const response = await fetchImpl(FEED_URL + "?date=" + encodeURIComponent(date) + "&_=" + now().getTime(), {
+        headers: { Accept: "application/json", "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8" },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (!response.ok) throw new Error("feed_http_" + response.status);
+      const payload = await response.json() as { m?: unknown[] };
+      return reduceRows(Array.isArray(payload?.m) ? payload.m : []);
+    })();
+    cache.set(date, { at: now().getTime(), rows: request });
+    request.catch(() => { if (cache.get(date)?.rows === request) cache.delete(date); });
+    return request;
+  }
+
+  return async function loadHistoricalMatches(fixture: NesineFixture): Promise<HistoricalTeamMatch[]> {
+    const home = normalize(fixture.homeTeam);
+    const away = normalize(fixture.awayTeam);
+    const nowMs = now().getTime();
+    const dates: string[] = [];
+    for (let i = 1; i <= days; i += 1) dates.push(istanbulDate(nowMs - i * 24 * 60 * 60 * 1000));
+
+    const perDay: FinishedRow[][] = [];
+    for (let i = 0; i < dates.length; i += CONCURRENCY) {
+      const batch = await Promise.all(dates.slice(i, i + CONCURRENCY).map(d => rowsForDate(d).catch(() => [] as FinishedRow[])));
+      perDay.push(...batch);
+    }
+    const all = perDay.flat();
+
+    // The clicked match's league is taken from the most recent row of either team.
+    const teamRows = all.filter(r => [home, away].some(t => sameTeam(normalize(r.homeTeam), t) || sameTeam(normalize(r.awayTeam), t)));
+    const latest = [...teamRows].sort((a, b) => Date.parse(b.kickoff) - Date.parse(a.kickoff))[0];
+    if (!latest) return [];
+    const homeLeagueRow = teamRows.find(r => sameTeam(normalize(r.homeTeam), home) || sameTeam(normalize(r.awayTeam), home));
+    const league = (homeLeagueRow ?? latest);
+    // Rename the two clicked teams to the Nesine names so the profile builder finds them.
+    const rename = (name: string) => {
+      const key = normalize(name);
+      if (sameTeam(key, home)) return fixture.homeTeam;
+      if (sameTeam(key, away)) return fixture.awayTeam;
+      return name;
+    };
+    const seen = new Set<string>();
+    const result: HistoricalTeamMatch[] = [];
+    for (const r of all) {
+      if (r.league !== league.league || r.country !== league.country || seen.has(r.matchId)) continue;
+      seen.add(r.matchId);
+      result.push({
+        status: "completed", matchId: r.matchId, competition: fixture.competition, kickoff: r.kickoff,
+        homeTeam: rename(r.homeTeam), awayTeam: rename(r.awayTeam),
+        homeGoals: r.homeGoals, awayGoals: r.awayGoals,
+        homeFirstHalfGoals: r.homeFirstHalfGoals, awayFirstHalfGoals: r.awayFirstHalfGoals,
+      });
+    }
+    return result;
+  };
+}
