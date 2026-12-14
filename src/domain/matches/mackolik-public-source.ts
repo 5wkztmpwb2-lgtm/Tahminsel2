@@ -278,9 +278,23 @@ export function createMackolikPublicMatchSource(
       const rows = await rowsForDate(trDate(fixture.kickoff), true);
       const home = normalizeIdentityLabel(fixture.homeTeam);
       const away = normalizeIdentityLabel(fixture.awayTeam);
-      const matches = rows.filter(row => Array.isArray(row) &&
-        normalizeIdentityLabel(row[2]) === home && normalizeIdentityLabel(row[4]) === away &&
-        parse(row) !== null);
+      const kickoffMs = Date.parse(fixture.kickoff);
+      // Maçkolik writes longer names ("Çaykur Rizespor", "Başakşehir FK"), so a team
+      // matches when its words are all contained in the other name, and the kickoff
+      // time must agree within 10 minutes. Exactly one row may qualify.
+      const sameTeam = (a: string, b: string) => {
+        if (!a || !b) return false;
+        if (a === b) return true;
+        const x = new Set(a.split(" ")), y = new Set(b.split(" "));
+        const [small, large] = x.size <= y.size ? [x, y] : [y, x];
+        return [...small].every(word => large.has(word));
+      };
+      const matches = rows.filter(row => {
+        if (!Array.isArray(row) || parse(row) === null) return false;
+        if (!sameTeam(normalizeIdentityLabel(row[2]), home) || !sameTeam(normalizeIdentityLabel(row[4]), away)) return false;
+        const rowKickoff = Date.parse(kickoff(row[35], row[16]) ?? "");
+        return Number.isFinite(rowKickoff) && Math.abs(rowKickoff - kickoffMs) <= 10 * 60 * 1000;
+      });
       if (matches.length !== 1) return { status: "not_found" };
       const score = parseMackolikFinishedScore(matches[0]);
       return score ? { status: "played", score } : { status: "not_finished" };
