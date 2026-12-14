@@ -25,6 +25,9 @@ describe("feed history loader", () => {
     expect(calls).toHaveLength(7);
     expect(matches.map(m => m.matchId).sort()).toEqual(["1", "3"]);
     expect(matches.find(m => m.matchId === "1")).toMatchObject({ homeTeam: "Rizespor", awayTeam: "Başakşehir", homeFirstHalfGoals: 1, competition: "Süper Lig" });
+    const first = matches.find(m => m.matchId === "1")!;
+    expect(first.homeOpponentStrength).toBeGreaterThanOrEqual(0);
+    expect(first.awayOpponentStrength).toBeLessThanOrEqual(100);
     await load(fixture);
     expect(calls).toHaveLength(7); // cached
   });

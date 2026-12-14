@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createTahminselRuntime } from "./src/application/create-tahminsel-runtime.js";
+import { APPROVED_NESINE_CODE_MAPPINGS } from "./src/domain/bets/approved-nesine-code-mappings.js";
 import { createFeedHistoryLoader } from "./src/domain/matches/mackolik-feed-history.js";
 
 const port = Number(process.env.PORT ?? 10000);
@@ -39,6 +40,7 @@ const runtime = createTahminselRuntime({
   },
   // Per clicked match: the last 12 weeks (read backwards, stops once both teams have enough matches) of Maçkolik's public daily result feed, kept in memory only.
   loadHistoricalMatches: fixture => loadFeedHistory(fixture),
+  codeMappingReviews: APPROVED_NESINE_CODE_MAPPINGS,
 });
 
 const pairingAttempts = new Map<string, { count: number; resetAt: number }>();
