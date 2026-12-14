@@ -1,14 +1,18 @@
 name: Mackolik row layout probe
 
-# Runs only when the probe script or this file changes on the coupon branch.
-# It prints a few raw feed rows to the job log so the score columns can be verified.
+# Runs the live-source probes and publishes their output to the probe-output
+# branch (probe-output.txt), so it can be read without copying job logs.
 on:
+  workflow_dispatch:
   push:
-    branches: [feat/coupon-tracker]
+    branches: [main]
     paths:
       - scripts/probe-mackolik-row-layout.mjs
       - scripts/probe-live-sources.mjs
       - .github/workflows/mackolik-row-probe.yml
+
+permissions:
+  contents: write
 
 jobs:
   probe:
@@ -19,8 +23,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Print raw feed rows (yesterday, Istanbul time)
-        run: node scripts/probe-mackolik-row-layout.mjs
-      - name: Print Nesine bulletin and Mackolik page structure
+      - name: Run probes
+        run: |
+          {
+            echo "== row layout probe =="
+            node scripts/probe-mackolik-row-layout.mjs 2>&1 || echo "exit $?"
+            echo
+            echo "== live sources probe =="
+            node scripts/probe-live-sources.mjs 2>&1 || echo "exit $?"
+          } > probe-output.txt
+          head -c 300000 probe-output.txt > /tmp/out.txt
+          cat /tmp/out.txt
+      - name: Publish output to probe-output branch
         if: always()
-        run: node scripts/probe-live-sources.mjs
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout --orphan probe-output
+          git rm -rf . -q
+          cp /tmp/out.txt probe-output.txt
+          git add probe-output.txt
+          git commit -q -m "Probe output $(date -u +%FT%TZ)"
+          git push -f origin probe-output
