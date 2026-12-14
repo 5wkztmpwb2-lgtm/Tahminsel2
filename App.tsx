@@ -4,7 +4,7 @@ import * as SecureStore from "expo-secure-store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CouponsScreen } from "./src/app/CouponsScreen";
 import {
-  MAX_COUPON_LEGS, classifyCouponMarket, couponSelectionLabel, parseStoredCoupons, parseStoredResults,
+  MAX_COUPON_LEGS, classifyCouponMarket, couponSelectionLabel, evaluateCoupon, isValidMatchResult, parseStoredCoupons, parseStoredResults,
   type CouponLeg, type MatchResult, type MatchResults, type SavedCoupon,
 } from "./src/domain/coupons/coupon-tracker";
 import {
@@ -180,6 +180,38 @@ export default function App() {
       return next;
     });
   }, []);
+  const refreshResults = useCallback(async (): Promise<string> => {
+    const now = Date.now();
+    const wanted = new Map<string, CouponLeg>();
+    for (const coupon of coupons) {
+      if (evaluateCoupon(coupon, results).status !== "pending") continue;
+      for (const leg of coupon.legs) {
+        if (!results[leg.fixtureId] && Date.parse(leg.kickoff) <= now) wanted.set(leg.fixtureId, leg);
+      }
+    }
+    const legs = [...wanted.values()].slice(0, 20);
+    if (legs.length === 0) return "Sonucu beklenen, başlamış maç yok.";
+    const response = await fetch(apiBase + "/api/matches/results", {
+      method: "POST",
+      headers: { ...apiHeaders, "Content-Type": "application/json" },
+      body: JSON.stringify({ fixtures: legs.map(leg => ({
+        nesineMatchId: leg.fixtureId, homeTeam: leg.homeTeam, awayTeam: leg.awayTeam,
+        competition: leg.competition, kickoff: leg.kickoff,
+      })) }),
+    });
+    if (!response.ok) throw new Error("results_http_" + response.status);
+    const body = await response.json() as { results?: Array<{ nesineMatchId: string; status: string; score?: { homeFullTime: number; awayFullTime: number; homeFirstHalf: number; awayFirstHalf: number } }> };
+    const additions: MatchResults = {};
+    for (const item of body.results ?? []) {
+      if (item.status !== "played" || !item.score || results[item.nesineMatchId]) continue;
+      const candidate: MatchResult = { kind: "played", ...item.score, source: "mackolik", enteredAt: new Date().toISOString() };
+      if (isValidMatchResult(candidate)) additions[item.nesineMatchId] = candidate;
+    }
+    const applied = Object.keys(additions).length;
+    if (applied > 0) setResults(current => ({ ...additions, ...current }));
+    return applied > 0 ? applied + " maçın skoru Maçkolik'ten alındı. Yanlışsa skoru elle düzeltebilirsin."
+      : "Henüz biten ya da eşleşen maç yok. Skoru elle girebilirsin.";
+  }, [coupons, results, apiBase, apiHeaders]);
   const legFor = useCallback((fixture: Fixture, marketId: string, selectionId: string, decimalOdds: number): CouponLeg | null => {
     const marketClass = classifyCouponMarket(marketId, selectionId);
     if (!marketClass || !Number.isFinite(decimalOdds) || decimalOdds <= 1) return null;
@@ -502,6 +534,7 @@ export default function App() {
               storageReady={storageReady} storageError={storageError}
               onRemoveFromCart={removeFromCart} onSave={saveCoupon}
               onSetResult={setMatchResult} onDeleteCoupon={deleteCoupon}
+              onRefreshResults={sessionToken ? refreshResults : undefined}
             />
           ) : (
             <View style={styles.panel}>

@@ -66,3 +66,8 @@ A missing file returns an empty history set, so historical-dependent markets
 must remain unavailable until real records are supplied. On Render, attach a
 persistent disk mounted at `/var/data` and place the archive there; an ephemeral
 filesystem will not preserve history across redeploys.
+
+## Automatic scores and leagues
+
+- Every league that Nesine's bulletin names is offered (the old league allowlist was removed).
+- "Sonuçları Güncelle" (Kuponlar → Bekleyen) asks the server for finished scores of the started matches in your pending coupons only. The server reads Maçkolik's public day feed and accepts a score only when status is "MS" and all redundant score columns agree. Manual scores are never overwritten and can always be corrected by hand.

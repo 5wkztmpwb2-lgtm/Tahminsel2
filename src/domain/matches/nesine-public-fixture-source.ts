@@ -20,33 +20,6 @@ function sourceScalar(value: unknown): string | number | undefined {
     ? value : undefined;
 }
 
-function normalizeCompetitionName(value: string): string {
-  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("tr-TR").replace(/ı/g, "i")
-    .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
-}
-
-const SUPPORTED_COMPETITIONS = new Set([
-  "ingiltere premier lig", "ingiltere premier league", "england premier league",
-  "almanya bundesliga", "germany bundesliga",
-  "ispanya la liga", "ispanya laliga", "spain la liga",
-  "belcika pro lig", "belcika pro league", "belgium pro league", "belgium jupiler pro league",
-  "hollanda eredivisie", "netherlands eredivisie",
-  "italya serie a", "italy serie a",
-  "fransa ligue 1", "france ligue 1",
-  "turkiye super lig", "turkey super lig",
-  "danimarka superliga", "danimarka superligaen", "denmark superliga", "denmark superligaen",
-  "finlandiya veikkausliiga", "finland veikkausliiga",
-  "izlanda besta deild", "iceland besta deild", "izlanda urvalsdeild", "iceland urvalsdeild",
-  "uefa sampiyonlar ligi", "uefa champions league",
-  "uefa avrupa ligi", "uefa europa league",
-  "uefa konferans ligi", "uefa conference league",
-]);
-
-function isSupportedCompetition(name: string): boolean {
-  return SUPPORTED_COMPETITIONS.has(normalizeCompetitionName(name));
-}
-
 function parseRawMarkets(event: UnknownRecord): NesineRawMarketSnapshot[] {
   if (!Array.isArray(event.MA)) return [];
   const markets: NesineRawMarketSnapshot[] = [];
@@ -148,7 +121,7 @@ export function createNesinePublicFixtureSource(
           : "";
         const timestamp = typeof event.ESD === "number" ? event.ESD : NaN;
         if (!nesineMatchId || seen.has(nesineMatchId) || !homeTeam || !awayTeam ||
-            homeTeam === awayTeam || !competition || !isSupportedCompetition(competition) ||
+            homeTeam === awayTeam || !competition ||
             !Number.isFinite(timestamp)) continue;
         const kickoff = new Date(timestamp);
         if (!Number.isFinite(kickoff.getTime())) continue;

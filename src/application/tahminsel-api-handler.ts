@@ -2,6 +2,7 @@ import type { HistoricalTeamMatch, HistoricalProfileOptions } from "../domain/an
 import type { NesineFixture } from "../domain/matches/match-identity.js";
 import type { NesineCodeMappingReviewRecord } from "../domain/bets/nesine-code-mapping.js";
 import type { MackolikPublicMatchSource } from "../domain/matches/selected-match-statistics.js";
+import type { MackolikResultLookup } from "../domain/matches/mackolik-public-source.js";
 import { createSelectedMatchAnalysisHandler } from "./selected-match-analysis-handler.js";
 
 export interface TahminselApiDependencies {
@@ -9,7 +10,9 @@ export interface TahminselApiDependencies {
   authorize: (request: Request) => boolean | Promise<boolean>;
   /** Load only the provider's real upcoming Nesine fixtures; no demo rows. */
   loadUpcomingFixtures: () => Promise<NesineFixture[]>;
-  createMackolikSource: () => MackolikPublicMatchSource;
+  createMackolikSource: () => MackolikPublicMatchSource & {
+    findResultForNesineMatch?: (fixture: NesineFixture) => Promise<MackolikResultLookup>;
+  };
   loadHistoricalMatches: (fixture: NesineFixture) => Promise<HistoricalTeamMatch[]>;
   historyOptions?: HistoricalProfileOptions;
   codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
@@ -132,6 +135,47 @@ export function createTahminselApiHandler(
         body: JSON.stringify({ ...(payload as Record<string, unknown>), fixture: canonicalFixture }),
       });
       return selectedAnalysis(canonicalRequest);
+    }
+
+    if (url.pathname === "/api/matches/results") {
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+      let payload: unknown;
+      try {
+        payload = await request.json();
+      } catch {
+        return json({ error: "invalid_json" }, 400);
+      }
+      const list = payload && typeof payload === "object" ? (payload as Record<string, unknown>).fixtures : undefined;
+      if (!Array.isArray(list) || list.length === 0 || list.length > 20) {
+        return json({ error: "between_1_and_20_fixtures_required" }, 400);
+      }
+      const nowMs = (dependencies.now?.() ?? new Date()).getTime();
+      const source = dependencies.createMackolikSource();
+      if (typeof source.findResultForNesineMatch !== "function") return json({ error: "results_unavailable" }, 501);
+      const results: Array<Record<string, unknown>> = [];
+      const seen = new Set<string>();
+      for (const item of list) {
+        const f = item as Record<string, unknown> | null;
+        const kickoffMs = f && typeof f.kickoff === "string" ? Date.parse(f.kickoff) : NaN;
+        if (!f || typeof f.nesineMatchId !== "string" || !f.nesineMatchId.trim() ||
+            typeof f.homeTeam !== "string" || !f.homeTeam.trim() ||
+            typeof f.awayTeam !== "string" || !f.awayTeam.trim() ||
+            typeof f.competition !== "string" || !Number.isFinite(kickoffMs) || seen.has(f.nesineMatchId)) {
+          return json({ error: "invalid_fixture" }, 400);
+        }
+        seen.add(f.nesineMatchId);
+        if (kickoffMs > nowMs) { results.push({ nesineMatchId: f.nesineMatchId, status: "not_finished" }); continue; }
+        try {
+          const found = await source.findResultForNesineMatch({
+            nesineMatchId: f.nesineMatchId, homeTeam: f.homeTeam, awayTeam: f.awayTeam,
+            competition: f.competition, kickoff: f.kickoff as string,
+          } as NesineFixture);
+          results.push({ nesineMatchId: f.nesineMatchId, ...found });
+        } catch {
+          results.push({ nesineMatchId: f.nesineMatchId, status: "unavailable" });
+        }
+      }
+      return json({ results }, 200);
     }
 
     return json({ error: "not_found" }, 404);

@@ -64,7 +64,7 @@ describe("Nesine public fixture source", () => {
   });
 
 
-  it("keeps only explicitly approved top-flight and UEFA competitions", async () => {
+  it("keeps fixtures from every named league, including lower divisions and leagues outside the old allowlist", async () => {
     const leagues = [
       { LID: 10, N: "İngiltere Premier Lig" },
       { LID: 11, N: "Almanya Bundesliga" },
@@ -80,6 +80,7 @@ describe("Nesine public fixture source", () => {
       { LID: 21, N: "UEFA Şampiyonlar Ligi" },
       { LID: 22, N: "Almanya Böl. Lig, Batı" },
       { LID: 23, N: "İngiltere Kadınlar Süper Ligi" },
+      { LID: 24, N: "Guatemala Ligi" },
     ];
     const events = leagues.map((league, index) => event({
       C: 7100 + index,
@@ -92,9 +93,10 @@ describe("Nesine public fixture source", () => {
       now: () => now,
     });
     const fixtures = await source.loadUpcomingFixtures();
-    expect(fixtures).toHaveLength(12);
-    expect(fixtures.map(item => item.competition)).not.toContain("Almanya Böl. Lig, Batı");
-    expect(fixtures.map(item => item.competition)).not.toContain("İngiltere Kadınlar Süper Ligi");
+    expect(fixtures).toHaveLength(leagues.length);
+    expect(fixtures.map(item => item.competition)).toEqual(expect.arrayContaining([
+      "Almanya Böl. Lig, Batı", "İngiltere Kadınlar Süper Ligi", "Guatemala Ligi",
+    ]));
   });
 
   it("caches the bulletin during the configured interval", async () => {
