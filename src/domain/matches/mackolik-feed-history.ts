@@ -156,15 +156,38 @@ export function createFeedHistoryLoader(options: FeedHistoryOptions = {}) {
       return name;
     };
     const seen = new Set<string>();
-    const result: HistoricalTeamMatch[] = [];
+    const pool: FinishedRow[] = [];
     for (const r of all) {
       if (r.league !== league.league || r.country !== league.country || seen.has(r.matchId)) continue;
       seen.add(r.matchId);
+      pool.push(r);
+    }
+    // Opponent strength (0-100) = the opponent's points per match inside this window
+    // and league, scaled so 3 points/match = 100. Computed here from the same feed.
+    const points = new Map<string, { pts: number; n: number }>();
+    const addPoints = (team: string, pts: number) => {
+      const key = normalize(team);
+      const entry = points.get(key) ?? { pts: 0, n: 0 };
+      entry.pts += pts; entry.n += 1; points.set(key, entry);
+    };
+    for (const r of pool) {
+      addPoints(r.homeTeam, r.homeGoals > r.awayGoals ? 3 : r.homeGoals === r.awayGoals ? 1 : 0);
+      addPoints(r.awayTeam, r.awayGoals > r.homeGoals ? 3 : r.homeGoals === r.awayGoals ? 1 : 0);
+    }
+    const strength = (team: string) => {
+      const entry = points.get(normalize(team));
+      return entry && entry.n > 0 ? Math.round((entry.pts / entry.n) / 3 * 1000) / 10 : undefined;
+    };
+    const result: HistoricalTeamMatch[] = [];
+    for (const r of pool) {
+      const homeStrength = strength(r.homeTeam), awayStrength = strength(r.awayTeam);
       result.push({
         status: "completed", matchId: r.matchId, competition: fixture.competition, kickoff: r.kickoff,
         homeTeam: rename(r.homeTeam), awayTeam: rename(r.awayTeam),
         homeGoals: r.homeGoals, awayGoals: r.awayGoals,
         homeFirstHalfGoals: r.homeFirstHalfGoals, awayFirstHalfGoals: r.awayFirstHalfGoals,
+        ...(awayStrength === undefined ? {} : { homeOpponentStrength: awayStrength }),
+        ...(homeStrength === undefined ? {} : { awayOpponentStrength: homeStrength }),
       });
     }
     return result;
