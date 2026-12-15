@@ -131,6 +131,35 @@ async function probeNesine() {
   }
 }
 
+async function probeNesineDictionary() {
+  section("C. NESINE MARKET DICTIONARY (public GetOutcomeGroupFilters)");
+  const response = await fetch("https://bulten.nesine.com/api/bulten/GetOutcomeGroupFilters?sportId=1", {
+    headers: { Accept: "application/json", "Accept-Language": "tr-TR,tr;q=0.9" },
+    signal: AbortSignal.timeout(30000),
+  });
+  console.log("NESINE_DICT_HTTP", response.status);
+  if (!response.ok) return;
+  const data = await response.json();
+  const groups = [];
+  const queue = [data];
+  const seen = new Set();
+  while (queue.length) {
+    const cur = queue.shift();
+    if (!cur || typeof cur !== "object" || seen.has(cur)) continue;
+    seen.add(cur);
+    if (Array.isArray(cur)) { queue.push(...cur); continue; }
+    if (Array.isArray(cur.outcomeGroups)) groups.push(...cur.outcomeGroups);
+    queue.push(...Object.values(cur));
+  }
+  console.log("NESINE_DICT_GROUPS", groups.length);
+  const wanted = /yar[ıi]|kg|kar[sş][ıi]l[ıi]kl[ıi]|toplam gol|gol aral/i;
+  for (const g of groups) {
+    const title = [g.ctitle, g.title, g.name, g.marketName, g.label].find(v => typeof v === "string" && v.trim()) ?? "";
+    if (!wanted.test(title)) continue;
+    console.log("NESINE_DICT", short(g, 420));
+  }
+}
+
 async function probeMackolik(date) {
   section("B. MACKOLIK FEED + STATISTICS PAGE (" + date + ")");
   const response = await fetch(FEED_URL + "?date=" + encodeURIComponent(date) + "&_=" + Date.now(), {
@@ -191,7 +220,7 @@ async function probeMackolik(date) {
 const date = process.argv[2] ?? istanbulYesterday();
 if (!/^\d{2}\/\d{2}\/\d{4}$/.test(date)) { console.error("Date must be DD/MM/YYYY"); process.exit(2); }
 let failed = false;
-for (const run of [probeNesine, () => probeMackolik(date)]) {
+for (const run of [probeNesine, probeNesineDictionary, () => probeMackolik(date)]) {
   try { await run(); } catch (error) { failed = true; console.log("PROBE_ERROR", error?.cause?.code ?? "", error?.message ?? String(error)); }
 }
 process.exit(failed ? 1 : 0);
