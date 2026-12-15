@@ -58,7 +58,7 @@ type AnalysisResponse = {
     goalsAndResult: { status: string; reason: string };
     matchStatistics: { status: string; reason: string };
     teamPerformance: { status: string; reason: string };
-    goalProbabilities: { status: string; reason: string; expectedGoals: { home: number; away: number; total: number }; fullTime: { homeWin: number; draw: number; awayWin: number; bttsYes: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number> } };
+    goalProbabilities: { status: string; reason: string; expectedGoals: { home: number; away: number; total: number }; fullTime: { homeWin: number; draw: number; awayWin: number; bttsYes: number; over: Record<"0.5" | "1.5" | "2.5" | "3.5", number>; goalRanges?: Record<string, number> }; halfTimeFullTime?: Record<string, number> | null; bothHalvesBtts?: Record<string, number> | null };
     marketPredictions: { predictions: Array<{ marketId: string; selectionId: string; line?: number; decimalOdds: number; modelProbability: number; edge: number }> };
     eligibleMarketOutcomes: Array<unknown>;
   };
@@ -456,6 +456,30 @@ export default function App() {
                 );
               })}
             </View>
+            {(() => {
+              const [marketId, selectionId] = manualPick.split("|") as [string, string];
+              const model = analysis.expertBots.goalProbabilities;
+              const probability = model.status === "blocked" ? undefined :
+                marketId === "both-halves-btts" ? model.bothHalvesBtts?.[selectionId] :
+                marketId === "half-time-full-time" ? model.halfTimeFullTime?.[selectionId] :
+                marketId === "total-goals-range" ? model.fullTime.goalRanges?.[selectionId] : undefined;
+              if (typeof probability !== "number" || !(probability > 0)) {
+                return <Text style={styles.muted}>Bu seçim için model tahmini yok (geçmiş maç verisi yetersiz).</Text>;
+              }
+              const fair = 1 / probability;
+              const entered = Number(manualOdds.replace(",", "."));
+              const edge = Number.isFinite(entered) && entered > 1 ? entered * probability - 1 : null;
+              return (
+                <View>
+                  <Text style={styles.value}>Modelin tahmini: %{(probability * 100).toFixed(1)} · adil oran {fair.toFixed(2)}</Text>
+                  {edge !== null ? (
+                    <Text style={edge > 0 ? styles.good : styles.unavailable}>
+                      {edge > 0 ? "Girdiğin oran modele göre değerli (+%" + (edge * 100).toFixed(0) + ")" : "Girdiğin oran modele göre değersiz (%" + (edge * 100).toFixed(0) + ")"}
+                    </Text>
+                  ) : <Text style={styles.muted}>Nesine'de gördüğün oranı yaz, modelle karşılaştırayım.</Text>}
+                </View>
+              );
+            })()}
             <TextInput value={manualOdds} onChangeText={setManualOdds} keyboardType="decimal-pad" placeholder="Oran (örn. 2.40)" placeholderTextColor="#61796b" style={styles.pairInput} />
             {manualError ? <Text style={styles.error}>{manualError}</Text> : null}
             <Pressable onPress={addManualSelection} style={styles.cartButton}><Text style={styles.cartButtonText}>SEPETE EKLE</Text></Pressable>
