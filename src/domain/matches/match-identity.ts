@@ -143,6 +143,15 @@ function competitionsCompatible(nesineValue: unknown, mackolikValue: unknown): b
     (isCountryOnly(nesine, nCountry) || isCountryOnly(mackolik, mCountry)));
 }
 
+/** True when every word of the shorter label appears in the longer one ("rizespor" in "caykur rizespor"). */
+function labelsContain(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const x = new Set(a.split(" ")), y = new Set(b.split(" "));
+  const [small, large] = x.size <= y.size ? [x, y] : [y, x];
+  return [...small].every(word => large.has(word));
+}
+
 function parseKickoff(value: unknown): number | null {
   if (typeof value !== "string" || !value.trim()) return null;
   const parsed = Date.parse(value);
@@ -188,9 +197,12 @@ export function verifyManualMatchSelection(
   const matchId = typeof mackolik.matchId === "string" ? mackolik.matchId.trim() : "";
   if (!matchId) return rejected("missing_mackolik_match_id");
 
-  if (homeN !== homeM) return rejected("home_team_mismatch");
-  if (awayN !== awayM) return rejected("away_team_mismatch");
-  if (!competitionsCompatible(nesine.competition, mackolik.competition)) {
+  // Maçkolik writes longer club names ("Çaykur Rizespor", "Başakşehir FK"); word containment
+  // is accepted, while kickoff time and competition are still checked independently below.
+  if (!labelsContain(homeN, homeM)) return rejected("home_team_mismatch");
+  if (!labelsContain(awayN, awayM)) return rejected("away_team_mismatch");
+  if (!competitionsCompatible(nesine.competition, mackolik.competition) &&
+      !labelsContain(normalizeCompetitionLabel(nesine.competition), normalizeCompetitionLabel(mackolik.competition))) {
     return rejected("competition_mismatch");
   }
 

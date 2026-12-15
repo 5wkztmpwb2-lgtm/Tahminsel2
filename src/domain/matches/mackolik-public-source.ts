@@ -259,8 +259,17 @@ export function createMackolikPublicMatchSource(
         return (candidateHome === home && candidateAway === away) ||
           (candidateHome === away && candidateAway === home);
       }).length;
-      const candidates = parsed.filter(item => normalizeIdentityLabel(item.homeTeam) === home &&
-        normalizeIdentityLabel(item.awayTeam) === away);
+      const contains = (a: string, b: string) => {
+        if (!a || !b) return false;
+        if (a === b) return true;
+        const x = new Set(a.split(" ")), y = new Set(b.split(" "));
+        const [small, large] = x.size <= y.size ? [x, y] : [y, x];
+        return [...small].every(word => large.has(word));
+      };
+      // Maçkolik uses longer names ("Çaykur Rizespor"); containment on both teams, identity is
+      // then verified strictly (kickoff, competition) by the caller.
+      const candidates = parsed.filter(item => contains(normalizeIdentityLabel(item.homeTeam), home) &&
+        contains(normalizeIdentityLabel(item.awayTeam), away));
       lastLookupDiagnostics = {
         requestedDate: date,
         feedRows: rows.length,
