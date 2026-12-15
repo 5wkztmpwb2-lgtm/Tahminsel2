@@ -152,11 +152,13 @@ async function probeNesineDictionary() {
     queue.push(...Object.values(cur));
   }
   console.log("NESINE_DICT_GROUPS", groups.length);
-  const wanted = /yar[ıi]|kg|kar[sş][ıi]l[ıi]kl[ıi]|toplam gol|gol aral/i;
+  const seenKeys = new Set();
   for (const g of groups) {
-    const title = [g.ctitle, g.title, g.name, g.marketName, g.label].find(v => typeof v === "string" && v.trim()) ?? "";
-    if (!wanted.test(title)) continue;
-    console.log("NESINE_DICT", short(g, 420));
+    const id = [g.key, g.title, g.ctitle].join("|");
+    if (seenKeys.has(id)) continue;
+    seenKeys.add(id);
+    console.log("NESINE_DICT_ALL key=" + g.key + " | " + (g.title ?? "") + " | " + (g.ctitle ?? "") + " | " +
+      (g.outcomeMasks ?? []).map(o => o.title).join(" ; ").slice(0, 140));
   }
 }
 
