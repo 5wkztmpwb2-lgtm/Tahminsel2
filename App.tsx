@@ -112,6 +112,26 @@ function isUpcomingWithin48Hours(fixture: Fixture, now: number): boolean {
   return Number.isFinite(kickoff) && kickoff >= now && kickoff <= now + 48 * 60 * 60 * 1000;
 }
 
+/**
+ * Render's free plan sleeps when idle; while it wakes, requests get a non-JSON page or a network error.
+ * Retry for about a minute so the first tap after a pause still works.
+ */
+async function fetchApi(input: string, init?: RequestInit, onWaking?: () => void): Promise<Response> {
+  const attempts = 14;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const response = await fetch(input, init);
+      if ((response.headers.get("content-type") ?? "").toLowerCase().includes("json")) return response;
+    } catch {
+      // Network error while the service is waking up: retry.
+    }
+    if (attempt === attempts - 1) break;
+    onWaking?.();
+    await new Promise(resolve => setTimeout(resolve, 5000));
+  }
+  throw new Error("Sunucu şu an yanıt vermiyor. Ücretsiz sunucu uykudan uyanıyor olabilir; bir dakika sonra yenile.");
+}
+
 async function readError(response: Response): Promise<string> {
   try {
     const body = await response.json() as { error?: string; message?: string };
@@ -191,7 +211,7 @@ export default function App() {
     }
     const legs = [...wanted.values()].slice(0, 20);
     if (legs.length === 0) return "Sonucu beklenen, başlamış maç yok.";
-    const response = await fetch(apiBase + "/api/matches/results", {
+    const response = await fetchApi(apiBase + "/api/matches/results", {
       method: "POST",
       headers: { ...apiHeaders, "Content-Type": "application/json" },
       body: JSON.stringify({ fixtures: legs.map(leg => ({
@@ -266,6 +286,14 @@ export default function App() {
       setSessionToken(token);
     });
   }, []);
+  useEffect(() => {
+    // Keep the free Render service awake while the app is open.
+    if (!apiBase) return;
+    const ping = () => { void fetch(apiBase + "/health", { headers: { Accept: "application/json" } }).catch(() => undefined); };
+    ping();
+    const timer = setInterval(ping, 10 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [apiBase]);
   const saveApiAddress = useCallback(async () => {
     const candidate = apiAddressDraft.trim().replace(/\/$/, "");
     try {
@@ -309,7 +337,7 @@ export default function App() {
     if (!apiBase || pairingCode.trim().length < 24 || pairing) return;
     setPairing(true); setError(null);
     try {
-      const response = await fetch(apiBase + "/api/pair", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: pairingCode.trim() }) });
+      const response = await fetchApi(apiBase + "/api/pair", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: pairingCode.trim() }) });
       if (!response.ok) throw new Error(await readError(response));
       const result = await response.json() as { token?: string };
       if (!result.token) throw new Error("Oturum anahtarı alınamadı.");
@@ -326,10 +354,11 @@ export default function App() {
     pull ? setRefreshing(true) : setLoading(true);
     setError(null);
     try {
-      const response = await fetch(apiBase + "/api/fixtures?windowHours=48", {
+      const response = await fetchApi(apiBase + "/api/fixtures?windowHours=48", {
         credentials: "include",
         headers: apiHeaders,
-      });
+      }, () => setError("Sunucu uyanıyor, birkaç saniye bekle…"));
+      setError(null);
       if (!response.ok) throw new Error(await readError(response));
       const payload = await response.json() as FixturesResponse;
       if (!Array.isArray(payload.fixtures)) throw new Error("Fikstür servisi geçersiz yanıt döndürdü.");
@@ -362,7 +391,7 @@ export default function App() {
     setAnalysing(true);
     setError(null);
     try {
-      const response = await fetch(apiBase + "/api/matches/analyze-selected", {
+      const response = await fetchApi(apiBase + "/api/matches/analyze-selected", {
         method: "POST",
         credentials: "include",
         headers: { ...apiHeaders, "Content-Type": "application/json" },
