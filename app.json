@@ -14,7 +14,11 @@
       }
     },
     "android": {
-      "package": "com.tahminsel.personal"
+      "package": "com.tahminsel.personal",
+      "adaptiveIcon": {
+        "foregroundImage": "./public/icons/icon-512.png",
+        "backgroundColor": "#07130f"
+      }
     },
     "extra": {
       "eas": {
@@ -26,7 +30,9 @@
       "name": "Tahminsel2",
       "shortName": "Tahminsel",
       "themeColor": "#07130f",
-      "backgroundColor": "#07130f"
-    }
+      "backgroundColor": "#07130f",
+      "favicon": "./public/icons/favicon.png"
+    },
+    "icon": "./public/icons/icon-512.png"
   }
 }
