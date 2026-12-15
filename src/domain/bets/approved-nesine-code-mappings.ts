@@ -17,7 +17,7 @@ const evidence = [{
   notes: "MTID 5 outcome order verified against live bulletin price shape; owner approved.",
 }];
 
-export const APPROVED_NESINE_CODE_MAPPINGS: readonly NesineCodeMappingReviewRecord[] =
+const HT_FT_MAPPINGS: readonly NesineCodeMappingReviewRecord[] =
   HT_FT_ORDER.map((selectionId, index) => ({
     record: {
       marketTypeId: 5,
@@ -39,3 +39,44 @@ export const APPROVED_NESINE_CODE_MAPPINGS: readonly NesineCodeMappingReviewReco
     reviewerConfirmed: true,
     reviewedAt: "2026-12-14T19:40:00Z",
   }));
+
+/**
+ * Toplam Gol aralığı: Nesine MTID 43 (MT 2, MST 4, SOV 0, no VT) has four outcomes N=1..4 named
+ * "0-1 Gol", "2-3 Gol", "4-5 Gol", "6+ Gol" in the project's recorded Nesine market data
+ * (market key nesine_market_4, 721 observations). Owner approval given in chat on 2026-12-15.
+ */
+const TOTAL_GOALS_RANGE_ORDER = ["0-1", "2-3", "4-5", "6-plus"] as const;
+const rangeEvidence = [{
+  bookmaker: "nesine" as const,
+  sourceUrl: "https://www.nesine.com",
+  checkedAt: "2026-12-15T02:40:00Z",
+  notes: "MTID 43 / MST 4 outcome names 0-1, 2-3, 4-5, 6+ Gol from recorded Nesine market data; owner approved.",
+}];
+
+const TOTAL_GOALS_RANGE_MAPPINGS: readonly NesineCodeMappingReviewRecord[] =
+  TOTAL_GOALS_RANGE_ORDER.map((selectionId, index) => ({
+    record: {
+      marketTypeId: 43,
+      selectionCode: index + 1,
+      sourceOverUnderValue: 0,
+      marketType: 2,
+      marketSubType: 4,
+      mapping: {
+        bookmaker: "nesine" as const,
+        rawMarketName: "MTID:43",
+        rawSelectionName: "N:" + (index + 1),
+        marketId: "total-goals-range",
+        selectionId,
+        verification: "verified" as const,
+        evidence: rangeEvidence,
+      },
+    },
+    status: "approved" as const,
+    reviewerConfirmed: true,
+    reviewedAt: "2026-12-15T02:40:00Z",
+  }));
+
+export const APPROVED_NESINE_CODE_MAPPINGS: readonly NesineCodeMappingReviewRecord[] = [
+  ...HT_FT_MAPPINGS,
+  ...TOTAL_GOALS_RANGE_MAPPINGS,
+];
