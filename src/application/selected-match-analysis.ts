@@ -30,7 +30,12 @@ export async function runAnalysisForClickedNesineMatch(
   historyOptions: HistoricalProfileOptions = {},
   codeMappingReviews: readonly NesineCodeMappingReviewRecord[] = [],
 ): Promise<SelectedMatchAnalysisRun> {
-  const statistics = await loadStatisticsForClickedNesineMatch(fixture, true, source);
+  // Maçkolik statistics are optional: if that lookup fails (timeout, HTTP error, blocked page),
+  // the analysis continues with Nesine odds and the team history instead of failing.
+  const statistics: Awaited<ReturnType<typeof loadStatisticsForClickedNesineMatch>> =
+    await loadStatisticsForClickedNesineMatch(fixture, true, source).catch(() => ({
+      status: "rejected" as const, reason: "statistics_not_public" as const,
+    }));
   const acceptedEvidence = statistics.status === "ready" ? statistics.acceptance : null;
   const context = buildMatchAnalysisContext(
     {

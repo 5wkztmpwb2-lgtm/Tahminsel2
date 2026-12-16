@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, TextInput } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -142,6 +142,7 @@ async function readError(response: Response): Promise<string> {
 }
 
 export default function App() {
+  const analysisRequestId = useRef(0);
   const [fixtures, setFixtures] = useState<Fixture[]>([]);
   const [apiBase, setApiBase] = useState(DEFAULT_API_BASE);
   const [apiAddressDraft, setApiAddressDraft] = useState(DEFAULT_API_BASE);
@@ -385,7 +386,9 @@ export default function App() {
   useEffect(() => { if (apiConfigured) void loadFixtures(); }, [loadFixtures, apiConfigured]);
 
   const selectFixture = useCallback(async (fixture: Fixture) => {
-    if (!apiConfigured || analysing) return;
+    if (!apiConfigured) return;
+    // A newer tap always wins; answers of older taps are ignored when they arrive.
+    const requestId = ++analysisRequestId.current;
     setSelected(fixture);
     setAnalysis(null);
     setAnalysing(true);
@@ -398,13 +401,14 @@ export default function App() {
         body: JSON.stringify({ fixture }),
       });
       if (!response.ok) throw new Error(await readError(response));
-      setAnalysis(await response.json() as AnalysisResponse);
+      const body = await response.json() as AnalysisResponse;
+      if (requestId === analysisRequestId.current) setAnalysis(body);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Maç analizi alınamadı.");
+      if (requestId === analysisRequestId.current) setError(cause instanceof Error ? cause.message : "Maç analizi alınamadı.");
     } finally {
-      setAnalysing(false);
+      if (requestId === analysisRequestId.current) setAnalysing(false);
     }
-  }, [apiConfigured, analysing, apiBase, apiHeaders]);
+  }, [apiConfigured, apiBase, apiHeaders]);
 
   const selectedKickoff = useMemo(
     () => selected ? localKickoff(selected.kickoff) : "",
