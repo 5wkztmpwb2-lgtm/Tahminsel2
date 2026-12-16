@@ -145,6 +145,8 @@ export function createMackolikPublicMatchSource(
   options: MackolikPublicSourceOptions = {},
 ): MackolikPublicMatchSource & {
   findResultForNesineMatch(fixture: NesineFixture): Promise<MackolikResultLookup>;
+  /** Public statistics page of one already finished match (single request, no bulk access). */
+  fetchPastMatchStatistics(homeTeam: string, awayTeam: string, matchId: string): Promise<PublicStatisticsResponse>;
 } {
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? (() => new Date());
@@ -199,6 +201,30 @@ export function createMackolikPublicMatchSource(
     return { matchId, ...(iddaaCode ? { iddaaCode } : {}), homeTeam, awayTeam, competition, kickoff: date };
   }
 
+
+  async function fetchStatisticsPage(homeTeam: string, awayTeam: string, matchId: string): Promise<PublicStatisticsResponse> {
+    try {
+      // This is the public match-statistics page, not a private API. The
+      // optional session cookie is obtained from the public results page;
+      // no login, token, or access-control bypass is attempted.
+      await ensurePublicSession();
+      const response = await fetchImpl(buildMackolikStatisticsUrl(homeTeam, awayTeam, matchId), {
+        headers: {
+          Accept: "text/html,application/xhtml+xml",
+          "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
+          "User-Agent": "Mozilla/5.0 (compatible; Tahminsel/1.0)",
+          Referer: MACKOLIK_BASE_URL + "/canli-sonuclar",
+          ...(sessionCookie ? { Cookie: sessionCookie } : {}),
+        },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (!response.ok) return { publiclyAccessible: false, statistics: [] };
+      const statistics = parseMackolikStatisticsHtml(await response.text());
+      return { publiclyAccessible: statistics.length > 0, statistics };
+    } catch {
+      return { publiclyAccessible: false, statistics: [] };
+    }
+  }
 
   async function ensurePublicSession(): Promise<void> {
     if (sessionCookie) return;
@@ -326,28 +352,11 @@ export function createMackolikPublicMatchSource(
       if (!selected || selected.fixture.matchId !== String(matchId)) {
         return { publiclyAccessible: false, statistics: [] };
       }
-      try {
-        // This is the public match-statistics page, not a private API. The
-        // optional session cookie is obtained from the public results page;
-        // no login, token, or access-control bypass is attempted.
-        await ensurePublicSession();
-        const url = buildMackolikStatisticsUrl(selected.fixture.homeTeam, selected.fixture.awayTeam, matchId);
-        const response = await fetchImpl(url, {
-          headers: {
-            Accept: "text/html,application/xhtml+xml",
-            "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
-            "User-Agent": "Mozilla/5.0 (compatible; Tahminsel/1.0)",
-            Referer: MACKOLIK_BASE_URL + "/canli-sonuclar",
-            ...(sessionCookie ? { Cookie: sessionCookie } : {}),
-          },
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        });
-        if (!response.ok) return { publiclyAccessible: false, statistics: [] };
-        const statistics = parseMackolikStatisticsHtml(await response.text());
-        return { publiclyAccessible: statistics.length > 0, statistics };
-      } catch {
-        return { publiclyAccessible: false, statistics: [] };
-      }
+      return fetchStatisticsPage(selected.fixture.homeTeam, selected.fixture.awayTeam, matchId);
+    },
+
+    fetchPastMatchStatistics(homeTeam: string, awayTeam: string, matchId: string): Promise<PublicStatisticsResponse> {
+      return fetchStatisticsPage(homeTeam, awayTeam, String(matchId));
     },
   };
 }

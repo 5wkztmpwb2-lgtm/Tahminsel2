@@ -94,6 +94,8 @@ export function createFeedHistoryLoader(options: FeedHistoryOptions = {}) {
   const now = options.now ?? (() => new Date());
   const days = options.days ?? DEFAULT_DAYS;
   const cache = new Map<string, { at: number; rows: Promise<FinishedRow[]> }>();
+  /** Original Maçkolik team names per match id (needed to build the statistics page URL). */
+  const originalNames = new Map<string, { homeTeam: string; awayTeam: string }>();
 
   function rowsForDate(date: string): Promise<FinishedRow[]> {
     const hit = cache.get(date);
@@ -112,7 +114,7 @@ export function createFeedHistoryLoader(options: FeedHistoryOptions = {}) {
     return request;
   }
 
-  return async function loadHistoricalMatches(fixture: NesineFixture): Promise<HistoricalTeamMatch[]> {
+  async function loadHistoricalMatches(fixture: NesineFixture): Promise<HistoricalTeamMatch[]> {
     const home = normalize(fixture.homeTeam);
     const away = normalize(fixture.awayTeam);
     const nowMs = now().getTime();
@@ -183,6 +185,7 @@ export function createFeedHistoryLoader(options: FeedHistoryOptions = {}) {
     const result: HistoricalTeamMatch[] = [];
     for (const r of pool) {
       const homeStrength = strength(r.homeTeam), awayStrength = strength(r.awayTeam);
+      originalNames.set(r.matchId, { homeTeam: r.homeTeam, awayTeam: r.awayTeam });
       result.push({
         status: "completed", matchId: r.matchId, competition: fixture.competition, kickoff: r.kickoff,
         homeTeam: rename(r.homeTeam), awayTeam: rename(r.awayTeam),
@@ -193,5 +196,8 @@ export function createFeedHistoryLoader(options: FeedHistoryOptions = {}) {
       });
     }
     return result;
-  };
+  }
+  return Object.assign(loadHistoricalMatches, {
+    originalNames: (matchId: string) => originalNames.get(matchId),
+  });
 }

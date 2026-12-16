@@ -3,6 +3,7 @@ import type { NesineFixture } from "../domain/matches/match-identity.js";
 import type { NesineCodeMappingReviewRecord } from "../domain/bets/nesine-code-mapping.js";
 import type { MackolikPublicMatchSource } from "../domain/matches/selected-match-statistics.js";
 import { runAnalysisForClickedNesineMatch } from "./selected-match-analysis.js";
+import { buildBotPicks, type CornerProfile } from "../domain/bot-picks/bot-picks.js";
 
 export interface SelectedMatchAnalysisHandlerDependencies {
   /** Create a request-scoped source; do not share its selection cache across requests. */
@@ -10,6 +11,8 @@ export interface SelectedMatchAnalysisHandlerDependencies {
   /** Load trusted historical records server-side; never accept them from the client. */
   loadHistoricalMatches: (fixture: NesineFixture) => Promise<HistoricalTeamMatch[]>;
   historyOptions?: HistoricalProfileOptions;
+  /** Optional corner averages from the teams' recent matches; failures only remove the corner pick. */
+  loadCornerProfile?: (fixture: NesineFixture, matches: HistoricalTeamMatch[]) => Promise<CornerProfile | null>;
   codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
 }
 
@@ -75,7 +78,11 @@ export function createSelectedMatchAnalysisHandler(
         dependencies.historyOptions,
         dependencies.codeMappingReviews ?? [],
       );
-      return json(result, 200);
+      const corners = dependencies.loadCornerProfile
+        ? await dependencies.loadCornerProfile(fixture, historicalMatches).catch(() => null)
+        : null;
+      const botPicks = buildBotPicks(result.expertBots.goalProbabilities as never, corners);
+      return json({ ...result, botPicks }, 200);
     } catch {
       // Keep provider internals, cookies, and upstream response bodies private.
       return json({ error: "selected_match_analysis_unavailable" }, 502);

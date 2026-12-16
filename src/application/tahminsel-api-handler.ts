@@ -1,3 +1,4 @@
+import type { SelectedMatchAnalysisHandlerDependencies } from "./selected-match-analysis-handler.js";
 import type { HistoricalTeamMatch, HistoricalProfileOptions } from "../domain/analysis/historical-profile.js";
 import type { NesineFixture } from "../domain/matches/match-identity.js";
 import type { NesineCodeMappingReviewRecord } from "../domain/bets/nesine-code-mapping.js";
@@ -15,6 +16,7 @@ export interface TahminselApiDependencies {
   };
   loadHistoricalMatches: (fixture: NesineFixture) => Promise<HistoricalTeamMatch[]>;
   historyOptions?: HistoricalProfileOptions;
+  loadCornerProfile?: SelectedMatchAnalysisHandlerDependencies["loadCornerProfile"];
   codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
   now?: () => Date;
 }
@@ -68,6 +70,7 @@ export function createTahminselApiHandler(
     createSource: dependencies.createMackolikSource,
     loadHistoricalMatches: dependencies.loadHistoricalMatches,
     historyOptions: dependencies.historyOptions,
+    loadCornerProfile: dependencies.loadCornerProfile,
     codeMappingReviews: dependencies.codeMappingReviews,
   });
 

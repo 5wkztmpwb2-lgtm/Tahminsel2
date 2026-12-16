@@ -31,7 +31,14 @@ type Fixture = {
 
 type FixturesResponse = { fixtures: Fixture[] };
 type MainTab = "status" | "predictions" | "coupons" | "archive";
+type BotPick = { market: string; label: string; probability: number; risk?: "guvenli" | "riskli"; note?: string; marketId?: string; selectionId?: string };
+type BotPicks = {
+  corners: { safe: BotPick; risky: BotPick; expectedTotal: number } | null; cornersReason?: string;
+  totalGoals: BotPick | null; sixPlus: BotPick | null; halfTimeFullTime: BotPick | null;
+  scores: { picks: BotPick[]; expectedGoals: { home: number; away: number } } | null; bothHalvesBtts: BotPick | null;
+};
 type AnalysisResponse = {
+  botPicks?: BotPicks;
   statistics: {
     status: string;
     reason?: string;
@@ -164,6 +171,7 @@ export default function App() {
   const [cart, setCart] = useState<CouponLeg[]>([]);
   const [storageReady, setStorageReady] = useState(false);
   const [storageError, setStorageError] = useState(false);
+  const [showManual, setShowManual] = useState(false);
   const [manualPick, setManualPick] = useState(MANUAL_PICKS[0]!.join("|"));
   const [manualOdds, setManualOdds] = useState("");
   const [manualError, setManualError] = useState<string | null>(null);
@@ -450,6 +458,31 @@ export default function App() {
         <View style={styles.fixtureHero}><Text style={styles.heroTeam}>{selected.homeTeam}</Text><Text style={styles.heroVs}>VS</Text><Text style={styles.heroTeam}>{selected.awayTeam}</Text></View>
         {analysing ? <View style={styles.center}><ActivityIndicator color="#20e58b" size="large"/><Text style={styles.muted}>Maç kimliği doğrulanıyor, istatistikler aranıyor…</Text></View> : analysis ? <>
           <View style={styles.insight}><Text style={styles.insightTitle}>ⓘ  Tahminsel'in Maç Yorumu</Text><Text style={styles.muted}>{analysis.context.reason}</Text></View>
+          {(() => {
+            const picks = analysis.botPicks;
+            const pc = (p: number) => "%" + Math.round(p * 100);
+            const rows: Array<[string, string, string]> = [];
+            if (picks) {
+              rows.push(["Korner", picks.corners ? picks.corners.safe.label + " (" + pc(picks.corners.safe.probability) + ")" + "  ·  riskli: " + picks.corners.risky.label + " (" + pc(picks.corners.risky.probability) + ")" : "Veri yok", picks.corners ? "Beklenen korner: " + picks.corners.expectedTotal : (picks.cornersReason ?? "")]);
+              rows.push(["TGA", picks.totalGoals ? picks.totalGoals.label + " (" + pc(picks.totalGoals.probability) + ")" : "Veri yok", picks.sixPlus ? (picks.sixPlus.risk ? "6+ gol: " + picks.sixPlus.label + " (" + pc(picks.sixPlus.probability) + ")" : "6+ gol beklenmiyor (" + pc(picks.sixPlus.probability) + ")") : ""]);
+              rows.push(["İY/MS", picks.halfTimeFullTime ? picks.halfTimeFullTime.label + " (" + pc(picks.halfTimeFullTime.probability) + ")" : "Veri yok", ""]);
+              rows.push(["Skor", picks.scores ? picks.scores.picks.map(x => x.label + " (" + pc(x.probability) + ")").join("  /  ") : "Veri yok", picks.scores ? "Beklenen gol: " + picks.scores.expectedGoals.home + " - " + picks.scores.expectedGoals.away : ""]);
+              rows.push(["İki yarıda da KG", picks.bothHalvesBtts ? picks.bothHalvesBtts.label + " (" + pc(picks.bothHalvesBtts.probability) + ")" : "Veri yok", ""]);
+            }
+            return (
+              <View style={styles.botPicksCard}>
+                <Text style={styles.botPicksTitle}>★ Botun Seçimleri</Text>
+                {picks ? rows.map(([market, value, note]) => (
+                  <View key={market} style={styles.botPickRow}>
+                    <Text style={styles.botPickMarket}>{market}</Text>
+                    <Text style={styles.botPickValue}>{value}</Text>
+                    {note ? <Text style={styles.small}>{note}</Text> : null}
+                  </View>
+                )) : <Text style={styles.muted}>Seçimler üretilemedi.</Text>}
+                <Text style={styles.small}>Yüzdeler modelin olasılık tahminidir, kazanç garantisi değildir. Kuponda oynamak için aşağıdan oranı ekleyebilirsin.</Text>
+              </View>
+            );
+          })()}
           <View style={styles.twoCards}>
             <View style={styles.innerCard}><Text style={styles.innerTitle}>Botun Tercihleri</Text>
               {([
@@ -478,7 +511,8 @@ export default function App() {
                 </View>
               );
             }) : <Text style={styles.muted}>Bu maç için analizi hazır, kuponda kullanılabilen seçim yok. Analiz geçmiş maç verisi ister; veri yoksa aşağıdan oranı kendin girebilirsin.</Text>}
-            <Text style={[styles.innerTitle, { marginTop: 14 }]}>Oranı Kendin Gir</Text>
+            <Pressable onPress={() => setShowManual(v => !v)} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{showManual ? "ORAN GİRİŞİNİ GİZLE" : "İSTERSEN ORAN GİREREK KUPONA EKLE"}</Text></Pressable>
+            {showManual ? <>
             <View style={styles.manualChips}>
               {MANUAL_PICKS.map(([marketId, selectionId]) => {
                 const key = marketId + "|" + selectionId;
@@ -516,6 +550,7 @@ export default function App() {
             <TextInput value={manualOdds} onChangeText={setManualOdds} keyboardType="decimal-pad" placeholder="Oran (örn. 2.40)" placeholderTextColor="#61796b" style={styles.pairInput} />
             {manualError ? <Text style={styles.error}>{manualError}</Text> : null}
             <Pressable onPress={addManualSelection} style={styles.cartButton}><Text style={styles.cartButtonText}>SEPETE EKLE</Text></Pressable>
+            </> : null}
             {cart.length ? (
               <Pressable onPress={() => setActiveTab("coupons")} style={styles.secondaryButton}>
                 <Text style={styles.secondaryButtonText}>SEPETİ AÇ ({cart.length} SEÇİM)</Text>
@@ -652,6 +687,11 @@ const styles = StyleSheet.create({
   secondaryButtonText:{color:"#d8e5f1",fontWeight:"800",fontSize:10},error:{color:"#ffb0a5",backgroundColor:"#3a1d27",padding:12,borderRadius:8,fontSize:12,marginTop:10},
   cartButton:{alignItems:"center",backgroundColor:"#102943",borderColor:"#159b68",borderWidth:1,borderRadius:9,padding:11,marginTop:8},
   cartButtonText:{color:"#3aefa1",fontWeight:"900",fontSize:10,letterSpacing:.6},
+  botPicksCard:{borderWidth:2,borderColor:"#ffd23f",borderRadius:14,padding:14,backgroundColor:"rgba(255,210,63,0.07)",marginBottom:12,gap:8},
+  botPicksTitle:{color:"#ffd23f",fontSize:17,fontWeight:"900"},
+  botPickRow:{borderTopWidth:1,borderTopColor:"rgba(255,210,63,0.25)",paddingTop:8,gap:2},
+  botPickMarket:{color:"#ffd23f",fontSize:12,fontWeight:"800",letterSpacing:1},
+  botPickValue:{color:"#f4fff8",fontSize:16,fontWeight:"800"},
   manualChips:{flexDirection:"row",flexWrap:"wrap",gap:6,marginBottom:4},
   manualChip:{backgroundColor:"#10263e",borderColor:"#29435f",borderWidth:1,borderRadius:8,paddingHorizontal:9,paddingVertical:7},
   manualChipActive:{backgroundColor:"#087f59",borderColor:"#18d98a"},
