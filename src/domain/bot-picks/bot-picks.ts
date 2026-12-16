@@ -61,6 +61,8 @@ export interface Scenario {
 export interface BotPicks {
   corners: { safe: BotPick; risky: BotPick; expectedTotal: number } | null;
   cornersReason?: string;
+  cards?: LinePicks | null;
+  shots?: LinePicks | null;
   /** scenarios[0] is the bot's pick; the others are alternatives, each internally consistent. */
   scenarios: Scenario[];
   /** Marginal probability (model confidence) of each market outcome implied by the primary scenario. */
@@ -88,12 +90,13 @@ export function overProbability(pmf: number[], line: number): number {
   return pmf.reduce((sum, p, k) => sum + (k > line ? p : 0), 0);
 }
 
-export function pickCorners(profile: CornerProfile): { safe: BotPick; risky: BotPick; expectedTotal: number } {
-  const mu = profile.expectedTotal;
-  const pmf = cornerDistribution(mu);
+export interface LinePicks { safe: BotPick; risky: BotPick; expectedTotal: number }
+
+/** Over/under pick for any count statistic: a safe line near the mean and a riskier one further out. */
+export function pickOverUnder(market: string, mu: number, dispersion: number, step = 1): LinePicks {
+  const pmf = cornerDistribution(Math.max(mu, 0.5), dispersion);
   const lines: number[] = [];
-  for (let l = 4.5; l <= 16.5; l += 1) lines.push(l);
-  // Safe: the line nearest to the expected total whose side has at least 58% model probability.
+  for (let l = Math.max(0.5, Math.floor(mu) - 6 + 0.5); l <= mu + 7; l += step) lines.push(l);
   const candidates = lines.flatMap(line => {
     const over = overProbability(pmf, line);
     return [
@@ -103,19 +106,22 @@ export function pickCorners(profile: CornerProfile): { safe: BotPick; risky: Bot
   });
   const safeCandidates = candidates.filter(c => c.probability >= 0.58).sort((a, b) =>
     Math.abs(a.line - mu) - Math.abs(b.line - mu) || b.probability - a.probability);
-  const safeRaw = safeCandidates[0] ?? candidates.sort((a, b) => b.probability - a.probability)[0]!;
-  // Risky: same direction, two lines further out (probability about 30-45%).
-  const riskyLine = safeRaw.direction === "Üst" ? safeRaw.line + 2 : safeRaw.line - 2;
+  const safeRaw = safeCandidates[0] ?? [...candidates].sort((a, b) => b.probability - a.probability)[0]!;
+  const riskyLine = Math.max(0.5, safeRaw.direction === "Üst" ? safeRaw.line + 2 * step : safeRaw.line - 2 * step);
   const riskyOver = overProbability(pmf, riskyLine);
   const riskyProbability = safeRaw.direction === "Üst" ? riskyOver : 1 - riskyOver;
   const make = (direction: string, line: number, probability: number, risk: PickRisk): BotPick => ({
-    market: "Korner", label: line.toFixed(1) + " " + direction, probability: pct(probability) / 100, risk,
+    market, label: line.toFixed(1) + " " + direction, probability: pct(probability) / 100, risk,
   });
   return {
     expectedTotal: Math.round(mu * 10) / 10,
     safe: make(safeRaw.direction, safeRaw.line, safeRaw.probability, "guvenli"),
     risky: make(safeRaw.direction, riskyLine, riskyProbability, "riskli"),
   };
+}
+
+export function pickCorners(profile: CornerProfile): LinePicks {
+  return pickOverUnder("Korner", profile.expectedTotal, 1.35);
 }
 
 function poissonPmf(lambda: number, max = 7): number[] {
@@ -204,7 +210,7 @@ const rangeOf = (total: number): RangeId => (total <= 1 ? "0-1" : total <= 3 ? "
 const parse = (score: string) => score.split("-").map(Number) as [number, number];
 const sideOf = (h: number, a: number): "1" | "0" | "2" => (h > a ? "1" : h === a ? "0" : "2");
 
-export function buildBotPicks(model: GoalModelInput | null | undefined, corners: CornerProfile | null, odds?: OddsHint): BotPicks {
+export function buildBotPicks(model: GoalModelInput | null | undefined, corners: CornerProfile | null, odds?: OddsHint, extras?: { cards?: CornerProfile | null; shots?: CornerProfile | null }): BotPicks {
   const usable = !!model && model.status !== "blocked" && model.expectedGoals.total > 0;
   const implied = impliedExpectedGoals(odds);
   const prior = { home: PRIOR_GOALS.home, away: PRIOR_GOALS.away, total: PRIOR_GOALS.home + PRIOR_GOALS.away };
@@ -224,11 +230,13 @@ export function buildBotPicks(model: GoalModelInput | null | undefined, corners:
   // Corners depend only on corner data; goals, cards or anything else play no part.
   // No team corner data means no corner pick: a league-wide average would give the same answer for every match.
   const cornersPick = corners ? pickCorners(corners) : null;
+  const cardsPick = extras?.cards ? pickOverUnder("Kart", extras.cards.expectedTotal, 1.2) : null;
+  const shotsPick = extras?.shots ? pickOverUnder("Şut", extras.shots.expectedTotal, 1.5, 1) : null;
 
   if (basis === "prior") {
     // Neither team history nor bookmaker prices: refuse to invent a scoreline.
     return {
-      basis, cornersBasis: corners ? "teams" : "prior", corners: cornersPick,
+      basis, cornersBasis: corners ? "teams" : "prior", corners: cornersPick, cards: cardsPick, shots: shotsPick,
       ...(corners ? {} : { cornersReason: "Korner için iki takımın son maçlarının istatistiği alınamadı." }),
       scenarios: [], expectedGoals: { home: 0, away: 0 },
       confidence: { ms: 0, htft: 0, tga: 0, kg: 0, bothHalvesKg: 0 },
@@ -268,7 +276,7 @@ export function buildBotPicks(model: GoalModelInput | null | undefined, corners:
   return {
     basis,
     cornersBasis: corners ? "teams" : "prior",
-    corners: cornersPick,
+    corners: cornersPick, cards: cardsPick, shots: shotsPick,
     ...(corners ? {} : { cornersReason: "Korner için iki takımın son maçlarının istatistiği alınamadı." }),
     scenarios,
     expectedGoals: { home: Math.round(expected.home * 100) / 100, away: Math.round(expected.away * 100) / 100 },
