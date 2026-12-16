@@ -88,7 +88,11 @@ export function createSelectedMatchAnalysisHandler(
         if (q.marketId === "total-goals-range") (hint.totalGoalsRange as Record<string, number>)[q.selectionId] = item.decimalOdds;
         if (q.marketId === "half-time-full-time") (hint.halfTimeFullTime as Record<string, number>)[q.selectionId] = item.decimalOdds;
       }
-      const botPicks = { ...buildBotPicks(result.expertBots.goalProbabilities as never, cornerResult.profile, hint), cornerDiagnostics: cornerResult.diagnostics };
+      const botPicks = { ...buildBotPicks(result.expertBots.goalProbabilities as never, cornerResult.profile, hint), cornerDiagnostics: cornerResult.diagnostics,
+        historyCounts: {
+          home: historicalMatches.filter(m => m.homeTeam === fixture.homeTeam || m.awayTeam === fixture.homeTeam).length,
+          away: historicalMatches.filter(m => m.homeTeam === fixture.awayTeam || m.awayTeam === fixture.awayTeam).length,
+        } };
       return json({ ...result, botPicks }, 200);
     } catch {
       // Keep provider internals, cookies, and upstream response bodies private.
