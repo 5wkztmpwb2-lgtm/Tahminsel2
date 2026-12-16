@@ -71,3 +71,10 @@ filesystem will not preserve history across redeploys.
 
 - Every league that Nesine's bulletin names is offered (the old league allowlist was removed).
 - "Sonuçları Güncelle" (Kuponlar → Bekleyen) asks the server for finished scores of the started matches in your pending coupons only. The server reads Maçkolik's public day feed and accepts a score only when status is "MS" and all redundant score columns agree. Manual scores are never overwritten and can always be corrected by hand.
+
+## Corner, card and shot picks (optional API key)
+
+Maçkolik's per-match statistics pages refuse server requests (HTTP 403), so corners, cards and shots come from API-Football when
+`API_FOOTBALL_KEY` is set in the Render environment (free plan: 100 requests/day). Each analysed match uses about 12-14 requests
+(team lookup, last 5 matches and their statistics per team); results are cached for 12 hours. Without the key the app works as before
+and the Korner/Kart/Şut rows say that no data could be read. The key is read only on the server and is never sent to the app.

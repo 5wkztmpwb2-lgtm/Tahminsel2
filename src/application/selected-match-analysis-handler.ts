@@ -12,7 +12,7 @@ export interface SelectedMatchAnalysisHandlerDependencies {
   loadHistoricalMatches: (fixture: NesineFixture) => Promise<HistoricalTeamMatch[]>;
   historyOptions?: HistoricalProfileOptions;
   /** Optional corner averages from the teams' recent matches; failures only remove the corner pick. */
-  loadCornerProfile?: (fixture: NesineFixture, matches: HistoricalTeamMatch[]) => Promise<{ profile: CornerProfile | null; diagnostics: string }>;
+  loadCornerProfile?: (fixture: NesineFixture, matches: HistoricalTeamMatch[]) => Promise<{ profile: CornerProfile | null; diagnostics: string; cards?: CornerProfile | null; shots?: CornerProfile | null }>;
   codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
 }
 
@@ -78,7 +78,7 @@ export function createSelectedMatchAnalysisHandler(
         dependencies.historyOptions,
         dependencies.codeMappingReviews ?? [],
       );
-      const cornerResult = dependencies.loadCornerProfile
+      const cornerResult: { profile: CornerProfile | null; diagnostics: string; cards?: CornerProfile | null; shots?: CornerProfile | null } = dependencies.loadCornerProfile
         ? await dependencies.loadCornerProfile(fixture, historicalMatches).catch(() => ({ profile: null, diagnostics: "istisna" }))
         : { profile: null, diagnostics: "yuklenmedi" };
       const hint: OddsHint = { totalGoalsRange: {}, halfTimeFullTime: {} };
@@ -88,7 +88,7 @@ export function createSelectedMatchAnalysisHandler(
         if (q.marketId === "total-goals-range") (hint.totalGoalsRange as Record<string, number>)[q.selectionId] = item.decimalOdds;
         if (q.marketId === "half-time-full-time") (hint.halfTimeFullTime as Record<string, number>)[q.selectionId] = item.decimalOdds;
       }
-      const botPicks = { ...buildBotPicks(result.expertBots.goalProbabilities as never, cornerResult.profile, hint), cornerDiagnostics: cornerResult.diagnostics,
+      const botPicks = { ...buildBotPicks(result.expertBots.goalProbabilities as never, cornerResult.profile, hint, { cards: cornerResult.cards ?? null, shots: cornerResult.shots ?? null }), cornerDiagnostics: cornerResult.diagnostics,
         historyCounts: {
           home: historicalMatches.filter(m => m.homeTeam === fixture.homeTeam || m.awayTeam === fixture.homeTeam).length,
           away: historicalMatches.filter(m => m.homeTeam === fixture.awayTeam || m.awayTeam === fixture.awayTeam).length,

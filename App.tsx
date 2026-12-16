@@ -38,6 +38,7 @@ type BotPicks = {
   cornerDiagnostics?: string;
   basis?: "model" | "blend" | "odds" | "prior"; cornersBasis?: "teams" | "prior";
   corners: { safe: BotPick; risky: BotPick; expectedTotal: number } | null; cornersReason?: string;
+  cards?: { safe: BotPick; risky: BotPick; expectedTotal: number } | null; shots?: { safe: BotPick; risky: BotPick; expectedTotal: number } | null;
   scenarios: Scenario[];
   confidence: { ms: number; htft: number; tga: number; kg: number; bothHalvesKg: number };
   expectedGoals: { home: number; away: number };
@@ -495,13 +496,13 @@ export default function App() {
                     ))}
                   </View>
                 </> : <Text style={styles.muted}>Bu maç için yeterli veri yok (takım geçmişi ve Nesine oranı bulunamadı). Uydurma skor üretmiyorum.</Text>}
-                {picks ? (
-                  <View style={styles.botPickRow}>
-                    <Text style={styles.botPickMarket}>KORNER</Text>
-                    <Text style={styles.botPickValue}>{picks.corners ? picks.corners.safe.label + " (" + pc(picks.corners.safe.probability) + ")  ·  riskli: " + picks.corners.risky.label + " (" + pc(picks.corners.risky.probability) + ")" : "Veri alınamadı, tahmin yok"}</Text>
-                    {picks.corners ? <Text style={styles.small}>Beklenen korner: {picks.corners.expectedTotal}</Text> : <Text style={styles.small}>{picks.cornersReason} [{picks.cornerDiagnostics}]</Text>}
+                {picks ? ([["KORNER", picks.corners], ["KART", picks.cards], ["ŞUT", picks.shots]] as const).map(([name, pick]) => (
+                  <View key={name} style={styles.botPickRow}>
+                    <Text style={styles.botPickMarket}>{name}</Text>
+                    <Text style={styles.botPickValue}>{pick ? pick.safe.label + " (" + pc(pick.safe.probability) + ")  ·  riskli: " + pick.risky.label + " (" + pc(pick.risky.probability) + ")" : "Veri alınamadı, tahmin yok"}</Text>
+                    {pick ? <Text style={styles.small}>Beklenen: {pick.expectedTotal} (iki takımın son maçlarından)</Text> : name === "KORNER" ? <Text style={styles.small}>{picks.cornersReason} [{picks.cornerDiagnostics}]</Text> : null}
                   </View>
-                ) : null}
+                )) : null}
                 <Text style={styles.small}>Yüzdeler modelin olasılık tahminidir, kazanç garantisi değildir. Gerçek başarıyı Kuponlar sekmesindeki sonuçlar gösterir.</Text>
               </View>
             );

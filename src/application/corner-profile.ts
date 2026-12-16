@@ -36,7 +36,7 @@ async function cornersOf(deps: CornerDeps, match: HistoricalTeamMatch, nowMs: nu
  * Corner averages from each clicked team's last finished matches (one public statistics page per match,
  * fetched one by one for the clicked match only; stops at the first refused page, no workaround).
  */
-export interface CornerResult { profile: CornerProfile | null; diagnostics: string }
+export interface CornerResult { profile: CornerProfile | null; diagnostics: string; cards?: CornerProfile | null; shots?: CornerProfile | null }
 
 export async function loadCornerProfile(
   fixture: NesineFixture, matches: HistoricalTeamMatch[], deps: CornerDeps, nowMs = Date.now(),
