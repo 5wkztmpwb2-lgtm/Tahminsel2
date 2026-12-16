@@ -12,6 +12,7 @@ on:
       - scripts/probe-app-stats-path.ts
       - scripts/probe-render-and-memory.ts
       - scripts/probe-history-path.ts
+      - scripts/probe-football-data-csv.mjs
       - .github/workflows/mackolik-row-probe.yml
 
 permissions:
@@ -41,6 +42,9 @@ jobs:
             echo
             echo "== history path =="
             node --import tsx scripts/probe-history-path.ts 2>&1 || echo "exit $?"
+            echo
+            echo "== football-data csv =="
+            node scripts/probe-football-data-csv.mjs 2>&1 || echo "exit $?"
             echo
             echo "== render and memory =="
             node --import tsx scripts/probe-render-and-memory.ts 2>&1 || echo "exit $?"
