@@ -434,23 +434,6 @@ export default function App() {
   const stats = analysis?.statistics.statistics ?? [];
   const menu = ([["predictions", "Maçlar", "▦"], ["status", "Sistem", "⚙"], ["coupons", "Kuponlar", "▤"], ["archive", "Veri Havuzu", "▥"]] as const);
   const logo = <View style={styles.brandRow}><View style={styles.logoMark}><Text style={styles.logoBall}>⬡</Text><Text style={styles.logoDot}>●</Text></View><View><Text style={styles.brand}>TAHMİNSEL</Text><Text style={styles.subtitle}>Football Intelligence</Text></View></View>;
-  const matchList = (
-    <View style={styles.panel}>
-      <View style={styles.panelHeadingRow}><View><Text style={styles.panelTitle}>Maçlar</Text><Text style={styles.muted}>Bahis seçeneği bulunan tüm maçlar.</Text></View><Pressable onPress={() => void loadFixtures(true)} style={styles.iconButton}><Text style={styles.iconButtonText}>↻</Text></Pressable></View>
-      <View style={styles.filterRow}><Text style={styles.filterActive}>Tümü</Text><Text style={styles.filter}>Bugün</Text><Text style={styles.filter}>Yarın</Text><Text style={styles.filter}>48 Saat</Text><Text style={styles.filterIcon}>⌕</Text><Text style={styles.filterIcon}>▽</Text></View>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      {loading ? <View style={styles.center}><ActivityIndicator color="#20e58b" size="large" /></View> : groupedFixtures.length ? groupedFixtures.map(([league, rows]) => (
-        <View key={league} style={styles.leagueGroup}>
-          <View style={styles.leagueHeader}><Text style={styles.leagueChevron}>⌄</Text><Text style={styles.league}>{league}</Text><Text style={styles.leagueCount}>({rows.length})</Text></View>
-          {rows.map(item => <React.Fragment key={item.nesineMatchId}><Pressable onPress={() => void selectFixture(item)} style={[styles.fixtureRow, selected?.nesineMatchId===item.nesineMatchId && styles.fixtureSelected]}>
-            <Text style={styles.fixtureTime}>{new Intl.DateTimeFormat("tr-TR",{hour:"2-digit",minute:"2-digit"}).format(new Date(item.kickoff))}</Text>
-            <View style={styles.fixtureTeams}><Text style={styles.fixtureTeam}>{item.homeTeam}</Text><Text style={styles.fixtureTeam}>{item.awayTeam}</Text></View>
-            <Text style={styles.analyzeButton}>{selected?.nesineMatchId===item.nesineMatchId && analysing ? "Analiz…" : "Analiz Et  ›"}</Text>
-          </Pressable>{!wide && selected?.nesineMatchId === item.nesineMatchId ? analysisPanel : null}</React.Fragment>)}
-        </View>
-      )) : <View style={styles.empty}><Text style={styles.emptyTitle}>Fikstür bekleniyor</Text><Text style={styles.muted}>Doğrulanmış Nesine maçları burada, başlama saatine göre listelenir.</Text></View>}
-    </View>
-  );
   const analysisPanel = (
     <View style={styles.panel}>
       <View style={styles.panelHeadingRow}><View><Text style={styles.panelTitle}>Maç Analizi</Text><Text style={styles.muted}>{selected ? selected.competition+" · "+selectedKickoff : "Analiz etmek için bir maç seç."}</Text></View>{selected ? <Pressable onPress={() => {setSelected(null);setAnalysis(null);}} style={styles.iconButton}><Text style={styles.iconButtonText}>×</Text></Pressable> : null}</View>
@@ -561,6 +544,23 @@ export default function App() {
           {Object.entries(analysis.context.evidence).map(([key,value])=><View key={key} style={styles.statusRow}><Text style={styles.muted}>{({fullTimeGoals:"Maç gol verisi",firstHalfGoals:"İlk yarı gol verisi",secondHalfGoals:"İkinci yarı gol verisi",expectedGoals:"xG verisi",mackolikMatchStatistics:"Maçkolik istatistikleri"} as Record<string,string>)[key] ?? key}</Text><Text style={Boolean(value)?styles.good:styles.unavailable}>{Boolean(value)?"MEVCUT":"YOK"}</Text></View>)}
         </> : <View style={styles.empty}><Text style={styles.emptyTitle}>Analiz hazır</Text><Text style={styles.muted}>Seçilen maçın analizini görmek için bekleyin.</Text></View>}
       </> : <View style={styles.empty}><Text style={styles.emptyTitle}>Henüz maç seçilmedi</Text><Text style={styles.muted}>Soldaki maç listesinden “Analiz Et” seçeneğine dokun.</Text></View>}
+    </View>
+  );
+  const matchList = (
+    <View style={styles.panel}>
+      <View style={styles.panelHeadingRow}><View><Text style={styles.panelTitle}>Maçlar</Text><Text style={styles.muted}>Bahis seçeneği bulunan tüm maçlar.</Text></View><Pressable onPress={() => void loadFixtures(true)} style={styles.iconButton}><Text style={styles.iconButtonText}>↻</Text></Pressable></View>
+      <View style={styles.filterRow}><Text style={styles.filterActive}>Tümü</Text><Text style={styles.filter}>Bugün</Text><Text style={styles.filter}>Yarın</Text><Text style={styles.filter}>48 Saat</Text><Text style={styles.filterIcon}>⌕</Text><Text style={styles.filterIcon}>▽</Text></View>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {loading ? <View style={styles.center}><ActivityIndicator color="#20e58b" size="large" /></View> : groupedFixtures.length ? groupedFixtures.map(([league, rows]) => (
+        <View key={league} style={styles.leagueGroup}>
+          <View style={styles.leagueHeader}><Text style={styles.leagueChevron}>⌄</Text><Text style={styles.league}>{league}</Text><Text style={styles.leagueCount}>({rows.length})</Text></View>
+          {rows.map(item => <React.Fragment key={item.nesineMatchId}><Pressable onPress={() => void selectFixture(item)} style={[styles.fixtureRow, selected?.nesineMatchId===item.nesineMatchId && styles.fixtureSelected]}>
+            <Text style={styles.fixtureTime}>{new Intl.DateTimeFormat("tr-TR",{hour:"2-digit",minute:"2-digit"}).format(new Date(item.kickoff))}</Text>
+            <View style={styles.fixtureTeams}><Text style={styles.fixtureTeam}>{item.homeTeam}</Text><Text style={styles.fixtureTeam}>{item.awayTeam}</Text></View>
+            <Text style={styles.analyzeButton}>{selected?.nesineMatchId===item.nesineMatchId && analysing ? "Analiz…" : "Analiz Et  ›"}</Text>
+          </Pressable>{!wide && selected?.nesineMatchId === item.nesineMatchId ? analysisPanel : null}</React.Fragment>)}
+        </View>
+      )) : <View style={styles.empty}><Text style={styles.emptyTitle}>Fikstür bekleniyor</Text><Text style={styles.muted}>Doğrulanmış Nesine maçları burada, başlama saatine göre listelenir.</Text></View>}
     </View>
   );
   return (
