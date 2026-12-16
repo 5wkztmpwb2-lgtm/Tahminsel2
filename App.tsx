@@ -33,6 +33,8 @@ type FixturesResponse = { fixtures: Fixture[] };
 type MainTab = "status" | "predictions" | "coupons" | "archive";
 type BotPick = { market: string; label: string; probability: number; risk?: "guvenli" | "riskli"; note?: string; marketId?: string; selectionId?: string };
 type BotPicks = {
+  cornerDiagnostics?: string;
+  basis?: "model" | "prior"; cornersBasis?: "teams" | "prior";
   corners: { safe: BotPick; risky: BotPick; expectedTotal: number } | null; cornersReason?: string;
   totalGoals: BotPick | null; sixPlus: BotPick | null; halfTimeFullTime: BotPick | null;
   scores: { picks: BotPick[]; expectedGoals: { home: number; away: number } } | null; bothHalvesBtts: BotPick | null;
@@ -461,12 +463,14 @@ export default function App() {
               rows.push(["Korner", picks.corners ? picks.corners.safe.label + " (" + pc(picks.corners.safe.probability) + ")" + "  ·  riskli: " + picks.corners.risky.label + " (" + pc(picks.corners.risky.probability) + ")" : "Veri yok", picks.corners ? "Beklenen korner: " + picks.corners.expectedTotal : (picks.cornersReason ?? "")]);
               rows.push(["TGA", picks.totalGoals ? picks.totalGoals.label + " (" + pc(picks.totalGoals.probability) + ")" : "Veri yok", picks.sixPlus ? (picks.sixPlus.risk ? "6+ gol: " + picks.sixPlus.label + " (" + pc(picks.sixPlus.probability) + ")" : "6+ gol beklenmiyor (" + pc(picks.sixPlus.probability) + ")") : ""]);
               rows.push(["İY/MS", picks.halfTimeFullTime ? picks.halfTimeFullTime.label + " (" + pc(picks.halfTimeFullTime.probability) + ")" : "Veri yok", ""]);
-              rows.push(["Skor", picks.scores ? picks.scores.picks.map(x => x.label + " (" + pc(x.probability) + ")").join("  /  ") : "Veri yok", picks.scores ? "Beklenen gol: " + picks.scores.expectedGoals.home + " - " + picks.scores.expectedGoals.away : ""]);
+              rows.push(["Skor (İY / MS)", picks.scores ? picks.scores.picks.map(x => x.label + " (" + pc(x.probability) + ")").join("   veya   ") : "Veri yok", picks.scores ? "Beklenen gol: " + picks.scores.expectedGoals.home + " - " + picks.scores.expectedGoals.away : ""]);
               rows.push(["İki yarıda da KG", picks.bothHalvesBtts ? picks.bothHalvesBtts.label + " (" + pc(picks.bothHalvesBtts.probability) + ")" : "Veri yok", ""]);
             }
             return (
               <View style={styles.botPicksCard}>
                 <Text style={styles.botPicksTitle}>★ Botun Seçimleri</Text>
+                {picks?.basis === "prior" ? <Text style={styles.small}>⚠ Bu maç için takım geçmişi bulunamadı. Seçimler lig ortalamasına göre, düşük güvenle üretildi.</Text> : null}
+                {picks && picks.cornersBasis === "prior" ? <Text style={styles.small}>Korner için takım verisi alınamadı, lig ortalaması kullanıldı. [{picks.cornerDiagnostics}]</Text> : null}
                 {picks ? rows.map(([market, value, note]) => (
                   <View key={market} style={styles.botPickRow}>
                     <Text style={styles.botPickMarket}>{market}</Text>

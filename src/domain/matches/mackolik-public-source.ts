@@ -218,11 +218,11 @@ export function createMackolikPublicMatchSource(
         },
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
-      if (!response.ok) return { publiclyAccessible: false, statistics: [] };
+      if (!response.ok) return { publiclyAccessible: false, statistics: [], detail: "http_" + response.status };
       const statistics = parseMackolikStatisticsHtml(await response.text());
-      return { publiclyAccessible: statistics.length > 0, statistics };
+      return { publiclyAccessible: statistics.length > 0, statistics, ...(statistics.length ? {} : { detail: "no_statistics_in_page" }) };
     } catch {
-      return { publiclyAccessible: false, statistics: [] };
+      return { publiclyAccessible: false, statistics: [], detail: "network_error" };
     }
   }
 

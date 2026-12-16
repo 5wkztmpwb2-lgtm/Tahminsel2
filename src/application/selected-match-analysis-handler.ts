@@ -12,7 +12,7 @@ export interface SelectedMatchAnalysisHandlerDependencies {
   loadHistoricalMatches: (fixture: NesineFixture) => Promise<HistoricalTeamMatch[]>;
   historyOptions?: HistoricalProfileOptions;
   /** Optional corner averages from the teams' recent matches; failures only remove the corner pick. */
-  loadCornerProfile?: (fixture: NesineFixture, matches: HistoricalTeamMatch[]) => Promise<CornerProfile | null>;
+  loadCornerProfile?: (fixture: NesineFixture, matches: HistoricalTeamMatch[]) => Promise<{ profile: CornerProfile | null; diagnostics: string }>;
   codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
 }
 
@@ -78,10 +78,10 @@ export function createSelectedMatchAnalysisHandler(
         dependencies.historyOptions,
         dependencies.codeMappingReviews ?? [],
       );
-      const corners = dependencies.loadCornerProfile
-        ? await dependencies.loadCornerProfile(fixture, historicalMatches).catch(() => null)
-        : null;
-      const botPicks = buildBotPicks(result.expertBots.goalProbabilities as never, corners);
+      const cornerResult = dependencies.loadCornerProfile
+        ? await dependencies.loadCornerProfile(fixture, historicalMatches).catch(() => ({ profile: null, diagnostics: "istisna" }))
+        : { profile: null, diagnostics: "yuklenmedi" };
+      const botPicks = { ...buildBotPicks(result.expertBots.goalProbabilities as never, cornerResult.profile), cornerDiagnostics: cornerResult.diagnostics };
       return json({ ...result, botPicks }, 200);
     } catch {
       // Keep provider internals, cookies, and upstream response bodies private.
