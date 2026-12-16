@@ -41,17 +41,33 @@ export interface BotPick {
   selectionId?: string;
 }
 
+export type RangeId = "0-1" | "2-3" | "4-5" | "6-plus";
+
+/** One complete, internally consistent match story. Every goal-related market is derived from the score pair. */
+export interface Scenario {
+  ht: string;
+  ft: string;
+  probability: number;
+  /** Full-time result as bettors write it: 1, 0 (draw) or 2. */
+  ms: "1" | "0" | "2";
+  htft: string;
+  total: number;
+  tga: string;
+  tgaId: RangeId;
+  kg: boolean;
+  bothHalvesKg: boolean;
+}
+
 export interface BotPicks {
   corners: { safe: BotPick; risky: BotPick; expectedTotal: number } | null;
   cornersReason?: string;
-  totalGoals: BotPick | null;
-  sixPlus: BotPick | null;
-  halfTimeFullTime: BotPick | null;
-  /** Pairs of "first-half score / full-time score", e.g. "0-1 / 1-1". */
-  scores: { picks: BotPick[]; expectedGoals: { home: number; away: number } } | null;
-  bothHalvesBtts: BotPick | null;
-  /** "model" = from the teams' history; "prior" = league averages because the history was missing. */
-  basis: "model" | "odds" | "prior";
+  /** scenarios[0] is the bot's pick; the others are alternatives, each internally consistent. */
+  scenarios: Scenario[];
+  /** Marginal probability (model confidence) of each market outcome implied by the primary scenario. */
+  confidence: { ms: number; htft: number; tga: number; kg: number; bothHalvesKg: number };
+  expectedGoals: { home: number; away: number };
+  /** "model" = team history; "blend" = history + Nesine prices; "odds" = Nesine prices only; "prior" = league averages. */
+  basis: "model" | "blend" | "odds" | "prior";
   cornersBasis: "teams" | "prior";
 }
 
@@ -133,7 +149,6 @@ export function topScorelines(homeGoals: number, awayGoals: number, count = 2, s
   return halfFullDistribution(homeGoals, awayGoals, share).slice(0, count).map(o => ({ score: o.ht + " / " + o.ft, probability: o.probability }));
 }
 
-const RESULT_LABEL = { "1": "1", X: "0", "2": "2" } as const;
 const RANGE_LABEL: Record<string, string> = { "0-1": "0-1 Gol", "2-3": "2-3 Gol", "4-5": "4-5 Gol", "6-plus": "6+ Gol" };
 
 /** Nesine prices of the two verified markets, used to infer team strength when no history exists. */
@@ -185,14 +200,28 @@ export function impliedExpectedGoals(hint: OddsHint | undefined): { home: number
   return { home: r2(best.h), away: r2(best.a), total: r2(best.h + best.a) };
 }
 
+const rangeOf = (total: number): RangeId => (total <= 1 ? "0-1" : total <= 3 ? "2-3" : total <= 5 ? "4-5" : "6-plus");
+const parse = (score: string) => score.split("-").map(Number) as [number, number];
+const sideOf = (h: number, a: number): "1" | "0" | "2" => (h > a ? "1" : h === a ? "0" : "2");
+
 export function buildBotPicks(model: GoalModelInput | null | undefined, corners: CornerProfile | null, odds?: OddsHint): BotPicks {
   const usable = !!model && model.status !== "blocked" && model.expectedGoals.total > 0;
-  const implied = usable ? null : impliedExpectedGoals(odds);
-  const basis: "model" | "odds" | "prior" = usable ? "model" : implied ? "odds" : "prior";
-  const expected = usable ? model!.expectedGoals : implied ?? { home: PRIOR_GOALS.home, away: PRIOR_GOALS.away, total: PRIOR_GOALS.home + PRIOR_GOALS.away };
+  const implied = impliedExpectedGoals(odds);
+  const prior = { home: PRIOR_GOALS.home, away: PRIOR_GOALS.away, total: PRIOR_GOALS.home + PRIOR_GOALS.away };
+  let expected: { home: number; away: number; total: number };
+  let basis: BotPicks["basis"];
+  if (usable && implied) {
+    // History and the bookmaker's prices each know something the other does not (form vs. injuries, motivation).
+    expected = { home: 0.6 * model!.expectedGoals.home + 0.4 * implied.home, away: 0.6 * model!.expectedGoals.away + 0.4 * implied.away, total: 0 };
+    expected.total = expected.home + expected.away;
+    basis = "blend";
+  } else if (usable) { expected = model!.expectedGoals; basis = "model"; }
+  else if (implied) { expected = implied; basis = "odds"; }
+  else { expected = prior; basis = "prior"; }
   const share = usable && model!.firstHalf && model!.firstHalf.expectedGoals > 0
-    ? model!.firstHalf.expectedGoals / expected.total : DEFAULT_FIRST_HALF_SHARE;
+    ? model!.firstHalf.expectedGoals / model!.expectedGoals.total : DEFAULT_FIRST_HALF_SHARE;
 
+  // Corners depend only on corner data; goals, cards or anything else play no part.
   const cornerProfile: CornerProfile = corners ?? {
     homeSample: 0, awaySample: 0, homeFor: 0, homeAgainst: 0, awayFor: 0, awayAgainst: 0, expectedTotal: PRIOR_CORNERS_TOTAL,
   };
@@ -202,66 +231,52 @@ export function buildBotPicks(model: GoalModelInput | null | undefined, corners:
     cornersPick.risky.note = cornersPick.safe.note;
   }
 
-  // Goal ranges, six-plus and half-time/full-time all come from the same score grid so the picks agree.
   const dist = halfFullDistribution(expected.home, expected.away, share);
-  const ranges = { "0-1": 0, "2-3": 0, "4-5": 0, "6-plus": 0 };
-  const htft: Record<string, number> = {};
-  for (const o of dist) {
-    const [h, a] = o.ft.split("-").map(Number) as [number, number];
-    const total = h + a;
-    ranges[total <= 1 ? "0-1" : total <= 3 ? "2-3" : total <= 5 ? "4-5" : "6-plus"] += o.probability;
-    const key = o.htResult + "-" + o.ftResult;
-    htft[key] = (htft[key] ?? 0) + o.probability;
-  }
-  const normaliser = Object.values(ranges).reduce((x, y) => x + y, 0) || 1;
-  const goalRanges = Object.fromEntries(Object.entries(ranges).map(([k, v]) => [k, v / normaliser])) as Record<"0-1" | "2-3" | "4-5" | "6-plus", number>;
+  const mass = dist.reduce((t, o) => t + o.probability, 0) || 1;
+  const marginal = (pred: (o: HalfFullOutcome) => boolean) => dist.reduce((t, o) => t + (pred(o) ? o.probability : 0), 0) / mass;
+  const ftOf = (o: HalfFullOutcome) => parse(o.ft);
+  const msOf = (o: HalfFullOutcome) => sideOf(...ftOf(o));
 
-  const topRange = Object.entries(goalRanges).sort((a, b) => b[1] - a[1])[0]!;
-  const bestHtft = Object.entries(htft).sort((a, b) => b[1] - a[1])[0]!;
-  const [bh, bf] = bestHtft[0].split("-") as ["1" | "X" | "2", "1" | "X" | "2"];
-  const sixPlus = goalRanges["6-plus"];
-  const yy = model?.bothHalvesBtts?.["yes-yes"];
-  // Everything below follows the chosen İY/MS: the score pairs and the goal range are taken from the
-  // outcomes inside that İY/MS, so the card never contradicts itself (e.g. İY/MS 1/1 with a 1-0 / 1-1 score).
-  const inside = dist.filter(o => o.htResult === bh && o.ftResult === bf);
-  const scorePairs = inside.slice(0, 2);
-  const insideRanges = { "0-1": 0, "2-3": 0, "4-5": 0, "6-plus": 0 } as Record<"0-1" | "2-3" | "4-5" | "6-plus", number>;
-  for (const o of inside) {
-    const [x, y] = o.ft.split("-").map(Number) as [number, number];
-    const t = x + y;
-    insideRanges[t <= 1 ? "0-1" : t <= 3 ? "2-3" : t <= 5 ? "4-5" : "6-plus"] += o.probability;
-  }
-  const consistentRange = (Object.entries(insideRanges).sort((a, b) => b[1] - a[1])[0]?.[0] ?? topRange[0]) as keyof typeof goalRanges;
+  // 1) the most likely full-time result, 2) the most likely score pair inside it. Everything else follows from that pair.
+  const msProbs = { "1": marginal(o => msOf(o) === "1"), "0": marginal(o => msOf(o) === "0"), "2": marginal(o => msOf(o) === "2") };
+  const bestMs = (Object.entries(msProbs).sort((a, b) => b[1] - a[1])[0]![0]) as "1" | "0" | "2";
+  const primary = dist.find(o => msOf(o) === bestMs)!;
+  const others = dist.filter(o => o !== primary).slice(0, 2);
 
+  const toScenario = (o: HalfFullOutcome): Scenario => {
+    const [fh, fa] = ftOf(o), [hh, ha] = parse(o.ht);
+    const total = fh + fa, id = rangeOf(total);
+    const ms = msOf(o);
+    const hs = sideOf(hh, ha);
+    return {
+      ht: o.ht, ft: o.ft, probability: o.probability / mass, ms,
+      htft: hs + "/" + ms, total, tga: RANGE_LABEL[id] ?? id, tgaId: id,
+      kg: fh > 0 && fa > 0,
+      bothHalvesKg: hh > 0 && ha > 0 && fh - hh > 0 && fa - ha > 0,
+    };
+  };
+  const scenarios = [primary, ...others].map(toScenario);
+  const main = scenarios[0]!;
+  const bothScore = (o: HalfFullOutcome) => ftOf(o)[0] > 0 && ftOf(o)[1] > 0;
+  const sameBothHalves = (o: HalfFullOutcome) => {
+    const [fh, fa] = ftOf(o), [hh, ha] = parse(o.ht);
+    return hh > 0 && ha > 0 && fh - hh > 0 && fa - ha > 0;
+  };
   return {
     basis,
     cornersBasis: corners ? "teams" : "prior",
     corners: cornersPick,
-    totalGoals: { market: "Toplam Gol", label: RANGE_LABEL[consistentRange] ?? consistentRange, probability: goalRanges[consistentRange], marketId: "total-goals-range", selectionId: consistentRange },
-    sixPlus: sixPlus >= 0.12
-      ? { market: "6+ Gol", label: "6+ Gol OLUR", probability: sixPlus, risk: "riskli", marketId: "total-goals-range", selectionId: "6-plus" }
-      : { market: "6+ Gol", label: "Beklenmiyor", probability: sixPlus, note: "Model 6+ gol ihtimalini düşük görüyor." },
-    halfTimeFullTime: {
-      market: "İY/MS", label: RESULT_LABEL[bh] + "/" + RESULT_LABEL[bf], probability: bestHtft[1],
-      marketId: "half-time-full-time", selectionId: bh + "-" + bf,
+    scenarios,
+    expectedGoals: { home: Math.round(expected.home * 100) / 100, away: Math.round(expected.away * 100) / 100 },
+    confidence: {
+      ms: msProbs[main.ms],
+      htft: marginal(o => {
+        const [hh, ha] = parse(o.ht);
+        return sideOf(hh, ha) + "/" + msOf(o) === main.htft;
+      }),
+      tga: marginal(o => rangeOf(ftOf(o)[0] + ftOf(o)[1]) === main.tgaId),
+      kg: main.kg ? marginal(bothScore) : 1 - marginal(bothScore),
+      bothHalvesKg: main.bothHalvesKg ? marginal(sameBothHalves) : 1 - marginal(sameBothHalves),
     },
-    scores: {
-      expectedGoals: { home: Math.round(expected.home * 100) / 100, away: Math.round(expected.away * 100) / 100 },
-      picks: scorePairs.map(o => ({ market: "Skor (İY / MS)", label: o.ht + " / " + o.ft, probability: o.probability })),
-    },
-    bothHalvesBtts: typeof yy === "number"
-      ? (yy >= 0.22
-        ? { market: "Her iki yarıda KG", label: "VAR", probability: yy, risk: "riskli", marketId: "both-halves-btts", selectionId: "yes-yes" }
-        : { market: "Her iki yarıda KG", label: "Beklenmiyor", probability: yy, note: "Model her iki yarıda da karşılıklı gol ihtimalini düşük görüyor." })
-      : estimateBothHalvesBtts(expected.home, expected.away, share),
   };
-}
-
-function estimateBothHalvesBtts(home: number, away: number, share: number): BotPick {
-  const atLeastOne = (l: number) => 1 - Math.exp(-l);
-  const half = (s: number) => atLeastOne(home * s) * atLeastOne(away * s);
-  const p = half(share) * half(1 - share);
-  return p >= 0.22
-    ? { market: "Her iki yarıda KG", label: "VAR", probability: p, risk: "riskli", marketId: "both-halves-btts", selectionId: "yes-yes" }
-    : { market: "Her iki yarıda KG", label: "Beklenmiyor", probability: p, note: "Her iki yarıda da karşılıklı gol ihtimali düşük." };
 }

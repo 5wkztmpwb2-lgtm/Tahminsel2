@@ -31,13 +31,15 @@ type Fixture = {
 
 type FixturesResponse = { fixtures: Fixture[] };
 type MainTab = "status" | "predictions" | "coupons" | "archive";
-type BotPick = { market: string; label: string; probability: number; risk?: "guvenli" | "riskli"; note?: string; marketId?: string; selectionId?: string };
+type BotPick = { market: string; label: string; probability: number; risk?: "guvenli" | "riskli"; note?: string };
+type Scenario = { ht: string; ft: string; probability: number; ms: "1" | "0" | "2"; htft: string; total: number; tga: string; tgaId: string; kg: boolean; bothHalvesKg: boolean };
 type BotPicks = {
   cornerDiagnostics?: string;
-  basis?: "model" | "odds" | "prior"; cornersBasis?: "teams" | "prior";
+  basis?: "model" | "blend" | "odds" | "prior"; cornersBasis?: "teams" | "prior";
   corners: { safe: BotPick; risky: BotPick; expectedTotal: number } | null; cornersReason?: string;
-  totalGoals: BotPick | null; sixPlus: BotPick | null; halfTimeFullTime: BotPick | null;
-  scores: { picks: BotPick[]; expectedGoals: { home: number; away: number } } | null; bothHalvesBtts: BotPick | null;
+  scenarios: Scenario[];
+  confidence: { ms: number; htft: number; tga: number; kg: number; bothHalvesKg: number };
+  expectedGoals: { home: number; away: number };
 };
 type AnalysisResponse = {
   botPicks?: BotPicks;
@@ -458,28 +460,48 @@ export default function App() {
           {(() => {
             const picks = analysis.botPicks;
             const pc = (p: number) => "%" + Math.round(p * 100);
-            const rows: Array<[string, string, string]> = [];
-            if (picks) {
-              rows.push(["Korner", picks.corners ? picks.corners.safe.label + " (" + pc(picks.corners.safe.probability) + ")" + "  ·  riskli: " + picks.corners.risky.label + " (" + pc(picks.corners.risky.probability) + ")" : "Veri yok", picks.corners ? "Beklenen korner: " + picks.corners.expectedTotal : (picks.cornersReason ?? "")]);
-              rows.push(["TGA", picks.totalGoals ? picks.totalGoals.label + " (" + pc(picks.totalGoals.probability) + ")" : "Veri yok", picks.sixPlus ? (picks.sixPlus.risk ? "6+ gol: " + picks.sixPlus.label + " (" + pc(picks.sixPlus.probability) + ")" : "6+ gol beklenmiyor (" + pc(picks.sixPlus.probability) + ")") : ""]);
-              rows.push(["İY/MS", picks.halfTimeFullTime ? picks.halfTimeFullTime.label + " (" + pc(picks.halfTimeFullTime.probability) + ")" : "Veri yok", ""]);
-              rows.push(["Skor (İY / MS)", picks.scores ? picks.scores.picks.map(x => x.label + " (" + pc(x.probability) + ")").join("   veya   ") : "Veri yok", picks.scores ? "Beklenen gol: " + picks.scores.expectedGoals.home + " - " + picks.scores.expectedGoals.away : ""]);
-              rows.push(["İki yarıda da KG", picks.bothHalvesBtts ? picks.bothHalvesBtts.label + " (" + pc(picks.bothHalvesBtts.probability) + ")" : "Veri yok", ""]);
-            }
+            const main = picks?.scenarios?.[0];
+            const yn = (v: boolean) => (v ? "VAR" : "YOK");
             return (
               <View style={styles.botPicksCard}>
                 <Text style={styles.botPicksTitle}>★ Botun Seçimleri</Text>
+                {picks?.basis === "blend" ? <Text style={styles.small}>Gol beklentisi: takım geçmişi + Nesine oranları birlikte.</Text> : null}
                 {picks?.basis === "odds" ? <Text style={styles.small}>Takım geçmişi bulunamadı; gol beklentisi Nesine'nin İY/MS ve Toplam Gol oranlarından çıkarıldı.</Text> : null}
-                {picks?.basis === "prior" ? <Text style={styles.small}>⚠ Bu maç için takım geçmişi bulunamadı. Seçimler lig ortalamasına göre, düşük güvenle üretildi.</Text> : null}
+                {picks?.basis === "prior" ? <Text style={styles.small}>⚠ Takım geçmişi ve oran bulunamadı. Seçimler lig ortalamasına göre, düşük güvenle üretildi.</Text> : null}
                 {picks && picks.cornersBasis === "prior" ? <Text style={styles.small}>Korner için takım verisi alınamadı, lig ortalaması kullanıldı. [{picks.cornerDiagnostics}]</Text> : null}
-                {picks ? rows.map(([market, value, note]) => (
-                  <View key={market} style={styles.botPickRow}>
-                    <Text style={styles.botPickMarket}>{market}</Text>
-                    <Text style={styles.botPickValue}>{value}</Text>
-                    {note ? <Text style={styles.small}>{note}</Text> : null}
+                {picks && main ? <>
+                  <View style={styles.botPickRow}>
+                    <Text style={styles.botPickMarket}>MAÇ SENARYOSU (İY / MS)</Text>
+                    <Text style={styles.botPickValue}>{main.ht} / {main.ft}  ·  {pc(main.probability)}</Text>
+                    <Text style={styles.small}>Beklenen gol: {picks.expectedGoals.home} - {picks.expectedGoals.away}. Aşağıdaki tüm gol seçimleri bu skordan çıkar; yüzdeler o seçimin modeldeki güven oranıdır.</Text>
                   </View>
-                )) : <Text style={styles.muted}>Seçimler üretilemedi.</Text>}
-                <Text style={styles.small}>Yüzdeler modelin olasılık tahminidir, kazanç garantisi değildir. Kuponda oynamak için aşağıdan oranı ekleyebilirsin.</Text>
+                  {([
+                    ["Maç sonucu (MS)", main.ms, picks.confidence.ms],
+                    ["İY/MS", main.htft, picks.confidence.htft],
+                    ["TGA (gol aralığı)", main.tga, picks.confidence.tga],
+                    ["Karşılıklı gol", yn(main.kg), picks.confidence.kg],
+                    ["Her iki yarıda KG", yn(main.bothHalvesKg), picks.confidence.bothHalvesKg],
+                  ] as const).map(([market, value, conf]) => (
+                    <View key={market} style={styles.botPickRow}>
+                      <Text style={styles.botPickMarket}>{market}</Text>
+                      <Text style={styles.botPickValue}>{value}  ·  güven {pc(conf)}</Text>
+                    </View>
+                  ))}
+                  <View style={styles.botPickRow}>
+                    <Text style={styles.botPickMarket}>ALTERNATİF SENARYOLAR</Text>
+                    {picks.scenarios.slice(1).map(sc => (
+                      <Text key={sc.ht + sc.ft} style={styles.botPickValue}>{sc.ht} / {sc.ft} · {pc(sc.probability)} · MS {sc.ms} · İY/MS {sc.htft} · {sc.tga} · KG {yn(sc.kg)}</Text>
+                    ))}
+                  </View>
+                </> : <Text style={styles.muted}>Seçimler üretilemedi.</Text>}
+                {picks ? (
+                  <View style={styles.botPickRow}>
+                    <Text style={styles.botPickMarket}>KORNER</Text>
+                    <Text style={styles.botPickValue}>{picks.corners ? picks.corners.safe.label + " (" + pc(picks.corners.safe.probability) + ")  ·  riskli: " + picks.corners.risky.label + " (" + pc(picks.corners.risky.probability) + ")" : "Veri yok"}</Text>
+                    {picks.corners ? <Text style={styles.small}>Beklenen korner: {picks.corners.expectedTotal}</Text> : null}
+                  </View>
+                ) : null}
+                <Text style={styles.small}>Yüzdeler modelin olasılık tahminidir, kazanç garantisi değildir. Gerçek başarıyı Kuponlar sekmesindeki sonuçlar gösterir.</Text>
               </View>
             );
           })()}
