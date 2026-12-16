@@ -4,12 +4,15 @@ import { extname, resolve, sep } from "node:path";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createTahminselRuntime } from "./src/application/create-tahminsel-runtime.js";
 import { APPROVED_NESINE_CODE_MAPPINGS } from "./src/domain/bets/approved-nesine-code-mappings.js";
+import { createMackolikPublicMatchSource } from "./src/domain/matches/mackolik-public-source.js";
+import { loadCornerProfile } from "./src/application/corner-profile.js";
 import { createFeedHistoryLoader } from "./src/domain/matches/mackolik-feed-history.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const pairingCode = process.env.TAHMINSEL_PAIRING_CODE ?? "";
 const sessionSecret = process.env.TAHMINSEL_SESSION_SECRET ?? "";
 const loadFeedHistory = createFeedHistoryLoader();
+const cornerSource = createMackolikPublicMatchSource();
 
 if (pairingCode.length < 24 || sessionSecret.length < 32) {
   console.error("Set TAHMINSEL_PAIRING_CODE (24+ chars) and TAHMINSEL_SESSION_SECRET (32+ chars).");
@@ -41,6 +44,10 @@ const runtime = createTahminselRuntime({
   // Per clicked match: the last 12 weeks (read backwards, stops once both teams have enough matches) of Maçkolik's public daily result feed, kept in memory only.
   loadHistoricalMatches: fixture => loadFeedHistory(fixture),
   codeMappingReviews: APPROVED_NESINE_CODE_MAPPINGS,
+  loadCornerProfile: (fixture, matches) => loadCornerProfile(fixture, matches, {
+    originalNames: id => loadFeedHistory.originalNames(id),
+    fetchPastMatchStatistics: (h, a, id) => cornerSource.fetchPastMatchStatistics(h, a, id),
+  }),
 });
 
 const pairingAttempts = new Map<string, { count: number; resetAt: number }>();
