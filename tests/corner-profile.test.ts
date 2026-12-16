@@ -15,16 +15,19 @@ describe("corner profile", () => {
     const fetchPast = vi.fn(async () => ({ publiclyAccessible: true, statistics: [
       { key: "corners_home", value: 6, period: "match" }, { key: "corners_away", value: 4, period: "match" }] }));
     const p = await loadCornerProfile(fixture, matches, { originalNames: names, fetchPastMatchStatistics: fetchPast }, 1);
-    expect(p).not.toBeNull();
-    expect(p!.homeFor).toBe(6); expect(p!.homeAgainst).toBe(4);
-    expect(p!.awayFor).toBe(4); expect(p!.awayAgainst).toBe(6);
-    expect(p!.expectedTotal).toBe(10);
+    expect(p.profile).not.toBeNull();
+    const q = p.profile!;
+    expect(p.diagnostics).toContain("korner=4+4");
+    expect(q.homeFor).toBe(6); expect(q.homeAgainst).toBe(4);
+    expect(q.awayFor).toBe(4); expect(q.awayAgainst).toBe(6);
+    expect(q.expectedTotal).toBe(10);
   });
 
   it("stops at the first refused page and returns no profile", async () => {
     const fetchPast = vi.fn(async () => ({ publiclyAccessible: false, statistics: [] }));
     const p = await loadCornerProfile(fixture, matches, { originalNames: id => names("z" + id), fetchPastMatchStatistics: fetchPast }, 10_000_000_000);
-    expect(p).toBeNull();
+    expect(p.profile).toBeNull();
+    expect(p.diagnostics).toContain("sebep=hata");
     expect(fetchPast).toHaveBeenCalledTimes(1);
   });
 });

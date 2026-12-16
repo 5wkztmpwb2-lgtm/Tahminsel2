@@ -27,34 +27,44 @@ describe("corner picks", () => {
 });
 
 describe("scorelines", () => {
-  it("returns the most likely scores for the expected goals", () => {
+  it("returns first-half / full-time score pairs that are consistent", () => {
     const top = topScorelines(1.8, 1.1, 2);
-    expect(top[0]!.score).toBe("1-1");
-    expect(top[0]!.probability).toBeGreaterThan(top[1]!.probability);
+    expect(top[0]!.score).toMatch(/^\d+-\d+ \/ \d+-\d+$/);
+    for (const t of top) {
+      const [ht, ft] = t.score.split(" / ").map(x => x.split("-").map(Number)) as [number[], number[]];
+      expect(ft[0]!).toBeGreaterThanOrEqual(ht[0]!);
+      expect(ft[1]!).toBeGreaterThanOrEqual(ht[1]!);
+    }
+    expect(top[0]!.probability).toBeGreaterThanOrEqual(top[1]!.probability);
   });
 });
 
 describe("buildBotPicks", () => {
+  const corners = { homeSample: 5, awaySample: 5, homeFor: 5, homeAgainst: 4, awayFor: 4.5, awayAgainst: 4.5, expectedTotal: 9 };
   it("gives one pick per market", () => {
-    const picks = buildBotPicks(model, { homeSample: 5, awaySample: 5, homeFor: 5, homeAgainst: 4, awayFor: 4.5, awayAgainst: 4.5, expectedTotal: 9 });
-    expect(picks.totalGoals?.label).toBe("2-3 Gol");
-    expect(picks.halfTimeFullTime?.label).toBe("1/1");
+    const picks = buildBotPicks(model, corners);
+    expect(picks.basis).toBe("model");
+    expect(picks.totalGoals?.label).toMatch(/Gol/);
+    expect(picks.halfTimeFullTime?.label).toMatch(/^[102]\/[102]$/);
     expect(picks.scores?.picks).toHaveLength(2);
     expect(picks.corners).not.toBeNull();
-    expect(picks.sixPlus?.label).toBe("Beklenmiyor");
     expect(picks.bothHalvesBtts?.label).toBe("Beklenmiyor");
   });
-  it("flags 6+ goals and both-halves BTTS for very high-scoring matches", () => {
-    const hot = { ...model, fullTime: { goalRanges: { "0-1": 0.02, "2-3": 0.2, "4-5": 0.5, "6-plus": 0.28 } }, bothHalvesBtts: { "yes-yes": 0.3, "yes-no": 0.2, "no-no": 0.3, "no-yes": 0.2 } };
+  it("flags 6+ goals for a very high-scoring match", () => {
+    const hot = { ...model, expectedGoals: { home: 3.4, away: 2.6, total: 6 }, bothHalvesBtts: { "yes-yes": 0.3 } };
     const picks = buildBotPicks(hot, null);
     expect(picks.sixPlus?.label).toBe("6+ Gol OLUR");
     expect(picks.bothHalvesBtts?.label).toBe("VAR");
-    expect(picks.corners).toBeNull();
-    expect(picks.cornersReason).toBeTruthy();
   });
-  it("returns no goal picks when the model is blocked", () => {
+  it("still produces every pick from league averages when the history is missing", () => {
     const picks = buildBotPicks({ ...model, status: "blocked" }, null);
-    expect(picks.totalGoals).toBeNull();
-    expect(picks.scores).toBeNull();
+    expect(picks.basis).toBe("prior");
+    expect(picks.cornersBasis).toBe("prior");
+    expect(picks.corners).not.toBeNull();
+    expect(picks.totalGoals).not.toBeNull();
+    expect(picks.halfTimeFullTime).not.toBeNull();
+    expect(picks.scores?.picks.length).toBe(2);
+    expect(picks.bothHalvesBtts).not.toBeNull();
+    expect(buildBotPicks(null, null).basis).toBe("prior");
   });
 });

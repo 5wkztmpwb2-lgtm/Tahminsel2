@@ -10,7 +10,7 @@ export interface TahminselRuntimeOptions {
   /** Read existing historical rows; this factory never backfills or mutates storage. */
   loadHistoricalMatches: (fixture: NesineFixture) => Promise<HistoricalTeamMatch[]>;
   historyOptions?: HistoricalProfileOptions;
-  loadCornerProfile?: (fixture: NesineFixture, matches: HistoricalTeamMatch[]) => Promise<import("../domain/bot-picks/bot-picks.js").CornerProfile | null>;
+  loadCornerProfile?: (fixture: NesineFixture, matches: HistoricalTeamMatch[]) => Promise<{ profile: import("../domain/bot-picks/bot-picks.js").CornerProfile | null; diagnostics: string }>;
   codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
   fetchImpl?: typeof fetch;
   now?: () => Date;

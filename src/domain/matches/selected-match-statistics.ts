@@ -12,6 +12,8 @@ import {
 export interface PublicStatisticsResponse {
   publiclyAccessible: boolean;
   statistics: MackolikStatistic[];
+  /** Why nothing was returned, e.g. "http_403", "no_statistics_in_page", "network_error". */
+  detail?: string;
 }
 
 export interface MackolikLookupDiagnostics {
