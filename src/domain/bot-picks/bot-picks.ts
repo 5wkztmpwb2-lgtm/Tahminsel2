@@ -222,15 +222,18 @@ export function buildBotPicks(model: GoalModelInput | null | undefined, corners:
     ? model!.firstHalf.expectedGoals / model!.expectedGoals.total : DEFAULT_FIRST_HALF_SHARE;
 
   // Corners depend only on corner data; goals, cards or anything else play no part.
-  const cornerProfile: CornerProfile = corners ?? {
-    homeSample: 0, awaySample: 0, homeFor: 0, homeAgainst: 0, awayFor: 0, awayAgainst: 0, expectedTotal: PRIOR_CORNERS_TOTAL,
-  };
-  const cornersPick = pickCorners(cornerProfile);
-  if (!corners) {
-    cornersPick.safe.note = "Takım verisi yok, lig ortalamasına göre tahmin.";
-    cornersPick.risky.note = cornersPick.safe.note;
-  }
+  // No team corner data means no corner pick: a league-wide average would give the same answer for every match.
+  const cornersPick = corners ? pickCorners(corners) : null;
 
+  if (basis === "prior") {
+    // Neither team history nor bookmaker prices: refuse to invent a scoreline.
+    return {
+      basis, cornersBasis: corners ? "teams" : "prior", corners: cornersPick,
+      ...(corners ? {} : { cornersReason: "Korner için iki takımın son maçlarının istatistiği alınamadı." }),
+      scenarios: [], expectedGoals: { home: 0, away: 0 },
+      confidence: { ms: 0, htft: 0, tga: 0, kg: 0, bothHalvesKg: 0 },
+    };
+  }
   const dist = halfFullDistribution(expected.home, expected.away, share);
   const mass = dist.reduce((t, o) => t + o.probability, 0) || 1;
   const marginal = (pred: (o: HalfFullOutcome) => boolean) => dist.reduce((t, o) => t + (pred(o) ? o.probability : 0), 0) / mass;
@@ -266,6 +269,7 @@ export function buildBotPicks(model: GoalModelInput | null | undefined, corners:
     basis,
     cornersBasis: corners ? "teams" : "prior",
     corners: cornersPick,
+    ...(corners ? {} : { cornersReason: "Korner için iki takımın son maçlarının istatistiği alınamadı." }),
     scenarios,
     expectedGoals: { home: Math.round(expected.home * 100) / 100, away: Math.round(expected.away * 100) / 100 },
     confidence: {

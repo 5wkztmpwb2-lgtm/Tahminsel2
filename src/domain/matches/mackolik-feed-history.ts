@@ -54,9 +54,18 @@ function abbreviates(abbr: string, words: string[]): boolean {
  * the start of one of the longer name's words ("Man City" / "Manchester City"), or when it is an abbreviation
  * of it ("PSG" / "Paris Saint Germain" / "Paris SG").
  */
+const SQUAD_TOKENS = new Set(["u16", "u17", "u18", "u19", "u20", "u21", "u23", "b", "ii", "iii", "2", "reserves", "yedek", "kadin", "women", "w", "youth"]);
+/** Youth, reserve and women's sides share a club's name but are different teams. */
+const squadOf = (name: string) => {
+  const words = name.split(" ");
+  // "B." as an initial ("B. Dortmund") is not a reserve side; only a trailing marker is.
+  return words.filter((t, i) => SQUAD_TOKENS.has(t) && (t.length > 1 ? true : i === words.length - 1 && words.length > 1)).sort().join(" ");
+};
+
 export function sameTeam(a: string, b: string): boolean {
   if (!a || !b) return false;
   if (a === b) return true;
+  if (squadOf(a) !== squadOf(b)) return false;
   const x = a.split(" "), y = b.split(" ");
   const [small, large] = x.length <= y.length ? [x, y] : [y, x];
   const largeSet = new Set(large);

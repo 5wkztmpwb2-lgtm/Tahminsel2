@@ -470,8 +470,7 @@ export default function App() {
                 {picks?.basis === "blend" ? <Text style={styles.small}>Gol beklentisi: takım geçmişi + Nesine oranları birlikte.</Text> : null}
                 {picks?.basis === "odds" ? <Text style={styles.small}>Takım geçmişi bulunamadı; gol beklentisi Nesine'nin İY/MS ve Toplam Gol oranlarından çıkarıldı.</Text> : null}
                 {picks?.basis === "prior" ? <Text style={styles.small}>⚠ Takım geçmişi ve oran bulunamadı. Seçimler lig ortalamasına göre, düşük güvenle üretildi.</Text> : null}
-                {picks && picks.cornersBasis === "prior" ? <Text style={styles.small}>Korner için takım verisi alınamadı, lig ortalaması kullanıldı. [{picks.cornerDiagnostics}]</Text> : null}
-                {picks && main ? <>
+                                {picks && main ? <>
                   <View style={styles.botPickRow}>
                     <Text style={styles.botPickMarket}>MAÇ SENARYOSU (İY / MS)</Text>
                     <Text style={styles.botPickValue}>{main.ht} / {main.ft}  ·  {pc(main.probability)}</Text>
@@ -495,12 +494,12 @@ export default function App() {
                       <Text key={sc.ht + sc.ft} style={styles.botPickValue}>{sc.ht} / {sc.ft} · {pc(sc.probability)} · MS {sc.ms} · İY/MS {sc.htft} · {sc.tga} · KG {yn(sc.kg)}</Text>
                     ))}
                   </View>
-                </> : <Text style={styles.muted}>Seçimler üretilemedi.</Text>}
+                </> : <Text style={styles.muted}>Bu maç için yeterli veri yok (takım geçmişi ve Nesine oranı bulunamadı). Uydurma skor üretmiyorum.</Text>}
                 {picks ? (
                   <View style={styles.botPickRow}>
                     <Text style={styles.botPickMarket}>KORNER</Text>
-                    <Text style={styles.botPickValue}>{picks.corners ? picks.corners.safe.label + " (" + pc(picks.corners.safe.probability) + ")  ·  riskli: " + picks.corners.risky.label + " (" + pc(picks.corners.risky.probability) + ")" : "Veri yok"}</Text>
-                    {picks.corners ? <Text style={styles.small}>Beklenen korner: {picks.corners.expectedTotal}</Text> : null}
+                    <Text style={styles.botPickValue}>{picks.corners ? picks.corners.safe.label + " (" + pc(picks.corners.safe.probability) + ")  ·  riskli: " + picks.corners.risky.label + " (" + pc(picks.corners.risky.probability) + ")" : "Veri alınamadı, tahmin yok"}</Text>
+                    {picks.corners ? <Text style={styles.small}>Beklenen korner: {picks.corners.expectedTotal}</Text> : <Text style={styles.small}>{picks.cornersReason} [{picks.cornerDiagnostics}]</Text>}
                   </View>
                 ) : null}
                 <Text style={styles.small}>Yüzdeler modelin olasılık tahminidir, kazanç garantisi değildir. Gerçek başarıyı Kuponlar sekmesindeki sonuçlar gösterir.</Text>
