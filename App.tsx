@@ -442,11 +442,11 @@ export default function App() {
       {loading ? <View style={styles.center}><ActivityIndicator color="#20e58b" size="large" /></View> : groupedFixtures.length ? groupedFixtures.map(([league, rows]) => (
         <View key={league} style={styles.leagueGroup}>
           <View style={styles.leagueHeader}><Text style={styles.leagueChevron}>⌄</Text><Text style={styles.league}>{league}</Text><Text style={styles.leagueCount}>({rows.length})</Text></View>
-          {rows.map(item => <Pressable key={item.nesineMatchId} onPress={() => void selectFixture(item)} style={[styles.fixtureRow, selected?.nesineMatchId===item.nesineMatchId && styles.fixtureSelected]}>
+          {rows.map(item => <React.Fragment key={item.nesineMatchId}><Pressable onPress={() => void selectFixture(item)} style={[styles.fixtureRow, selected?.nesineMatchId===item.nesineMatchId && styles.fixtureSelected]}>
             <Text style={styles.fixtureTime}>{new Intl.DateTimeFormat("tr-TR",{hour:"2-digit",minute:"2-digit"}).format(new Date(item.kickoff))}</Text>
             <View style={styles.fixtureTeams}><Text style={styles.fixtureTeam}>{item.homeTeam}</Text><Text style={styles.fixtureTeam}>{item.awayTeam}</Text></View>
             <Text style={styles.analyzeButton}>{selected?.nesineMatchId===item.nesineMatchId && analysing ? "Analiz…" : "Analiz Et  ›"}</Text>
-          </Pressable>)}
+          </Pressable>{!wide && selected?.nesineMatchId === item.nesineMatchId ? analysisPanel : null}</React.Fragment>)}
         </View>
       )) : <View style={styles.empty}><Text style={styles.emptyTitle}>Fikstür bekleniyor</Text><Text style={styles.muted}>Doğrulanmış Nesine maçları burada, başlama saatine göre listelenir.</Text></View>}
     </View>
@@ -607,7 +607,7 @@ export default function App() {
           ) : activeTab === "predictions" ? (
             <View style={[styles.dashboardGrid, wide ? styles.dashboardWide : null]}>
               <View style={styles.matchesColumn}>{matchList}</View>
-              <View style={styles.analysisColumn}>{analysisPanel}</View>
+              {wide ? <View style={styles.analysisColumn}>{analysisPanel}</View> : null}
             </View>
           ) : activeTab === "status" ? (
             <View style={styles.panel}>
