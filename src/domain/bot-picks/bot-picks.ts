@@ -221,13 +221,23 @@ export function buildBotPicks(model: GoalModelInput | null | undefined, corners:
   const [bh, bf] = bestHtft[0].split("-") as ["1" | "X" | "2", "1" | "X" | "2"];
   const sixPlus = goalRanges["6-plus"];
   const yy = model?.bothHalvesBtts?.["yes-yes"];
-  const scorePairs = dist.slice(0, 2);
+  // Everything below follows the chosen İY/MS: the score pairs and the goal range are taken from the
+  // outcomes inside that İY/MS, so the card never contradicts itself (e.g. İY/MS 1/1 with a 1-0 / 1-1 score).
+  const inside = dist.filter(o => o.htResult === bh && o.ftResult === bf);
+  const scorePairs = inside.slice(0, 2);
+  const insideRanges = { "0-1": 0, "2-3": 0, "4-5": 0, "6-plus": 0 } as Record<"0-1" | "2-3" | "4-5" | "6-plus", number>;
+  for (const o of inside) {
+    const [x, y] = o.ft.split("-").map(Number) as [number, number];
+    const t = x + y;
+    insideRanges[t <= 1 ? "0-1" : t <= 3 ? "2-3" : t <= 5 ? "4-5" : "6-plus"] += o.probability;
+  }
+  const consistentRange = (Object.entries(insideRanges).sort((a, b) => b[1] - a[1])[0]?.[0] ?? topRange[0]) as keyof typeof goalRanges;
 
   return {
     basis,
     cornersBasis: corners ? "teams" : "prior",
     corners: cornersPick,
-    totalGoals: { market: "Toplam Gol", label: RANGE_LABEL[topRange[0]] ?? topRange[0], probability: topRange[1], marketId: "total-goals-range", selectionId: topRange[0] },
+    totalGoals: { market: "Toplam Gol", label: RANGE_LABEL[consistentRange] ?? consistentRange, probability: goalRanges[consistentRange], marketId: "total-goals-range", selectionId: consistentRange },
     sixPlus: sixPlus >= 0.12
       ? { market: "6+ Gol", label: "6+ Gol OLUR", probability: sixPlus, risk: "riskli", marketId: "total-goals-range", selectionId: "6-plus" }
       : { market: "6+ Gol", label: "Beklenmiyor", probability: sixPlus, note: "Model 6+ gol ihtimalini düşük görüyor." },

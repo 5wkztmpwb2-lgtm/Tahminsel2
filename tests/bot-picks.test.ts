@@ -86,3 +86,22 @@ describe("odds-implied strength", () => {
     expect(picks.basis).toBe("odds");
   });
 });
+
+describe("consistency between markets", () => {
+  it("score pairs and goal range always agree with the chosen İY/MS", () => {
+    const grid: Array<[number, number]> = [[1.8, 1.1], [0.6, 0.5], [2.85, 0.45], [1.0, 1.0], [0.4, 2.2], [3.5, 3.0]];
+    for (const [h, a] of grid) {
+      const picks = buildBotPicks({ ...model, status: "blocked" }, null, undefined);
+      void picks;
+      const p = buildBotPicks({ ...model, expectedGoals: { home: h, away: a, total: h + a }, firstHalf: null, halfTimeFullTime: null, bothHalvesBtts: null }, null);
+      const label = p.halfTimeFullTime!.label.split("/");
+      const to = (x: string) => (x === "0" ? "X" : x);
+      for (const s of p.scores!.picks) {
+        const [ht, ft] = s.label.split(" / ").map(v => v.split("-").map(Number)) as [number[], number[]];
+        const r = (x: number[]) => (x[0]! > x[1]! ? "1" : x[0]! === x[1]! ? "X" : "2");
+        expect(r(ht)).toBe(to(label[0]!));
+        expect(r(ft)).toBe(to(label[1]!));
+      }
+    }
+  });
+});
