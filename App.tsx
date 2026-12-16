@@ -161,6 +161,9 @@ export default function App() {
   const apiHeaders = useMemo(() => ({ Accept: "application/json", ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}) }), [sessionToken]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [search, setSearch] = useState("");
+  const [dayFilter, setDayFilter] = useState<"all" | "today" | "tomorrow">("all");
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Fixture | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
@@ -382,9 +385,10 @@ export default function App() {
       );
       valid.sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
       setFixtures(valid);
+      setUpdatedAt(new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date()));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Fikstürler yüklenemedi.");
-      setFixtures([]);
+      if (!pull) setFixtures([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -428,9 +432,17 @@ export default function App() {
   const medium = width >= 620 && width < 900;
   const groupedFixtures = useMemo(() => {
     const groups = new Map<string, Fixture[]>();
-    fixtures.forEach(item => groups.set(item.competition, [...(groups.get(item.competition) ?? []), item]));
+    const fold = (t: string) => t.toLocaleLowerCase("tr-TR").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const query = fold(search.trim());
+    const dayKey = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date(iso));
+    const today = dayKey(new Date().toISOString());
+    const tomorrow = dayKey(new Date(Date.now() + 86_400_000).toISOString());
+    fixtures.filter(item =>
+      (dayFilter === "all" || dayKey(item.kickoff) === (dayFilter === "today" ? today : tomorrow)) &&
+      (!query || fold(item.homeTeam + " " + item.awayTeam + " " + item.competition).includes(query)),
+    ).forEach(item => groups.set(item.competition, [...(groups.get(item.competition) ?? []), item]));
     return Array.from(groups.entries());
-  }, [fixtures]);
+  }, [fixtures, search, dayFilter]);
   const stats = analysis?.statistics.statistics ?? [];
   const menu = ([["predictions", "Maçlar", "▦"], ["status", "Sistem", "⚙"], ["coupons", "Kuponlar", "▤"], ["archive", "Veri Havuzu", "▥"]] as const);
   const logo = <View style={styles.brandRow}><View style={styles.logoMark}><Text style={styles.logoBall}>⬡</Text><Text style={styles.logoDot}>●</Text></View><View><Text style={styles.brand}>TAHMİNSEL</Text><Text style={styles.subtitle}>Football Intelligence</Text></View></View>;
@@ -548,8 +560,10 @@ export default function App() {
   );
   const matchList = (
     <View style={styles.panel}>
-      <View style={styles.panelHeadingRow}><View><Text style={styles.panelTitle}>Maçlar</Text><Text style={styles.muted}>Bahis seçeneği bulunan tüm maçlar.</Text></View><Pressable onPress={() => void loadFixtures(true)} style={styles.iconButton}><Text style={styles.iconButtonText}>↻</Text></Pressable></View>
-      <View style={styles.filterRow}><Text style={styles.filterActive}>Tümü</Text><Text style={styles.filter}>Bugün</Text><Text style={styles.filter}>Yarın</Text><Text style={styles.filter}>48 Saat</Text><Text style={styles.filterIcon}>⌕</Text><Text style={styles.filterIcon}>▽</Text></View>
+      <View style={styles.panelHeadingRow}><View><Text style={styles.panelTitle}>Maçlar</Text><Text style={styles.muted}>Bahis seçeneği bulunan tüm maçlar.</Text></View><Pressable onPress={() => void loadFixtures(true)} disabled={refreshing} style={styles.iconButton}>{refreshing ? <ActivityIndicator color="#20e58b" /> : <Text style={styles.iconButtonText}>↻</Text>}</Pressable></View>
+      {updatedAt ? <Text style={styles.small}>Son güncelleme: {updatedAt}{refreshing ? " · yenileniyor…" : ""}</Text> : null}
+      <TextInput value={search} onChangeText={setSearch} placeholder="Takım veya lig ara…" placeholderTextColor="#61796b" style={styles.pairInput} />
+      <View style={styles.filterRow}>{([["all", "Tümü (48 saat)"], ["today", "Bugün"], ["tomorrow", "Yarın"]] as const).map(([key, label]) => <Pressable key={key} onPress={() => setDayFilter(key)}><Text style={dayFilter === key ? styles.filterActive : styles.filter}>{label}</Text></Pressable>)}</View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {loading ? <View style={styles.center}><ActivityIndicator color="#20e58b" size="large" /></View> : groupedFixtures.length ? groupedFixtures.map(([league, rows]) => (
         <View key={league} style={styles.leagueGroup}>
