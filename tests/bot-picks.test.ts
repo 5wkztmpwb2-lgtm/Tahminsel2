@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBotPicks, cornerDistribution, overProbability, pickCorners, topScorelines } from "../src/domain/bot-picks/bot-picks.js";
+import { impliedExpectedGoals, buildBotPicks, cornerDistribution, overProbability, pickCorners, topScorelines } from "../src/domain/bot-picks/bot-picks.js";
 
 const model = {
   status: "ready" as const,
@@ -66,5 +66,23 @@ describe("buildBotPicks", () => {
     expect(picks.scores?.picks.length).toBe(2);
     expect(picks.bothHalvesBtts).not.toBeNull();
     expect(buildBotPicks(null, null).basis).toBe("prior");
+  });
+});
+
+describe("odds-implied strength", () => {
+  it("recovers a strong favourite from Nesine half-time/full-time and goal-range prices", () => {
+    // Prices a bookmaker would post for a heavy favourite (about 3.0 v 0.5 expected goals), margin ~6%.
+    const ratio = { "1-1": 0.50, "1-X": 0.02, "1-2": 0.001, "X-1": 0.21, "X-X": 0.05, "X-2": 0.005, "2-1": 0.002, "2-X": 0.004, "2-2": 0.01 };
+    const htft = Object.fromEntries(Object.entries(ratio).map(([k, v]) => [k, 1 / (v * 1.06)]));
+    const tga = { "0-1": 1 / (0.12 * 1.06), "2-3": 1 / (0.45 * 1.06), "4-5": 1 / (0.33 * 1.06), "6-plus": 1 / (0.10 * 1.06) };
+    const g = impliedExpectedGoals({ halfTimeFullTime: htft, totalGoalsRange: tga })!;
+    expect(g.home).toBeGreaterThan(g.away * 2);
+    expect(g.total).toBeGreaterThan(2.8);
+  });
+  it("is null with too few prices and uses them when history is missing", () => {
+    expect(impliedExpectedGoals({ totalGoalsRange: { "0-1": 3 } })).toBeNull();
+    expect(impliedExpectedGoals(undefined)).toBeNull();
+    const picks = buildBotPicks(null, null, { totalGoalsRange: { "0-1": 8, "2-3": 2.6, "4-5": 3, "6-plus": 12 }, halfTimeFullTime: undefined });
+    expect(picks.basis).toBe("odds");
   });
 });

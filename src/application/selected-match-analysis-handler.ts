@@ -3,7 +3,7 @@ import type { NesineFixture } from "../domain/matches/match-identity.js";
 import type { NesineCodeMappingReviewRecord } from "../domain/bets/nesine-code-mapping.js";
 import type { MackolikPublicMatchSource } from "../domain/matches/selected-match-statistics.js";
 import { runAnalysisForClickedNesineMatch } from "./selected-match-analysis.js";
-import { buildBotPicks, type CornerProfile } from "../domain/bot-picks/bot-picks.js";
+import { buildBotPicks, type CornerProfile, type OddsHint } from "../domain/bot-picks/bot-picks.js";
 
 export interface SelectedMatchAnalysisHandlerDependencies {
   /** Create a request-scoped source; do not share its selection cache across requests. */
@@ -81,7 +81,14 @@ export function createSelectedMatchAnalysisHandler(
       const cornerResult = dependencies.loadCornerProfile
         ? await dependencies.loadCornerProfile(fixture, historicalMatches).catch(() => ({ profile: null, diagnostics: "istisna" }))
         : { profile: null, diagnostics: "yuklenmedi" };
-      const botPicks = { ...buildBotPicks(result.expertBots.goalProbabilities as never, cornerResult.profile), cornerDiagnostics: cornerResult.diagnostics };
+      const hint: OddsHint = { totalGoalsRange: {}, halfTimeFullTime: {} };
+      for (const item of result.marketPipeline.normalization.accepted) {
+        const q = item.quote;
+        if (!(item.decimalOdds > 1)) continue;
+        if (q.marketId === "total-goals-range") (hint.totalGoalsRange as Record<string, number>)[q.selectionId] = item.decimalOdds;
+        if (q.marketId === "half-time-full-time") (hint.halfTimeFullTime as Record<string, number>)[q.selectionId] = item.decimalOdds;
+      }
+      const botPicks = { ...buildBotPicks(result.expertBots.goalProbabilities as never, cornerResult.profile, hint), cornerDiagnostics: cornerResult.diagnostics };
       return json({ ...result, botPicks }, 200);
     } catch {
       // Keep provider internals, cookies, and upstream response bodies private.
