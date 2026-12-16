@@ -34,7 +34,7 @@ type MainTab = "status" | "predictions" | "coupons" | "archive";
 type BotPick = { market: string; label: string; probability: number; risk?: "guvenli" | "riskli"; note?: string; marketId?: string; selectionId?: string };
 type BotPicks = {
   cornerDiagnostics?: string;
-  basis?: "model" | "prior"; cornersBasis?: "teams" | "prior";
+  basis?: "model" | "odds" | "prior"; cornersBasis?: "teams" | "prior";
   corners: { safe: BotPick; risky: BotPick; expectedTotal: number } | null; cornersReason?: string;
   totalGoals: BotPick | null; sixPlus: BotPick | null; halfTimeFullTime: BotPick | null;
   scores: { picks: BotPick[]; expectedGoals: { home: number; away: number } } | null; bothHalvesBtts: BotPick | null;
@@ -469,6 +469,7 @@ export default function App() {
             return (
               <View style={styles.botPicksCard}>
                 <Text style={styles.botPicksTitle}>★ Botun Seçimleri</Text>
+                {picks?.basis === "odds" ? <Text style={styles.small}>Takım geçmişi bulunamadı; gol beklentisi Nesine'nin İY/MS ve Toplam Gol oranlarından çıkarıldı.</Text> : null}
                 {picks?.basis === "prior" ? <Text style={styles.small}>⚠ Bu maç için takım geçmişi bulunamadı. Seçimler lig ortalamasına göre, düşük güvenle üretildi.</Text> : null}
                 {picks && picks.cornersBasis === "prior" ? <Text style={styles.small}>Korner için takım verisi alınamadı, lig ortalaması kullanıldı. [{picks.cornerDiagnostics}]</Text> : null}
                 {picks ? rows.map(([market, value, note]) => (

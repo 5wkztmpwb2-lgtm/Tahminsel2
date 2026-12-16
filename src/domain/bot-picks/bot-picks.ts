@@ -51,7 +51,7 @@ export interface BotPicks {
   scores: { picks: BotPick[]; expectedGoals: { home: number; away: number } } | null;
   bothHalvesBtts: BotPick | null;
   /** "model" = from the teams' history; "prior" = league averages because the history was missing. */
-  basis: "model" | "prior";
+  basis: "model" | "odds" | "prior";
   cornersBasis: "teams" | "prior";
 }
 
@@ -136,10 +136,60 @@ export function topScorelines(homeGoals: number, awayGoals: number, count = 2, s
 const RESULT_LABEL = { "1": "1", X: "0", "2": "2" } as const;
 const RANGE_LABEL: Record<string, string> = { "0-1": "0-1 Gol", "2-3": "2-3 Gol", "4-5": "4-5 Gol", "6-plus": "6+ Gol" };
 
-export function buildBotPicks(model: GoalModelInput | null | undefined, corners: CornerProfile | null): BotPicks {
+/** Nesine prices of the two verified markets, used to infer team strength when no history exists. */
+export interface OddsHint {
+  totalGoalsRange?: Partial<Record<"0-1" | "2-3" | "4-5" | "6-plus", number>>;
+  halfTimeFullTime?: Partial<Record<string, number>>;
+}
+
+const normalise = (odds: Record<string, number | undefined>, minCount: number): Record<string, number> | null => {
+  const entries = Object.entries(odds).filter((e): e is [string, number] => typeof e[1] === "number" && e[1] > 1);
+  if (entries.length < minCount) return null;
+  const sum = entries.reduce((t, [, o]) => t + 1 / o, 0);
+  return Object.fromEntries(entries.map(([k, o]) => [k, 1 / o / sum]));
+};
+
+/**
+ * Fits expected goals for both teams so the model reproduces the bookmaker's own total-goals-range and
+ * half-time/full-time prices (margin removed). Returns null when too few prices are open.
+ */
+export function impliedExpectedGoals(hint: OddsHint | undefined): { home: number; away: number; total: number } | null {
+  if (!hint) return null;
+  const tga = normalise(hint.totalGoalsRange ?? {}, 4);
+  const htft = normalise(hint.halfTimeFullTime ?? {}, 9);
+  if (!tga && !htft) return null;
+  const loss = (h: number, a: number) => {
+    let err = 0;
+    const dist = halfFullDistribution(h, a, DEFAULT_FIRST_HALF_SHARE);
+    if (tga) {
+      const r = { "0-1": 0, "2-3": 0, "4-5": 0, "6-plus": 0 } as Record<string, number>;
+      for (const o of dist) { const [x, y] = o.ft.split("-").map(Number) as [number, number]; const t = x + y; r[t <= 1 ? "0-1" : t <= 3 ? "2-3" : t <= 5 ? "4-5" : "6-plus"]! += o.probability; }
+      const norm = Object.values(r).reduce((x, y) => x + y, 0) || 1;
+      for (const [k, v] of Object.entries(tga)) err += (r[k]! / norm - v) ** 2;
+    }
+    if (htft) {
+      const m: Record<string, number> = {};
+      for (const o of dist) m[o.htResult + "-" + o.ftResult] = (m[o.htResult + "-" + o.ftResult] ?? 0) + o.probability;
+      const norm = Object.values(m).reduce((x, y) => x + y, 0) || 1;
+      for (const [k, v] of Object.entries(htft)) err += ((m[k] ?? 0) / norm - v) ** 2;
+    }
+    return err;
+  };
+  let best = { h: 1.4, a: 1.1, e: Infinity };
+  for (let h = 0.15; h <= 4.5; h += 0.25) for (let a = 0.15; a <= 4.5; a += 0.25) { const e = loss(h, a); if (e < best.e) best = { h, a, e }; }
+  const centre = best;
+  for (let h = Math.max(0.05, centre.h - 0.25); h <= centre.h + 0.25; h += 0.05) {
+    for (let a = Math.max(0.05, centre.a - 0.25); a <= centre.a + 0.25; a += 0.05) { const e = loss(h, a); if (e < best.e) best = { h, a, e }; }
+  }
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  return { home: r2(best.h), away: r2(best.a), total: r2(best.h + best.a) };
+}
+
+export function buildBotPicks(model: GoalModelInput | null | undefined, corners: CornerProfile | null, odds?: OddsHint): BotPicks {
   const usable = !!model && model.status !== "blocked" && model.expectedGoals.total > 0;
-  const basis: "model" | "prior" = usable ? "model" : "prior";
-  const expected = usable ? model!.expectedGoals : { home: PRIOR_GOALS.home, away: PRIOR_GOALS.away, total: PRIOR_GOALS.home + PRIOR_GOALS.away };
+  const implied = usable ? null : impliedExpectedGoals(odds);
+  const basis: "model" | "odds" | "prior" = usable ? "model" : implied ? "odds" : "prior";
+  const expected = usable ? model!.expectedGoals : implied ?? { home: PRIOR_GOALS.home, away: PRIOR_GOALS.away, total: PRIOR_GOALS.home + PRIOR_GOALS.away };
   const share = usable && model!.firstHalf && model!.firstHalf.expectedGoals > 0
     ? model!.firstHalf.expectedGoals / expected.total : DEFAULT_FIRST_HALF_SHARE;
 
