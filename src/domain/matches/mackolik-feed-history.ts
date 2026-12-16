@@ -140,6 +140,8 @@ export function createFeedHistoryLoader(options: FeedHistoryOptions = {}) {
         all.push(...batch.flat());
       }
       if (enough()) break;
+      // Teams with no match at all in the first four weeks are not playing; do not scan further.
+      if (offset >= 22 && !all.some(r => involves(r, home, "any") || involves(r, away, "any"))) break;
     }
 
     // The clicked match's league is taken from the most recent row of either team.

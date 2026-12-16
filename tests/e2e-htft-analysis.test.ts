@@ -31,3 +31,16 @@ describe("end-to-end HT/FT analysis without Maçkolik statistics pages", () => {
     expect(run.expertBots.marketPredictions.predictions.length).toBeGreaterThan(0);
   });
 });
+
+describe("analysis survives a failing Maçkolik lookup", () => {
+  it("still produces predictions when the statistics source throws", async () => {
+    const failing = { ...source, findFixturesForSelectedNesineMatch: async () => { throw new Error("Maçkolik HTTP 500"); } };
+    const outcomes = [2.98, 12.4, 26, 5.41, 5.74, 6.71, 21.85, 12.75, 4.13]
+      .map((o, i) => ({ selectionCode: i + 1, decimalOdds: o, available: true }));
+    const run = await runAnalysisForClickedNesineMatch(
+      { nesineMatchId: "n", homeTeam: "A", awayTeam: "B", competition: "Lig", kickoff: "2026-12-20T18:00:00Z",
+        rawMarkets: [{ marketTypeId: 5, marketType: 2, marketSubType: 90, sourceOverUnderValue: 0, outcomes }] },
+      failing as never, history(), { asOf: new Date("2026-12-14T00:00:00Z") }, APPROVED_NESINE_CODE_MAPPINGS);
+    expect(run.expertBots.marketPredictions.predictions.length).toBeGreaterThan(0);
+  });
+});
