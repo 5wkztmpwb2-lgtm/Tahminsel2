@@ -15,6 +15,9 @@ describe("team name matching between Nesine and Maçkolik", () => {
   it("does not merge different clubs", () => {
     expect(same("PSG", "Porto")).toBe(false);
     expect(same("Man City", "Man United")).toBe(false);
+    expect(same("Ajax", "Ajax U19")).toBe(false);
+    expect(same("Barcelona", "Barcelona B")).toBe(false);
+    expect(same("Ajax U19", "Ajax U19")).toBe(true);
     expect(same("Arsenal", "Aston Villa")).toBe(false);
     expect(same("Inter", "Milan")).toBe(false);
     expect(same("Real Madrid", "Real Sociedad")).toBe(false);
