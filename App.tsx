@@ -34,6 +34,7 @@ type MainTab = "status" | "predictions" | "coupons" | "archive";
 type BotPick = { market: string; label: string; probability: number; risk?: "guvenli" | "riskli"; note?: string };
 type Scenario = { ht: string; ft: string; probability: number; ms: "1" | "0" | "2"; htft: string; total: number; tga: string; tgaId: string; kg: boolean; bothHalvesKg: boolean };
 type BotPicks = {
+  historyCounts?: { home: number; away: number };
   cornerDiagnostics?: string;
   basis?: "model" | "blend" | "odds" | "prior"; cornersBasis?: "teams" | "prior";
   corners: { safe: BotPick; risky: BotPick; expectedTotal: number } | null; cornersReason?: string;
@@ -465,6 +466,7 @@ export default function App() {
             return (
               <View style={styles.botPicksCard}>
                 <Text style={styles.botPicksTitle}>★ Botun Seçimleri</Text>
+                {picks?.historyCounts ? <Text style={styles.small}>Okunan geçmiş maç: {selected?.homeTeam} {picks.historyCounts.home} · {selected?.awayTeam} {picks.historyCounts.away}</Text> : null}
                 {picks?.basis === "blend" ? <Text style={styles.small}>Gol beklentisi: takım geçmişi + Nesine oranları birlikte.</Text> : null}
                 {picks?.basis === "odds" ? <Text style={styles.small}>Takım geçmişi bulunamadı; gol beklentisi Nesine'nin İY/MS ve Toplam Gol oranlarından çıkarıldı.</Text> : null}
                 {picks?.basis === "prior" ? <Text style={styles.small}>⚠ Takım geçmişi ve oran bulunamadı. Seçimler lig ortalamasına göre, düşük güvenle üretildi.</Text> : null}

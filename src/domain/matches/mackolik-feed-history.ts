@@ -30,7 +30,7 @@ export interface FeedHistoryOptions {
   days?: number;
 }
 
-function normalize(value: unknown): string {
+export function normalize(value: unknown): string {
   if (typeof value !== "string") return "";
   return value.normalize("NFKD").replace(/[̀-ͯ]/g, "")
     .toLocaleLowerCase("tr-TR").replace(/ı/g, "i")
@@ -38,13 +38,36 @@ function normalize(value: unknown): string {
     .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 }
 
-/** A team name matches when all words of the shorter name appear in the longer one. */
-function sameTeam(a: string, b: string): boolean {
+/** Does the compact abbreviation (e.g. "psg") spell out the words, taking either a whole word or just its first letter each time? */
+function abbreviates(abbr: string, words: string[]): boolean {
+  const go = (i: number, pos: number): boolean => {
+    if (i === words.length) return pos === abbr.length;
+    const w = words[i]!;
+    if (abbr[pos] === w[0] && go(i + 1, pos + 1)) return true;
+    return abbr.startsWith(w, pos) && go(i + 1, pos + w.length);
+  };
+  return go(0, 0);
+}
+
+/**
+ * A team name matches when all words of the shorter name appear in the longer one, when each of its words is
+ * the start of one of the longer name's words ("Man City" / "Manchester City"), or when it is an abbreviation
+ * of it ("PSG" / "Paris Saint Germain" / "Paris SG").
+ */
+export function sameTeam(a: string, b: string): boolean {
   if (!a || !b) return false;
   if (a === b) return true;
-  const x = new Set(a.split(" ")), y = new Set(b.split(" "));
-  const [small, large] = x.size <= y.size ? [x, y] : [y, x];
-  return [...small].every(word => large.has(word));
+  const x = a.split(" "), y = b.split(" ");
+  const [small, large] = x.length <= y.length ? [x, y] : [y, x];
+  const largeSet = new Set(large);
+  if (small.every(word => largeSet.has(word))) return true;
+  const minPrefix = small.length === 1 ? 5 : 1;
+  const exact = small.filter(word => largeSet.has(word)).length;
+  if ((small.length === 1 || exact >= 1) && small.every(word => largeSet.has(word) || (word.length >= minPrefix && large.some(l => l.startsWith(word))))) return true;
+  if (small.length === 1 && small[0]!.length >= 2 && small[0]!.length <= 5 && large.length >= 2) {
+    return abbreviates(small[0]!, large);
+  }
+  return false;
 }
 
 function istanbulDate(ms: number): string {
@@ -127,8 +150,7 @@ export function createFeedHistoryLoader(options: FeedHistoryOptions = {}) {
       return side === "home" ? h : side === "away" ? a : h || a;
     };
     const enough = () => {
-      const league = all.find(r => involves(r, home, "any"));
-      const pool = league ? all.filter(r => r.league === league.league && r.country === league.country) : [];
+      const pool = all;
       return [home, away].every(team =>
         pool.filter(r => involves(r, team, "any")).length >= ENOUGH_MATCHES &&
         pool.filter(r => involves(r, team, team === home ? "home" : "away")).length >= ENOUGH_PER_VENUE &&
@@ -162,7 +184,9 @@ export function createFeedHistoryLoader(options: FeedHistoryOptions = {}) {
     const seen = new Set<string>();
     const pool: FinishedRow[] = [];
     for (const r of all) {
-      if (r.league !== league.league || r.country !== league.country || seen.has(r.matchId)) continue;
+      const inLeague = r.league === league.league && r.country === league.country;
+      const clickedTeam = involves(r, home, "any") || involves(r, away, "any");
+      if (!(inLeague || clickedTeam) || seen.has(r.matchId)) continue;
       seen.add(r.matchId);
       pool.push(r);
     }
