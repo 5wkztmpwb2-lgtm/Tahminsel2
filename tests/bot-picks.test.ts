@@ -41,31 +41,51 @@ describe("scorelines", () => {
 
 describe("buildBotPicks", () => {
   const corners = { homeSample: 5, awaySample: 5, homeFor: 5, homeAgainst: 4, awayFor: 4.5, awayAgainst: 4.5, expectedTotal: 9 };
-  it("gives one pick per market", () => {
-    const picks = buildBotPicks(model, corners);
-    expect(picks.basis).toBe("model");
-    expect(picks.totalGoals?.label).toMatch(/Gol/);
-    expect(picks.halfTimeFullTime?.label).toMatch(/^[102]\/[102]$/);
-    expect(picks.scores?.picks).toHaveLength(2);
-    expect(picks.corners).not.toBeNull();
-    expect(picks.bothHalvesBtts?.label).toBe("Beklenmiyor");
+  const check = (sc: ReturnType<typeof buildBotPicks>["scenarios"][number]) => {
+    const [hh, ha] = sc.ht.split("-").map(Number) as [number, number];
+    const [fh, fa] = sc.ft.split("-").map(Number) as [number, number];
+    expect(fh).toBeGreaterThanOrEqual(hh);
+    expect(fa).toBeGreaterThanOrEqual(ha);
+    const side = (h: number, a: number) => (h > a ? "1" : h === a ? "0" : "2");
+    expect(sc.ms).toBe(side(fh, fa));
+    expect(sc.htft).toBe(side(hh, ha) + "/" + side(fh, fa));
+    expect(sc.total).toBe(fh + fa);
+    const range = sc.total <= 1 ? "0-1" : sc.total <= 3 ? "2-3" : sc.total <= 5 ? "4-5" : "6-plus";
+    expect(sc.tgaId).toBe(range);
+    expect(sc.kg).toBe(fh > 0 && fa > 0);
+    expect(sc.bothHalvesKg).toBe(hh > 0 && ha > 0 && fh - hh > 0 && fa - ha > 0);
+  };
+  it("builds one primary scenario plus alternatives, all internally consistent", () => {
+    for (const [h, a] of [[1.8, 1.1], [0.6, 0.5], [2.85, 0.45], [1, 1], [0.4, 2.2], [3.5, 3.0], [4.2, 2.8]] as Array<[number, number]>) {
+      const p = buildBotPicks({ ...model, expectedGoals: { home: h, away: a, total: h + a }, firstHalf: null }, corners);
+      expect(p.scenarios).toHaveLength(3);
+      p.scenarios.forEach(check);
+      expect(p.scenarios[0]!.probability).toBeGreaterThan(0);
+      for (const v of Object.values(p.confidence)) { expect(v).toBeGreaterThan(0); expect(v).toBeLessThanOrEqual(1); }
+    }
   });
-  it("flags 6+ goals for a very high-scoring match", () => {
-    const hot = { ...model, expectedGoals: { home: 3.4, away: 2.6, total: 6 }, bothHalvesBtts: { "yes-yes": 0.3 } };
-    const picks = buildBotPicks(hot, null);
-    expect(picks.sixPlus?.label).toBe("6+ Gol OLUR");
-    expect(picks.bothHalvesBtts?.label).toBe("VAR");
+  it("picks the most likely result and a six-plus total only when the score itself has six goals", () => {
+    const fav = buildBotPicks({ ...model, expectedGoals: { home: 2.8, away: 0.5, total: 3.3 }, firstHalf: null }, null);
+    expect(fav.scenarios[0]!.ms).toBe("1");
+    const wild = buildBotPicks({ ...model, expectedGoals: { home: 4.2, away: 2.8, total: 7 }, firstHalf: null }, null);
+    for (const sc of wild.scenarios) expect(sc.tgaId === "6-plus").toBe(sc.total >= 6);
   });
-  it("still produces every pick from league averages when the history is missing", () => {
+  it("corners come from corner data only", () => {
+    const a = buildBotPicks({ ...model, expectedGoals: { home: 3, away: 0.4, total: 3.4 }, firstHalf: null }, corners);
+    const b = buildBotPicks({ ...model, expectedGoals: { home: 0.5, away: 0.5, total: 1 }, firstHalf: null }, corners);
+    expect(a.corners).toEqual(b.corners);
+  });
+  it("still produces a full set from league averages when the history is missing", () => {
     const picks = buildBotPicks({ ...model, status: "blocked" }, null);
     expect(picks.basis).toBe("prior");
     expect(picks.cornersBasis).toBe("prior");
     expect(picks.corners).not.toBeNull();
-    expect(picks.totalGoals).not.toBeNull();
-    expect(picks.halfTimeFullTime).not.toBeNull();
-    expect(picks.scores?.picks.length).toBe(2);
-    expect(picks.bothHalvesBtts).not.toBeNull();
+    expect(picks.scenarios).toHaveLength(3);
     expect(buildBotPicks(null, null).basis).toBe("prior");
+  });
+  it("blends history with bookmaker prices when both exist", () => {
+    const hint = { totalGoalsRange: { "0-1": 8, "2-3": 2.6, "4-5": 3, "6-plus": 12 }, halfTimeFullTime: { "1-1": 3, "1-X": 30, "1-2": 90, "X-1": 5, "X-X": 6, "X-2": 20, "2-1": 60, "2-X": 40, "2-2": 8 } };
+    expect(buildBotPicks(model, null, hint).basis).toBe("blend");
   });
 });
 
@@ -87,21 +107,4 @@ describe("odds-implied strength", () => {
   });
 });
 
-describe("consistency between markets", () => {
-  it("score pairs and goal range always agree with the chosen İY/MS", () => {
-    const grid: Array<[number, number]> = [[1.8, 1.1], [0.6, 0.5], [2.85, 0.45], [1.0, 1.0], [0.4, 2.2], [3.5, 3.0]];
-    for (const [h, a] of grid) {
-      const picks = buildBotPicks({ ...model, status: "blocked" }, null, undefined);
-      void picks;
-      const p = buildBotPicks({ ...model, expectedGoals: { home: h, away: a, total: h + a }, firstHalf: null, halfTimeFullTime: null, bothHalvesBtts: null }, null);
-      const label = p.halfTimeFullTime!.label.split("/");
-      const to = (x: string) => (x === "0" ? "X" : x);
-      for (const s of p.scores!.picks) {
-        const [ht, ft] = s.label.split(" / ").map(v => v.split("-").map(Number)) as [number[], number[]];
-        const r = (x: number[]) => (x[0]! > x[1]! ? "1" : x[0]! === x[1]! ? "X" : "2");
-        expect(r(ht)).toBe(to(label[0]!));
-        expect(r(ft)).toBe(to(label[1]!));
-      }
-    }
-  });
-});
+
