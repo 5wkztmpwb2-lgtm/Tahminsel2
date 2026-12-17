@@ -3,6 +3,7 @@ import type { NesineFixture } from "../domain/matches/match-identity.js";
 import type { NesineCodeMappingReviewRecord } from "../domain/bets/nesine-code-mapping.js";
 import type { MackolikPublicMatchSource } from "../domain/matches/selected-match-statistics.js";
 import { runAnalysisForClickedNesineMatch } from "./selected-match-analysis.js";
+import { attachNesineOdds } from "./pick-odds.js";
 import { buildBotPicks, type CornerProfile, type OddsHint } from "../domain/bot-picks/bot-picks.js";
 
 export interface SelectedMatchAnalysisHandlerDependencies {
@@ -88,7 +89,8 @@ export function createSelectedMatchAnalysisHandler(
         if (q.marketId === "total-goals-range") (hint.totalGoalsRange as Record<string, number>)[q.selectionId] = item.decimalOdds;
         if (q.marketId === "half-time-full-time") (hint.halfTimeFullTime as Record<string, number>)[q.selectionId] = item.decimalOdds;
       }
-      const botPicks = { ...buildBotPicks(result.expertBots.goalProbabilities as never, cornerResult.profile, hint, { cards: cornerResult.cards ?? null, shots: cornerResult.shots ?? null, shotsOnTarget: cornerResult.shotsOnTarget ?? null, offsides: cornerResult.offsides ?? null }), cornerDiagnostics: cornerResult.diagnostics,
+      const built = buildBotPicks(result.expertBots.goalProbabilities as never, cornerResult.profile, hint, { cards: cornerResult.cards ?? null, shots: cornerResult.shots ?? null, shotsOnTarget: cornerResult.shotsOnTarget ?? null, offsides: cornerResult.offsides ?? null });
+      const botPicks = { ...built, table: attachNesineOdds(built.table, result.marketPipeline.normalization.accepted.map(item => ({ ...item.quote, decimalOdds: item.decimalOdds }))), cornerDiagnostics: cornerResult.diagnostics,
         historyCounts: {
           home: historicalMatches.filter(m => m.homeTeam === fixture.homeTeam || m.awayTeam === fixture.homeTeam).length,
           away: historicalMatches.filter(m => m.homeTeam === fixture.awayTeam || m.awayTeam === fixture.awayTeam).length,

@@ -3,7 +3,7 @@
 // places a bet anywhere. It is deliberately dependency-free so the Expo app and the
 // Node tests can both import it without a bundler-specific module resolution.
 
-export type CouponMarketClass = "both_halves_btts_yes" | "half_time_full_time" | "six_plus_goals";
+export type CouponMarketClass = "both_halves_btts_yes" | "half_time_full_time" | "six_plus_goals" | "match_result" | "both_teams_to_score" | "goal_range";
 
 export const MAX_COUPON_LEGS = 10;
 
@@ -55,6 +55,7 @@ export type CouponStatus = "pending" | "won" | "lost";
 const HALF_TIME_FULL_TIME_IDS = new Set(["1-1", "1-X", "1-2", "X-1", "X-X", "X-2", "2-1", "2-X", "2-2"]);
 const BOTH_HALVES_BTTS_IDS = new Set(["yes-yes", "yes-no", "no-no", "no-yes"]);
 const GOAL_RANGE_IDS = new Set(["0-1", "2-3", "4-5", "6-plus"]);
+const MATCH_RESULT_IDS = new Set(["1", "X", "2"]);
 
 /**
  * The only selections that may enter a coupon. Returns null for anything else so the
@@ -64,6 +65,9 @@ export function classifyCouponMarket(marketId: string, selectionId: string): Cou
   if (marketId === "both-halves-btts" && selectionId === "yes-yes") return "both_halves_btts_yes";
   if (marketId === "half-time-full-time" && HALF_TIME_FULL_TIME_IDS.has(selectionId)) return "half_time_full_time";
   if (marketId === "total-goals-range" && selectionId === "6-plus") return "six_plus_goals";
+  if (marketId === "total-goals-range" && GOAL_RANGE_IDS.has(selectionId)) return "goal_range";
+  if (marketId === "match-result" && MATCH_RESULT_IDS.has(selectionId)) return "match_result";
+  if (marketId === "both-teams-to-score" && (selectionId === "yes" || selectionId === "no")) return "both_teams_to_score";
   return null;
 }
 
@@ -75,6 +79,9 @@ export function couponSelectionLabel(marketId: string, selectionId: string): str
     return "İY/MS " + symbol(halfTime) + "/" + symbol(fullTime);
   }
   if (marketId === "total-goals-range" && selectionId === "6-plus") return "6+ Gol";
+  if (marketId === "total-goals-range" && GOAL_RANGE_IDS.has(selectionId)) return selectionId + " Gol";
+  if (marketId === "match-result" && MATCH_RESULT_IDS.has(selectionId)) return "MS " + selectionId;
+  if (marketId === "both-teams-to-score" && (selectionId === "yes" || selectionId === "no")) return selectionId === "yes" ? "KG Var" : "KG Yok";
   return marketId + " / " + selectionId;
 }
 
@@ -120,6 +127,15 @@ export function evaluateLeg(leg: CouponLeg, result: MatchResult | undefined): Le
       const total = homeFullTime + awayFullTime;
       const actual = total <= 1 ? "0-1" : total <= 3 ? "2-3" : total <= 5 ? "4-5" : "6-plus";
       return leg.selectionId === actual ? "won" : "lost";
+    }
+    case "match-result": {
+      if (!MATCH_RESULT_IDS.has(leg.selectionId)) throw new Error("unsupported_leg_selection");
+      return leg.selectionId === side(homeFullTime, awayFullTime) ? "won" : "lost";
+    }
+    case "both-teams-to-score": {
+      if (leg.selectionId !== "yes" && leg.selectionId !== "no") throw new Error("unsupported_leg_selection");
+      const both = homeFullTime > 0 && awayFullTime > 0;
+      return leg.selectionId === (both ? "yes" : "no") ? "won" : "lost";
     }
     default:
       throw new Error("unsupported_leg_market");
