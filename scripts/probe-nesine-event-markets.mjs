@@ -1,16 +1,19 @@
 const res = await fetch("https://cdnbulten.nesine.com/api/bulten/getprebultenfull", { headers: { accept: "application/json", referer: "https://www.nesine.com/iddaa", "user-agent": "Mozilla/5.0 (compatible; Tahminsel/1.0)" } });
 const j = await res.json();
+console.log("TOP_KEYS", Object.keys(j).join(","), "SG_KEYS", Object.keys(j.sg).join(","));
 const ev = j.sg.EA.filter(e => e.GT === 1);
-const e = ev.find(x => /bayern/i.test(x.HN + " " + x.AN)) ?? ev.sort((a, b) => b.MA.length - a.MA.length)[0];
-console.log("EVENT", e.HN, "-", e.AN, "markets", e.MA.length);
-console.log("MARKET_KEYS", Object.keys(e.MA[0]).join(","));
-console.log("OUTCOME_KEYS", Object.keys(e.MA[0].OCA[0]).join(","));
+const e = ev.find(x => /bayern/i.test(x.HN + " " + x.AN)) ?? ev[0];
+console.log("EVENT", e.HN, "-", e.AN);
+const seen = new Set();
 for (const m of e.MA) {
-  const name = m.N ?? m.NAME ?? m.MN ?? "";
-  console.log("MK", "MTID=" + m.MTID, "MST=" + m.MST, "SOV=" + m.SOV, "name=" + JSON.stringify(name), "|", m.OCA.map(o => (o.N ?? "") + "#" + o.NO + "=" + o.O).join(" ; ").slice(0, 400));
+  if (seen.has(m.MTID) && ![805, 806, 807, 808, 871, 872, 803, 716].includes(m.MTID)) continue;
+  seen.add(m.MTID);
+  console.log("RAW", JSON.stringify(m).slice(0, 700));
 }
-// which MTIDs across all football events mention shots/offside etc.
-const names = new Map();
-for (const x of ev) for (const m of x.MA) { const n = m.N ?? m.NAME ?? ""; if (!names.has(m.MTID)) names.set(m.MTID, n); }
-console.log("ALL_MTIDS", names.size);
-for (const [id, n] of [...names].sort((a, b) => a[0] - b[0])) console.log("MTID", id, JSON.stringify(n));
+// For every football event: the distinct (MTID) set, counts of events that carry each
+const count = new Map();
+for (const x of ev) for (const m of x.MA) count.set(m.MTID, (count.get(m.MTID) ?? 0) + 1);
+console.log("EVENTS", ev.length);
+console.log("MTID_COUNTS", JSON.stringify([...count].sort((a, b) => a[0] - b[0])));
+// Other places in payload that may hold market names
+for (const k of Object.keys(j.sg)) if (!["EA", "LA"].includes(k)) console.log("SG_EXTRA", k, JSON.stringify(j.sg[k]).slice(0, 300));
