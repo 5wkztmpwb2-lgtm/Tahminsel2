@@ -1,32 +1,20 @@
-// Read-only: Nesine's public market dictionary and live bulletin markets, to certify market codes.
-const get = async url => { const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; Tahminsel/1.0)" } }); return { status: r.status, body: await r.text() }; };
-const d = await get("https://bulten.nesine.com/api/bulten/GetOutcomeGroupFilters?sportId=1");
-console.log("ND dict status", d.status, "bytes", d.body.length);
-let dict; try { dict = JSON.parse(d.body); } catch { console.log("ND not json", d.body.slice(0, 200)); }
-console.log("ND head", d.body.slice(0, 700));
-const names = new Map();
-const walk = (node, path) => {
-  if (Array.isArray(node)) return node.forEach(n => walk(n, path));
-  if (node && typeof node === "object") {
-    const keys = Object.keys(node);
-    const id = node.Key ?? node.key ?? node.MTID ?? node.Id ?? node.id ?? node.GroupId;
-    const name = node.Value ?? node.value ?? node.Name ?? node.name ?? node.Title ?? node.MN ?? node.MTN;
-    if (id !== undefined && typeof name === "string") names.set(String(id), name);
-    for (const k of keys) walk(node[k], path + "." + k);
-  }
+// Read-only: structure and market names of Nesine's public outcome-group dictionary.
+const r = await fetch("https://bulten.nesine.com/api/bulten/GetOutcomeGroupFilters?sportId=1", { headers: { "User-Agent": "Mozilla/5.0 (compatible; Tahminsel/1.0)" } });
+const text = await r.text();
+console.log("ND status", r.status, "bytes", text.length);
+const json = JSON.parse(text);
+const describe = (node, depth, label) => {
+  if (depth > 4) return;
+  if (Array.isArray(node)) { console.log("ND", " ".repeat(depth * 2) + label, "array", node.length); if (node[0] !== undefined) describe(node[0], depth + 1, label + "[0]"); return; }
+  if (node && typeof node === "object") { console.log("ND", " ".repeat(depth * 2) + label, "object keys:", Object.keys(node).slice(0, 14).join(",")); for (const k of Object.keys(node).slice(0, 8)) if (node[k] && typeof node[k] === "object") describe(node[k], depth + 1, label + "." + k); return; }
+  console.log("ND", " ".repeat(depth * 2) + label, "=", String(node).slice(0, 60));
 };
-if (dict) walk(dict, "");
-console.log("ND names", names.size);
-for (const [id, name] of names) if (/korner|kart|şut|sut|ofsayt|skor|karşılıklı|maç sonucu|alt\/üst|gol/i.test(name)) console.log("ND", id, "=", name);
-const bulletin = await (await fetch("https://cdnbulten.nesine.com/api/bulten/getprebultenfull", { headers: { "User-Agent": "Mozilla/5.0 (compatible; Tahminsel/1.0)" } })).json();
-const events = (bulletin.sg?.EA ?? bulletin.EA ?? []).filter(e => e.GT === 1 || e.GT === undefined);
-console.log("NB events", events.length);
-const stats = new Map();
-for (const e of events) for (const m of e.MA ?? []) {
-  const k = [m.MTID, m.MT, m.MST].join("|");
-  const s = stats.get(k) ?? { n: 0, sov: new Set(), outcomes: 0, sample: "" };
-  s.n += 1; if (m.SOV) s.sov.add(m.SOV); s.outcomes = (m.OCA ?? []).length;
-  if (!s.sample) s.sample = (m.OCA ?? []).map(o => o.N + ":" + o.O).join(" ");
-  stats.set(k, s);
-}
-for (const [k, s] of [...stats].sort((a, b) => b[1].n - a[1].n)) console.log("NB", k, "events", s.n, "outcomes", s.outcomes, "sov", [...s.sov].slice(0, 6).join(","), "|", s.sample.slice(0, 90));
+describe(json, 0, "root");
+// print every string value that mentions our markets, with its parent object
+const hits = [];
+const walk = (node, parent) => {
+  if (Array.isArray(node)) return node.forEach(n => walk(n, parent));
+  if (node && typeof node === "object") { for (const [k, v] of Object.entries(node)) { if (typeof v === "string" && /korner|kart|şut|sut|ofsayt|skor|karşılıklı|maç sonucu|handikap/i.test(v)) hits.push(JSON.stringify(node).slice(0, 260)); else walk(v, node); } }
+};
+walk(json, null);
+for (const h of [...new Set(hits)].slice(0, 70)) console.log("NDHIT", h);
