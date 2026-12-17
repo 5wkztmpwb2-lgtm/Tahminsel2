@@ -14,6 +14,7 @@ on:
       - scripts/probe-history-path.ts
       - scripts/probe-football-data-csv.mjs
       - scripts/probe-open-matchday.mjs
+      - scripts/probe-nesine-dictionary.mjs
       - .github/workflows/mackolik-row-probe.yml
 
 permissions:
@@ -43,6 +44,9 @@ jobs:
             echo
             echo "== history path =="
             node --import tsx scripts/probe-history-path.ts 2>&1 || echo "exit $?"
+            echo
+            echo "== nesine dictionary =="
+            node scripts/probe-nesine-dictionary.mjs 2>&1 || echo "exit $?"
             echo
             echo "== open-matchday =="
             GITHUB_TOKEN=${{ github.token }} node scripts/probe-open-matchday.mjs 2>&1 || echo "exit $?"
