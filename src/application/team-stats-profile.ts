@@ -4,6 +4,7 @@ import type { TeamMatchStat, TeamRecentStats } from "../domain/matches/api-footb
 import type { CornerResult } from "./corner-profile.js";
 
 const MIN_SAMPLES = 3;
+const DEADLINE_MS = 30_000;
 
 function profile(home: TeamMatchStat[], away: TeamMatchStat[], read: (side: Record<string, number>) => number | undefined): CornerProfile | null {
   const collect = (rows: TeamMatchStat[]) => rows.flatMap(r => {
@@ -27,8 +28,15 @@ export async function loadTeamStatsProfiles(
   fixture: NesineFixture,
   source: { recentStats: (team: string) => Promise<TeamRecentStats>; remainingRequests: () => number | null },
 ): Promise<CornerResult> {
-  const home = await source.recentStats(fixture.homeTeam);
-  const away = await source.recentStats(fixture.awayTeam);
+  const empty = (note: string): TeamRecentStats => ({ rows: [], notes: [note] });
+  const withDeadline = (work: Promise<TeamRecentStats>): Promise<TeamRecentStats> => new Promise(resolve => {
+    const timer = setTimeout(() => resolve(empty("zaman_asimi")), DEADLINE_MS);
+    work.then(value => { clearTimeout(timer); resolve(value); }, () => { clearTimeout(timer); resolve(empty("kaynak_hatasi")); });
+  });
+  const [home, away] = await Promise.all([
+    withDeadline(source.recentStats(fixture.homeTeam)),
+    withDeadline(source.recentStats(fixture.awayTeam)),
+  ]);
   const notes = [...new Set([...home.notes, ...away.notes])];
   const left = source.remainingRequests();
   const diagnostics = "kaynak=football-data/api-football, maç=" + home.rows.length + "+" + away.rows.length +
