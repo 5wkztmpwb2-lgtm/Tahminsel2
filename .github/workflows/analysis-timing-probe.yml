@@ -1,0 +1,25 @@
+name: Analysis timing probe
+on:
+  workflow_dispatch:
+  push:
+    branches: [probe/analysis-timing]
+    paths: [scripts/probe-analysis-timing.ts, .github/workflows/analysis-timing-probe.yml]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - run: node --import tsx scripts/probe-analysis-timing.ts 2>&1 | tee /tmp/timing.txt
+      - name: Publish
+        if: always()
+        run: |
+          git config user.name github-actions; git config user.email actions@users.noreply.github.com
+          git checkout --orphan probe-timing; git rm -rf . -q
+          cp /tmp/timing.txt probe-timing.txt; git add probe-timing.txt
+          git commit -q -m "timing"; git push -f origin probe-timing
