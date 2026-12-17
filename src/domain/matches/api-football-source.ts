@@ -39,22 +39,22 @@ export function createApiFootballSource(options: ApiFootballOptions) {
   const fetchImpl = options.fetchImpl ?? fetch;
   const baseUrl = options.baseUrl ?? "https://v3.football.api-sports.io";
   const now = options.now ?? Date.now;
-  const perTeam = options.perTeam ?? 5;
+  const perTeam = options.perTeam ?? 4;
   const teamIds = new Map<string, number | null>();
   const statCache = new Map<number, { at: number; value: Record<number, Record<string, number>> | null }>();
   const recentCache = new Map<number, { at: number; rows: TeamMatchStat[] }>();
   let remaining: number | null = null;
-  let exhausted = false;
+  let blockedUntil = 0;
 
   async function call(path: string): Promise<{ data: any | null; note?: string }> {
-    if (exhausted) return { data: null, note: "gunluk_limit_doldu" };
+    if (now() < blockedUntil) return { data: null, note: "api_limit_bekleniyor" };
     let response: Response;
     try {
       response = await fetchImpl(baseUrl + path, { headers: { "x-apisports-key": options.apiKey }, signal: AbortSignal.timeout(12_000) });
     } catch { return { data: null, note: "api_ag_hatasi" }; }
     const left = Number(response.headers.get("x-ratelimit-requests-remaining"));
     if (Number.isFinite(left) && response.headers.get("x-ratelimit-requests-remaining") !== null) remaining = left;
-    if (response.status === 429) { exhausted = true; return { data: null, note: "api_429_limit" }; }
+    if (response.status === 429) { blockedUntil = now() + 65_000; return { data: null, note: "api_429_limit" }; }
     if (!response.ok) return { data: null, note: "api_http_" + response.status };
     let json: any;
     try { json = await response.json(); } catch { return { data: null, note: "api_gecersiz_yanit" }; }
@@ -62,7 +62,7 @@ export function createApiFootballSource(options: ApiFootballOptions) {
     const hasErrors = Array.isArray(errors) ? errors.length > 0 : errors && typeof errors === "object" && Object.keys(errors).length > 0;
     if (hasErrors) {
       const text = JSON.stringify(errors).slice(0, 120);
-      if (/rate|limit|request/i.test(text)) exhausted = true;
+      if (/rate|limit|request/i.test(text)) blockedUntil = now() + (remaining === 0 ? 60 * 60_000 : 65_000);
       return { data: null, note: "api_hata:" + text };
     }
     return { data: json };
@@ -122,7 +122,7 @@ export function createApiFootballSource(options: ApiFootballOptions) {
     const rows: TeamMatchStat[] = [];
     for (const f of fixtures) {
       const stats = await fixtureStats(f.fixture.id, notes);
-      if (!stats) { if (exhausted) break; continue; }
+      if (!stats) { if (now() < blockedUntil) break; continue; }
       const other = f.teams.home.id === id ? f.teams.away.id : f.teams.home.id;
       if (!stats[id] || !stats[other]) continue;
       rows.push({ fixtureId: f.fixture.id, kickoff: f.fixture.date, for: stats[id]!, against: stats[other]! });
