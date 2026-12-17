@@ -31,7 +31,7 @@ export async function loadTeamStatsProfiles(
   const away = await source.recentStats(fixture.awayTeam);
   const notes = [...new Set([...home.notes, ...away.notes])];
   const left = source.remainingRequests();
-  const diagnostics = "kaynak=api-football, maç=" + home.rows.length + "+" + away.rows.length +
+  const diagnostics = "kaynak=football-data/api-football, maç=" + home.rows.length + "+" + away.rows.length +
     (left === null ? "" : ", kalan_istek=" + left) + (notes.length ? ", sebep=" + notes.join("/") : "");
   const num = (v: number | undefined) => v;
   return {
