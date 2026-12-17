@@ -78,3 +78,7 @@ Maçkolik's per-match statistics pages refuse server requests (HTTP 403), so cor
 `API_FOOTBALL_KEY` is set in the Render environment (free plan: 100 requests/day). Each analysed match uses about 12-14 requests
 (team lookup, last 5 matches and their statistics per team); results are cached for 12 hours. Without the key the app works as before
 and the Korner/Kart/Şut rows say that no data could be read. The key is read only on the server and is never sent to the app.
+
+**Primary source (no key needed):** the free CSV files of football-data.co.uk (England, Scotland, Spain, Germany, Italy, France,
+Netherlands, Belgium, Portugal, Turkey, Greece) hold corners, shots and cards per match; they are downloaded once every 4 hours and
+kept in memory. API-Football is only used for teams missing from those files, when a key is set.

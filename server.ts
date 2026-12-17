@@ -5,6 +5,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { createTahminselRuntime } from "./src/application/create-tahminsel-runtime.js";
 import { APPROVED_NESINE_CODE_MAPPINGS } from "./src/domain/bets/approved-nesine-code-mappings.js";
 import { createMackolikPublicMatchSource } from "./src/domain/matches/mackolik-public-source.js";
+import { combineStatSources, createFootballDataSource } from "./src/domain/matches/football-data-source.js";
 import { createApiFootballSource } from "./src/domain/matches/api-football-source.js";
 import { loadTeamStatsProfiles } from "./src/application/team-stats-profile.js";
 import { loadCornerProfile } from "./src/application/corner-profile.js";
@@ -16,7 +17,12 @@ const sessionSecret = process.env.TAHMINSEL_SESSION_SECRET ?? "";
 const loadFeedHistory = createFeedHistoryLoader();
 const cornerSource = createMackolikPublicMatchSource();
 // Optional: corner/card/shot averages from API-Football when the owner sets API_FOOTBALL_KEY (free plan: 100 requests/day).
-const apiFootball = process.env.API_FOOTBALL_KEY ? createApiFootballSource({ apiKey: process.env.API_FOOTBALL_KEY }) : null;
+const apiFootballSource = process.env.API_FOOTBALL_KEY ? createApiFootballSource({ apiKey: process.env.API_FOOTBALL_KEY }) : null;
+// Corner/card/shot averages: free football-data.co.uk CSVs first (major European leagues), API-Football as a fallback.
+const apiFootball = combineStatSources([
+  { name: "csv", source: createFootballDataSource() },
+  ...(apiFootballSource ? [{ name: "api", source: apiFootballSource }] : []),
+]);
 
 if (pairingCode.length < 24 || sessionSecret.length < 32) {
   console.error("Set TAHMINSEL_PAIRING_CODE (24+ chars) and TAHMINSEL_SESSION_SECRET (32+ chars).");
