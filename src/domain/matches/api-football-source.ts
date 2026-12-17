@@ -31,6 +31,7 @@ const STAT_KEYS: Record<string, string> = {
   "Yellow Cards": "yellow",
   "Red Cards": "red",
   "Fouls": "fouls",
+  "Offsides": "offsides",
 };
 const DAY_MS = 24 * 60 * 60 * 1000;
 

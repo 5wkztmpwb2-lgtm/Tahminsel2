@@ -58,7 +58,24 @@ export interface Scenario {
   bothHalvesKg: boolean;
 }
 
+/** One line of the bot's final table: a single selection per market, no percentages. */
+export interface PickTable {
+  ms: string | null;
+  msKg: string | null;
+  htft: string | null;
+  score: string | null;
+  htftScore: string | null;
+  corners: string | null;
+  firstHalfCorners: string | null;
+  cards: string | null;
+  shots: TeamCounts | null;
+  shotsOnTarget: TeamCounts | null;
+  offsides: TeamCounts | null;
+}
+export interface TeamCounts { home: number; away: number; total: number }
+
 export interface BotPicks {
+  table: PickTable;
   corners: { safe: BotPick; risky: BotPick; expectedTotal: number } | null;
   cornersReason?: string;
   cards?: LinePicks | null;
@@ -210,7 +227,58 @@ const rangeOf = (total: number): RangeId => (total <= 1 ? "0-1" : total <= 3 ? "
 const parse = (score: string) => score.split("-").map(Number) as [number, number];
 const sideOf = (h: number, a: number): "1" | "0" | "2" => (h > a ? "1" : h === a ? "0" : "2");
 
-export function buildBotPicks(model: GoalModelInput | null | undefined, corners: CornerProfile | null, odds?: OddsHint, extras?: { cards?: CornerProfile | null; shots?: CornerProfile | null }): BotPicks {
+/** Single mid-line over/under call: the line closest to the expected value, on the side the model finds more likely. */
+export function singleLine(mu: number, dispersion: number, step = 1): string {
+  const pmf = cornerDistribution(Math.max(mu, 0.5), dispersion);
+  let best: { line: number; direction: "Üst" | "Alt"; p: number } | null = null;
+  for (let l = Math.max(0.5, Math.floor(mu) - 4 + 0.5); l <= mu + 5; l += step) {
+    const over = overProbability(pmf, l);
+    const side = over >= 0.5 ? { direction: "Üst" as const, p: over } : { direction: "Alt" as const, p: 1 - over };
+    const distance = Math.abs(l - mu);
+    if (!best || distance < Math.abs(best.line - mu)) best = { line: l, ...side };
+  }
+  return best!.line.toFixed(1) + " " + best!.direction;
+}
+
+/** First-half corner range (0-4, 5-6, 7+) assuming about 45% of corners come before half-time. */
+export function firstHalfCornerRange(totalExpected: number): string {
+  const pmf = cornerDistribution(Math.max(totalExpected * 0.45, 0.5), 1.2);
+  const low = pmf.slice(0, 5).reduce((a, b) => a + b, 0);
+  const mid = (pmf[5] ?? 0) + (pmf[6] ?? 0);
+  const high = 1 - low - mid;
+  return low >= mid && low >= high ? "0-4" : mid >= high ? "5-6" : "7+";
+}
+
+const bettorSide = (side: string) => (side === "0" ? "X" : side);
+
+function teamCounts(profile: CornerProfile | null | undefined): TeamCounts | null {
+  if (!profile) return null;
+  const home = Math.round((profile.homeFor + profile.awayAgainst) / 2);
+  const away = Math.round((profile.awayFor + profile.homeAgainst) / 2);
+  return { home, away, total: home + away };
+}
+
+export function buildPickTable(
+  main: Scenario | undefined,
+  corners: CornerProfile | null,
+  extras?: { cards?: CornerProfile | null; shots?: CornerProfile | null; shotsOnTarget?: CornerProfile | null; offsides?: CornerProfile | null },
+): PickTable {
+  return {
+    ms: main ? bettorSide(main.ms) : null,
+    msKg: main ? bettorSide(main.ms) + " ve " + (main.kg ? "Var" : "Yok") : null,
+    htft: main ? main.htft.split("/").map(bettorSide).join("/") : null,
+    score: main ? main.ft : null,
+    htftScore: main ? main.ht + "/" + main.ft : null,
+    corners: corners ? singleLine(corners.expectedTotal, 1.35) : null,
+    firstHalfCorners: corners ? firstHalfCornerRange(corners.expectedTotal) : null,
+    cards: extras?.cards ? "Toplam " + singleLine(extras.cards.expectedTotal, 1.2) : null,
+    shots: teamCounts(extras?.shots),
+    shotsOnTarget: teamCounts(extras?.shotsOnTarget),
+    offsides: teamCounts(extras?.offsides),
+  };
+}
+
+export function buildBotPicks(model: GoalModelInput | null | undefined, corners: CornerProfile | null, odds?: OddsHint, extras?: { cards?: CornerProfile | null; shots?: CornerProfile | null; shotsOnTarget?: CornerProfile | null; offsides?: CornerProfile | null }): BotPicks {
   const usable = !!model && model.status !== "blocked" && model.expectedGoals.total > 0;
   const implied = impliedExpectedGoals(odds);
   const prior = { home: PRIOR_GOALS.home, away: PRIOR_GOALS.away, total: PRIOR_GOALS.home + PRIOR_GOALS.away };
@@ -236,6 +304,7 @@ export function buildBotPicks(model: GoalModelInput | null | undefined, corners:
   if (basis === "prior") {
     // Neither team history nor bookmaker prices: refuse to invent a scoreline.
     return {
+      table: buildPickTable(undefined, corners, extras),
       basis, cornersBasis: corners ? "teams" : "prior", corners: cornersPick, cards: cardsPick, shots: shotsPick,
       ...(corners ? {} : { cornersReason: "Korner için iki takımın son maçlarının istatistiği alınamadı." }),
       scenarios: [], expectedGoals: { home: 0, away: 0 },
@@ -274,6 +343,7 @@ export function buildBotPicks(model: GoalModelInput | null | undefined, corners:
     return hh > 0 && ha > 0 && fh - hh > 0 && fa - ha > 0;
   };
   return {
+    table: buildPickTable(main, corners, extras),
     basis,
     cornersBasis: corners ? "teams" : "prior",
     corners: cornersPick, cards: cardsPick, shots: shotsPick,
