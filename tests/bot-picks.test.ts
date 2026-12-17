@@ -108,3 +108,43 @@ describe("odds-implied strength", () => {
 });
 
 
+
+describe("final pick table", () => {
+  const profile = (homeFor: number, homeAgainst: number, awayFor: number, awayAgainst: number) => ({
+    homeSample: 5, awaySample: 5, homeFor, homeAgainst, awayFor, awayAgainst,
+    expectedTotal: (homeFor + awayAgainst) / 2 + (awayFor + homeAgainst) / 2,
+  });
+  it("gives one selection per market in the bettor's notation", () => {
+    const p = buildBotPicks({ ...model, expectedGoals: { home: 0.7, away: 2.1, total: 2.8 }, firstHalf: null },
+      profile(5, 5, 6, 4), undefined,
+      { cards: profile(2, 2, 2.5, 2), shots: profile(10, 12, 14, 11), shotsOnTarget: profile(3, 4, 6, 4), offsides: null });
+    const t = p.table;
+    expect(t.ms).toBe("2");
+    expect(t.msKg).toMatch(/^2 ve (Var|Yok)$/);
+    expect(t.htft).toMatch(/^[1X2]\/[1X2]$/);
+    expect(t.htft!.split("/")[1]).toBe("2");
+    expect(t.score).toMatch(/^\d+-\d+$/);
+    expect(t.htftScore).toMatch(/^\d+-\d+\/\d+-\d+$/);
+    expect(t.corners).toMatch(/^\d+\.5 (Üst|Alt)$/);
+    expect(["0-4", "5-6", "7+"]).toContain(t.firstHalfCorners);
+    expect(t.cards).toMatch(/^Toplam \d+\.5 (Üst|Alt)$/);
+    expect(t.shots!.total).toBe(t.shots!.home + t.shots!.away);
+    expect(t.shotsOnTarget).not.toBeNull();
+    expect(t.offsides).toBeNull();
+  });
+  it("derives every goal market from the same score line", () => {
+    for (const [h, a] of [[0.7, 2.1], [2.2, 0.5], [1.1, 1.1], [3.4, 2.6]] as Array<[number, number]>) {
+      const t = buildBotPicks({ ...model, expectedGoals: { home: h, away: a, total: h + a }, firstHalf: null }, null).table;
+      const [ht, ft] = t.htftScore!.split("/").map(v => v.split("-").map(Number)) as [number[], number[]];
+      const side = (x: number[]) => (x[0]! > x[1]! ? "1" : x[0]! === x[1]! ? "X" : "2");
+      expect(t.score).toBe(ft.join("-"));
+      expect(t.ms).toBe(side(ft));
+      expect(t.htft).toBe(side(ht) + "/" + side(ft));
+      expect(t.msKg).toBe(side(ft) + " ve " + (ft[0]! > 0 && ft[1]! > 0 ? "Var" : "Yok"));
+    }
+  });
+  it("leaves every market empty when there is no data", () => {
+    const t = buildBotPicks(null, null).table;
+    expect(Object.values(t).every(v => v === null)).toBe(true);
+  });
+});

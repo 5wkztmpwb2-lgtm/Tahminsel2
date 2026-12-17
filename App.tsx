@@ -33,7 +33,10 @@ type FixturesResponse = { fixtures: Fixture[] };
 type MainTab = "status" | "predictions" | "coupons" | "archive";
 type BotPick = { market: string; label: string; probability: number; risk?: "guvenli" | "riskli"; note?: string };
 type Scenario = { ht: string; ft: string; probability: number; ms: "1" | "0" | "2"; htft: string; total: number; tga: string; tgaId: string; kg: boolean; bothHalvesKg: boolean };
+type TeamCounts = { home: number; away: number; total: number };
+type PickTable = { ms: string | null; msKg: string | null; htft: string | null; score: string | null; htftScore: string | null; corners: string | null; firstHalfCorners: string | null; cards: string | null; shots: TeamCounts | null; shotsOnTarget: TeamCounts | null; offsides: TeamCounts | null };
 type BotPicks = {
+  table?: PickTable;
   historyCounts?: { home: number; away: number };
   cornerDiagnostics?: string;
   basis?: "model" | "blend" | "odds" | "prior"; cornersBasis?: "teams" | "prior";
@@ -461,49 +464,47 @@ export default function App() {
           <View style={styles.insight}><Text style={styles.insightTitle}>ⓘ  Tahminsel'in Maç Yorumu</Text><Text style={styles.muted}>{analysis.context.reason}</Text></View>
           {(() => {
             const picks = analysis.botPicks;
-            const pc = (p: number) => "%" + Math.round(p * 100);
-            const main = picks?.scenarios?.[0];
-            const yn = (v: boolean) => (v ? "VAR" : "YOK");
+            const t = picks?.table;
+            const home = selected?.homeTeam ?? "Ev", away = selected?.awayTeam ?? "Deplasman";
+            const counts = (c: TeamCounts | null | undefined) => (c ? home + ": " + c.home + "   " + away + ": " + c.away + "   Toplam: " + c.total : null);
+            const rows: Array<[string, string | null | undefined, string]> = t ? [
+              ["Ms", t.ms, ""],
+              ["Ms + Kg", t.msKg, ""],
+              ["İy/Ms", t.htft, ""],
+              ["Skor", t.score, ""],
+              ["İy/Ms Skor", t.htftScore, ""],
+              ["Korner", t.corners, "Korner verisi alınamadı"],
+              ["İlk yarı korner", t.firstHalfCorners, "Korner verisi alınamadı"],
+              ["Kart", t.cards, "Kart verisi alınamadı"],
+              ["Şut", counts(t.shots), "Şut verisi alınamadı"],
+              ["İsabetli şut", counts(t.shotsOnTarget), "İsabetli şut verisi alınamadı"],
+              ["Ofsayt", counts(t.offsides), "Ofsayt verisi bu kaynakta yok"],
+            ] : [];
             return (
               <View style={styles.botPicksCard}>
                 <Text style={styles.botPicksTitle}>★ Botun Seçimleri</Text>
-                {picks?.historyCounts ? <Text style={styles.small}>Okunan geçmiş maç: {selected?.homeTeam} {picks.historyCounts.home} · {selected?.awayTeam} {picks.historyCounts.away}</Text> : null}
+                <Text style={styles.botPickMarket}>{home.toUpperCase()} - {away.toUpperCase()}</Text>
                 {picks?.basis === "blend" ? <Text style={styles.small}>Gol beklentisi: takım geçmişi + Nesine oranları birlikte.</Text> : null}
-                {picks?.basis === "odds" ? <Text style={styles.small}>Takım geçmişi bulunamadı; gol beklentisi Nesine'nin İY/MS ve Toplam Gol oranlarından çıkarıldı.</Text> : null}
-                {picks?.basis === "prior" ? <Text style={styles.small}>⚠ Takım geçmişi ve oran bulunamadı. Seçimler lig ortalamasına göre, düşük güvenle üretildi.</Text> : null}
-                                {picks && main ? <>
-                  <View style={styles.botPickRow}>
-                    <Text style={styles.botPickMarket}>MAÇ SENARYOSU (İY / MS)</Text>
-                    <Text style={styles.botPickValue}>{main.ht} / {main.ft}  ·  {pc(main.probability)}</Text>
-                    <Text style={styles.small}>Beklenen gol: {picks.expectedGoals.home} - {picks.expectedGoals.away}. Aşağıdaki tüm gol seçimleri bu skordan çıkar; yüzdeler o seçimin modeldeki güven oranıdır.</Text>
-                  </View>
-                  {([
-                    ["Maç sonucu (MS)", main.ms, picks.confidence.ms],
-                    ["İY/MS", main.htft, picks.confidence.htft],
-                    ["TGA (gol aralığı)", main.tga, picks.confidence.tga],
-                    ["Karşılıklı gol", yn(main.kg), picks.confidence.kg],
-                    ["Her iki yarıda KG", yn(main.bothHalvesKg), picks.confidence.bothHalvesKg],
-                  ] as const).map(([market, value, conf]) => (
-                    <View key={market} style={styles.botPickRow}>
-                      <Text style={styles.botPickMarket}>{market}</Text>
-                      <Text style={styles.botPickValue}>{value}  ·  güven {pc(conf)}</Text>
-                    </View>
-                  ))}
-                  <View style={styles.botPickRow}>
-                    <Text style={styles.botPickMarket}>ALTERNATİF SENARYOLAR</Text>
-                    {picks.scenarios.slice(1).map(sc => (
-                      <Text key={sc.ht + sc.ft} style={styles.botPickValue}>{sc.ht} / {sc.ft} · {pc(sc.probability)} · MS {sc.ms} · İY/MS {sc.htft} · {sc.tga} · KG {yn(sc.kg)}</Text>
-                    ))}
-                  </View>
-                </> : <Text style={styles.muted}>Bu maç için yeterli veri yok (takım geçmişi ve Nesine oranı bulunamadı). Uydurma skor üretmiyorum.</Text>}
-                {picks ? ([["KORNER", picks.corners], ["KART", picks.cards], ["ŞUT", picks.shots]] as const).map(([name, pick]) => (
-                  <View key={name} style={styles.botPickRow}>
-                    <Text style={styles.botPickMarket}>{name}</Text>
-                    <Text style={styles.botPickValue}>{pick ? pick.safe.label + " (" + pc(pick.safe.probability) + ")  ·  riskli: " + pick.risky.label + " (" + pc(pick.risky.probability) + ")" : "Veri alınamadı, tahmin yok"}</Text>
-                    {pick ? <Text style={styles.small}>Beklenen: {pick.expectedTotal} (iki takımın son maçlarından)</Text> : name === "KORNER" ? <Text style={styles.small}>{picks.cornersReason} [{picks.cornerDiagnostics}]</Text> : null}
+                {picks?.basis === "odds" ? <Text style={styles.small}>Takım geçmişi bulunamadı; gol beklentisi Nesine oranlarından çıkarıldı.</Text> : null}
+                {picks?.historyCounts ? <Text style={styles.small}>Okunan geçmiş maç: {home} {picks.historyCounts.home} · {away} {picks.historyCounts.away}</Text> : null}
+                {t && picks?.basis !== "prior" ? rows.map(([market, value, missing]) => (
+                  <View key={market} style={styles.botPickRow}>
+                    <Text style={styles.botPickMarket}>{market}</Text>
+                    <Text style={value ? styles.botPickValue : styles.muted}>{value ?? missing}</Text>
                   </View>
                 )) : null}
-                <Text style={styles.small}>Yüzdeler modelin olasılık tahminidir, kazanç garantisi değildir. Gerçek başarıyı Kuponlar sekmesindeki sonuçlar gösterir.</Text>
+                {t && picks?.basis === "prior" ? <>
+                  <Text style={styles.muted}>Gol marketleri için yeterli veri yok (takım geçmişi ve Nesine oranı bulunamadı). Uydurma skor üretmiyorum.</Text>
+                  {rows.filter(r => ["Korner", "İlk yarı korner", "Kart", "Şut", "İsabetli şut", "Ofsayt"].includes(r[0])).map(([market, value, missing]) => (
+                    <View key={market} style={styles.botPickRow}>
+                      <Text style={styles.botPickMarket}>{market}</Text>
+                      <Text style={value ? styles.botPickValue : styles.muted}>{value ?? missing}</Text>
+                    </View>
+                  ))}
+                </> : null}
+                {!t ? <Text style={styles.muted}>Seçimler üretilemedi.</Text> : null}
+                {picks && !t?.corners ? <Text style={styles.small}>{picks.cornersReason} [{picks.cornerDiagnostics}]</Text> : null}
+                <Text style={styles.small}>Bunlar modelin tahminleridir, kazanç garantisi değildir. Gerçek başarıyı Kuponlar sekmesi ölçer.</Text>
               </View>
             );
           })()}
