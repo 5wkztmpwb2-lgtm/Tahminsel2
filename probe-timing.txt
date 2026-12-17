@@ -1,0 +1,10 @@
+TIMING nesine bulletin ok 1333ms
+TIMING fixtures 499
+TIMING case Bayern Münih - Werder Bremen | Almanya Bundesliga
+TIMING feed history ok 23739ms
+TIMING team stats (csv) ok 1360ms
+TIMING diag kaynak=football-data/api-football, maç=5+5
+TIMING case Viktoria Köln - Mannheim 07 | Almanya 3. Lig
+TIMING feed history ok 32005ms
+TIMING team stats (csv) ok 6ms
+TIMING diag kaynak=football-data/api-football, maç=5+0, sebep=csv:csv_takim_yok
