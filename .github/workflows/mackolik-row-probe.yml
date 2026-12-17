@@ -13,6 +13,7 @@ on:
       - scripts/probe-render-and-memory.ts
       - scripts/probe-history-path.ts
       - scripts/probe-football-data-csv.mjs
+      - scripts/probe-open-matchday.mjs
       - .github/workflows/mackolik-row-probe.yml
 
 permissions:
@@ -42,6 +43,9 @@ jobs:
             echo
             echo "== history path =="
             node --import tsx scripts/probe-history-path.ts 2>&1 || echo "exit $?"
+            echo
+            echo "== open-matchday =="
+            GITHUB_TOKEN=${{ github.token }} node scripts/probe-open-matchday.mjs 2>&1 || echo "exit $?"
             echo
             echo "== football-data csv =="
             node scripts/probe-football-data-csv.mjs 2>&1 || echo "exit $?"
