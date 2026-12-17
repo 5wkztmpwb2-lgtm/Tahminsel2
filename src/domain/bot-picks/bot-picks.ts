@@ -71,7 +71,11 @@ export interface PickTable {
   shots: TeamCounts | null;
   shotsOnTarget: TeamCounts | null;
   offsides: TeamCounts | null;
+  tga: string | null;
+  /** Nesine prices for the rows whose market exists there; filled in by attachNesineOdds. */
+  odds?: Record<string, PickOdds>;
 }
+export interface PickOdds { decimalOdds: number; marketId: string; selectionId: string; line?: number; label: string }
 export interface TeamCounts { home: number; away: number; total: number }
 
 export interface BotPicks {
@@ -275,6 +279,7 @@ export function buildPickTable(
     shots: teamCounts(extras?.shots),
     shotsOnTarget: teamCounts(extras?.shotsOnTarget),
     offsides: teamCounts(extras?.offsides),
+    tga: main ? main.tga : null,
   };
 }
 

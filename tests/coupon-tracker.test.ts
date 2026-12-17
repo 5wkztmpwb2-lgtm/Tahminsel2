@@ -31,13 +31,16 @@ function coupon(odds: number[], combinationSize: number, stake: number): SavedCo
 }
 
 describe("coupon market allowlist", () => {
-  it("accepts only the three supported coupon markets", () => {
+  it("accepts only the supported coupon markets", () => {
     expect(classifyCouponMarket("both-halves-btts", "yes-yes")).toBe("both_halves_btts_yes");
     expect(classifyCouponMarket("half-time-full-time", "X-2")).toBe("half_time_full_time");
     expect(classifyCouponMarket("total-goals-range", "6-plus")).toBe("six_plus_goals");
     expect(classifyCouponMarket("both-halves-btts", "no-no")).toBeNull();
-    expect(classifyCouponMarket("total-goals-range", "2-3")).toBeNull();
-    expect(classifyCouponMarket("match-result", "1")).toBeNull();
+    expect(classifyCouponMarket("total-goals-range", "2-3")).toBe("goal_range");
+    expect(classifyCouponMarket("match-result", "X")).toBe("match_result");
+    expect(classifyCouponMarket("both-teams-to-score", "yes")).toBe("both_teams_to_score");
+    expect(classifyCouponMarket("match-result", "3")).toBeNull();
+    expect(classifyCouponMarket("total-corners-over-under", "over")).toBeNull();
   });
   it("labels selections in Turkish", () => {
     expect(couponSelectionLabel("both-halves-btts", "yes-yes")).toBe("Her iki yarıda KG Var");
@@ -77,7 +80,12 @@ describe("leg settlement from scores", () => {
     expect(evaluateLeg(leg("total-goals-range", "6-plus"), voided)).toBe("void");
   });
   it("refuses markets it cannot settle instead of guessing", () => {
-    expect(() => evaluateLeg(leg("match-result", "1"), played(1, 0))).toThrow("unsupported_leg_market");
+    expect(() => evaluateLeg(leg("total-corners-over-under", "over"), played(1, 0))).toThrow("unsupported_leg_market");
+    expect(evaluateLeg(leg("match-result", "1"), played(1, 0))).toBe("won");
+    expect(evaluateLeg(leg("match-result", "X"), played(1, 0))).toBe("lost");
+    expect(evaluateLeg(leg("both-teams-to-score", "yes"), played(1, 1))).toBe("won");
+    expect(evaluateLeg(leg("both-teams-to-score", "no"), played(1, 1))).toBe("lost");
+    expect(evaluateLeg(leg("total-goals-range", "2-3"), played(2, 1))).toBe("won");
   });
   it("rejects impossible scores", () => {
     expect(isValidMatchResult(played(1, 0, 2, 0))).toBe(false);

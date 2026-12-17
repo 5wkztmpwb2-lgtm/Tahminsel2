@@ -34,7 +34,7 @@ type MainTab = "status" | "predictions" | "coupons" | "archive";
 type BotPick = { market: string; label: string; probability: number; risk?: "guvenli" | "riskli"; note?: string };
 type Scenario = { ht: string; ft: string; probability: number; ms: "1" | "0" | "2"; htft: string; total: number; tga: string; tgaId: string; kg: boolean; bothHalvesKg: boolean };
 type TeamCounts = { home: number; away: number; total: number };
-type PickTable = { ms: string | null; msKg: string | null; htft: string | null; score: string | null; htftScore: string | null; corners: string | null; firstHalfCorners: string | null; cards: string | null; shots: TeamCounts | null; shotsOnTarget: TeamCounts | null; offsides: TeamCounts | null };
+type PickTable = { ms: string | null; msKg: string | null; htft: string | null; score: string | null; htftScore: string | null; corners: string | null; firstHalfCorners: string | null; cards: string | null; shots: TeamCounts | null; shotsOnTarget: TeamCounts | null; offsides: TeamCounts | null; tga?: string | null; odds?: Record<string, { decimalOdds: number; marketId: string; selectionId: string; line?: number; label: string }> };
 type BotPicks = {
   table?: PickTable;
   historyCounts?: { home: number; away: number };
@@ -467,19 +467,34 @@ export default function App() {
             const t = picks?.table;
             const home = selected?.homeTeam ?? "Ev", away = selected?.awayTeam ?? "Deplasman";
             const counts = (c: TeamCounts | null | undefined) => (c ? home + ": " + c.home + "   " + away + ": " + c.away + "   Toplam: " + c.total : null);
-            const rows: Array<[string, string | null | undefined, string]> = t ? [
-              ["Ms", t.ms, ""],
-              ["Ms + Kg", t.msKg, ""],
-              ["İy/Ms", t.htft, ""],
-              ["Skor", t.score, ""],
-              ["İy/Ms Skor", t.htftScore, ""],
-              ["Korner", t.corners, "Korner verisi alınamadı"],
-              ["İlk yarı korner", t.firstHalfCorners, "Korner verisi alınamadı"],
-              ["Kart", t.cards, "Kart verisi alınamadı"],
-              ["Şut", counts(t.shots), "Şut verisi alınamadı"],
-              ["İsabetli şut", counts(t.shotsOnTarget), "İsabetli şut verisi alınamadı"],
-              ["Ofsayt", counts(t.offsides), "Ofsayt verisi bu kaynakta yok"],
+            const rows: Array<[string, string | null | undefined, string, string | null]> = t ? [
+              ["Ms", t.ms, "", "ms"],
+              ["Ms + Kg", t.msKg, "", null],
+              ["İy/Ms", t.htft, "", "htft"],
+              ["Skor", t.score, "", null],
+              ["İy/Ms Skor", t.htftScore, "", null],
+              ["TGA (gol aralığı)", t.tga, "", "tga"],
+              ["Korner", t.corners, "Korner verisi alınamadı", "corners"],
+              ["İlk yarı korner", t.firstHalfCorners, "Korner verisi alınamadı", "firstHalfCorners"],
+              ["Kart", t.cards, "Kart verisi alınamadı", null],
+              ["Şut", counts(t.shots), "Şut verisi alınamadı", null],
+              ["İsabetli şut", counts(t.shotsOnTarget), "İsabetli şut verisi alınamadı", null],
+              ["Ofsayt", counts(t.offsides), "Ofsayt verisi bu kaynakta yok", null],
             ] : [];
+            const renderRow = ([market, value, missing, key]: [string, string | null | undefined, string, string | null]) => {
+              const price = key ? t?.odds?.[key] : undefined;
+              const leg = price && selected ? legFor(selected, price.marketId, price.selectionId, price.decimalOdds) : null;
+              return (
+                <View key={market} style={styles.botPickRow}>
+                  <Text style={styles.botPickMarket}>{market}</Text>
+                  <Text style={value ? styles.botPickValue : styles.muted}>{value ?? missing}</Text>
+                  {value && price ? <Text style={styles.small}>Nesine oranı: {price.decimalOdds.toFixed(2)}</Text> : null}
+                  {value && !price ? <Text style={styles.small}>{key ? "Bu maçta Nesine oranı yok" : "Nesine'de bu market yok"}</Text> : null}
+                  {leg ? <Pressable onPress={() => addToCart(leg)} style={styles.cartButton}><Text style={styles.cartButtonText}>KUPONA EKLE</Text></Pressable>
+                    : value && price ? <Text style={styles.small}>Kupon sonucu için bu market henüz desteklenmiyor.</Text> : null}
+                </View>
+              );
+            };
             return (
               <View style={styles.botPicksCard}>
                 <Text style={styles.botPicksTitle}>★ Botun Seçimleri</Text>
@@ -487,20 +502,10 @@ export default function App() {
                 {picks?.basis === "blend" ? <Text style={styles.small}>Gol beklentisi: takım geçmişi + Nesine oranları birlikte.</Text> : null}
                 {picks?.basis === "odds" ? <Text style={styles.small}>Takım geçmişi bulunamadı; gol beklentisi Nesine oranlarından çıkarıldı.</Text> : null}
                 {picks?.historyCounts ? <Text style={styles.small}>Okunan geçmiş maç: {home} {picks.historyCounts.home} · {away} {picks.historyCounts.away}</Text> : null}
-                {t && picks?.basis !== "prior" ? rows.map(([market, value, missing]) => (
-                  <View key={market} style={styles.botPickRow}>
-                    <Text style={styles.botPickMarket}>{market}</Text>
-                    <Text style={value ? styles.botPickValue : styles.muted}>{value ?? missing}</Text>
-                  </View>
-                )) : null}
+                {t && picks?.basis !== "prior" ? rows.map(renderRow) : null}
                 {t && picks?.basis === "prior" ? <>
                   <Text style={styles.muted}>Gol marketleri için yeterli veri yok (takım geçmişi ve Nesine oranı bulunamadı). Uydurma skor üretmiyorum.</Text>
-                  {rows.filter(r => ["Korner", "İlk yarı korner", "Kart", "Şut", "İsabetli şut", "Ofsayt"].includes(r[0])).map(([market, value, missing]) => (
-                    <View key={market} style={styles.botPickRow}>
-                      <Text style={styles.botPickMarket}>{market}</Text>
-                      <Text style={value ? styles.botPickValue : styles.muted}>{value ?? missing}</Text>
-                    </View>
-                  ))}
+                  {rows.filter(r => ["Korner", "İlk yarı korner", "Kart", "Şut", "İsabetli şut", "Ofsayt"].includes(r[0])).map(renderRow)}
                 </> : null}
                 {!t ? <Text style={styles.muted}>Seçimler üretilemedi.</Text> : null}
                 {picks && !t?.corners ? <Text style={styles.small}>{picks.cornersReason} [{picks.cornerDiagnostics}]</Text> : null}
