@@ -1,0 +1,24 @@
+name: Nesine markets probe
+on:
+  workflow_dispatch:
+  push:
+    branches: [probe/nesine-markets]
+    paths: [scripts/probe-nesine-event-markets.mjs, .github/workflows/nesine-markets-probe.yml]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/probe-nesine-event-markets.mjs 2>&1 | tee /tmp/nm.txt
+      - name: Publish
+        if: always()
+        run: |
+          git config user.name github-actions; git config user.email actions@users.noreply.github.com
+          git checkout --orphan probe-nm; git rm -rf . -q
+          cp /tmp/nm.txt probe-nm.txt; git add probe-nm.txt
+          git commit -q -m nm; git push -f origin probe-nm
