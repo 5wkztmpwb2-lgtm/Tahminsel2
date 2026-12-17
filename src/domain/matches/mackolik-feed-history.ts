@@ -8,7 +8,8 @@ const DEFAULT_DAYS = 84;
 const STEP_DAYS = 7;
 const ENOUGH_MATCHES = 6;
 const ENOUGH_PER_VENUE = 3;
-const CONCURRENCY = 4;
+const CONCURRENCY = 7;
+const MAX_LOAD_MS = 25_000;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 interface FinishedRow {
@@ -165,7 +166,9 @@ export function createFeedHistoryLoader(options: FeedHistoryOptions = {}) {
         pool.filter(r => involves(r, team, team === home ? "home" : "away")).length >= ENOUGH_PER_VENUE &&
         pool.filter(r => involves(r, team, team === home ? "away" : "home")).length >= ENOUGH_PER_VENUE);
     };
+    const loadStarted = Date.now();
     for (let offset = 1; offset <= days; offset += STEP_DAYS) {
+      if (offset > 1 && Date.now() - loadStarted > MAX_LOAD_MS) break;
       const dates: string[] = [];
       for (let i = offset; i < offset + STEP_DAYS && i <= days; i += 1) dates.push(istanbulDate(nowMs - i * 24 * 60 * 60 * 1000));
       for (let i = 0; i < dates.length; i += CONCURRENCY) {
