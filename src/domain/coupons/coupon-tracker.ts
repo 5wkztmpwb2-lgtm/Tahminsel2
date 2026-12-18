@@ -3,7 +3,7 @@
 // places a bet anywhere. It is deliberately dependency-free so the Expo app and the
 // Node tests can both import it without a bundler-specific module resolution.
 
-export type CouponMarketClass = "both_halves_btts_yes" | "half_time_full_time" | "six_plus_goals" | "match_result" | "both_teams_to_score" | "goal_range";
+export type CouponMarketClass = "both_halves_btts_yes" | "half_time_full_time" | "six_plus_goals" | "match_result" | "both_teams_to_score" | "goal_range" | "correct_score" | "match_result_btts";
 
 export const MAX_COUPON_LEGS = 10;
 
@@ -56,6 +56,8 @@ const HALF_TIME_FULL_TIME_IDS = new Set(["1-1", "1-X", "1-2", "X-1", "X-X", "X-2
 const BOTH_HALVES_BTTS_IDS = new Set(["yes-yes", "yes-no", "no-no", "no-yes"]);
 const GOAL_RANGE_IDS = new Set(["0-1", "2-3", "4-5", "6-plus"]);
 const MATCH_RESULT_IDS = new Set(["1", "X", "2"]);
+const MS_BTTS_ID = /^(1|X|2)-(yes|no)$/;
+const SCORE_ID = /^(\d{1,2})-(\d{1,2})$/;
 
 /**
  * The only selections that may enter a coupon. Returns null for anything else so the
@@ -68,6 +70,8 @@ export function classifyCouponMarket(marketId: string, selectionId: string): Cou
   if (marketId === "total-goals-range" && GOAL_RANGE_IDS.has(selectionId)) return "goal_range";
   if (marketId === "match-result" && MATCH_RESULT_IDS.has(selectionId)) return "match_result";
   if (marketId === "both-teams-to-score" && (selectionId === "yes" || selectionId === "no")) return "both_teams_to_score";
+  if (marketId === "correct-score" && SCORE_ID.test(selectionId)) return "correct_score";
+  if (marketId === "match-result-and-btts" && MS_BTTS_ID.test(selectionId)) return "match_result_btts";
   return null;
 }
 
@@ -82,6 +86,8 @@ export function couponSelectionLabel(marketId: string, selectionId: string): str
   if (marketId === "total-goals-range" && GOAL_RANGE_IDS.has(selectionId)) return selectionId + " Gol";
   if (marketId === "match-result" && MATCH_RESULT_IDS.has(selectionId)) return "MS " + selectionId;
   if (marketId === "both-teams-to-score" && (selectionId === "yes" || selectionId === "no")) return selectionId === "yes" ? "KG Var" : "KG Yok";
+  if (marketId === "correct-score" && SCORE_ID.test(selectionId)) return "Skor " + selectionId;
+  if (marketId === "match-result-and-btts" && MS_BTTS_ID.test(selectionId)) { const [a, b] = selectionId.split("-") as [string, string]; return "MS " + a + " & KG " + (b === "yes" ? "Var" : "Yok"); }
   return marketId + " / " + selectionId;
 }
 
@@ -131,6 +137,17 @@ export function evaluateLeg(leg: CouponLeg, result: MatchResult | undefined): Le
     case "match-result": {
       if (!MATCH_RESULT_IDS.has(leg.selectionId)) throw new Error("unsupported_leg_selection");
       return leg.selectionId === side(homeFullTime, awayFullTime) ? "won" : "lost";
+    }
+    case "correct-score": {
+      const m = SCORE_ID.exec(leg.selectionId);
+      if (!m) throw new Error("unsupported_leg_selection");
+      return Number(m[1]) === homeFullTime && Number(m[2]) === awayFullTime ? "won" : "lost";
+    }
+    case "match-result-and-btts": {
+      const m = MS_BTTS_ID.exec(leg.selectionId);
+      if (!m) throw new Error("unsupported_leg_selection");
+      const both = homeFullTime > 0 && awayFullTime > 0;
+      return m[1] === side(homeFullTime, awayFullTime) && m[2] === (both ? "yes" : "no") ? "won" : "lost";
     }
     case "both-teams-to-score": {
       if (leg.selectionId !== "yes" && leg.selectionId !== "no") throw new Error("unsupported_leg_selection");

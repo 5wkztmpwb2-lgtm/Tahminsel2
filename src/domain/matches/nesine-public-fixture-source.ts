@@ -33,6 +33,7 @@ function parseRawMarkets(event: UnknownRecord): NesineRawMarketSnapshot[] {
       outcomes.push({
         ...(sourceScalar(rawOutcome.N) === undefined ? {} : { selectionCode: sourceScalar(rawOutcome.N) }),
         ...(decimalOdds === undefined ? {} : { decimalOdds }),
+        ...(typeof rawOutcome.ON === "string" && rawOutcome.ON ? { label: rawOutcome.ON } : {}),
         available: decimalOdds !== undefined,
       });
     }
