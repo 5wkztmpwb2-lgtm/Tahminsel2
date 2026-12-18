@@ -3,6 +3,7 @@ import type { CornerProfile } from "../domain/bot-picks/bot-picks.js";
 import type { TeamMatchStat, TeamRecentStats } from "../domain/matches/api-football-source.js";
 import type { CornerResult } from "./corner-profile.js";
 
+/** Nesine plays "Kart Puanı", not card counts: yellow = 1 point, red = 2 points (rule taken from third-party iddaa guides, not verified on Nesine itself). */
 const MIN_SAMPLES = 3;
 const DEADLINE_MS = 30_000;
 
@@ -45,7 +46,7 @@ export async function loadTeamStatsProfiles(
   return {
     diagnostics,
     profile: profile(home.rows, away.rows, s => num(s.corners)),
-    cards: profile(home.rows, away.rows, s => (s.yellow === undefined && s.red === undefined ? undefined : (s.yellow ?? 0) + (s.red ?? 0))),
+    cards: profile(home.rows, away.rows, s => (s.yellow === undefined && s.red === undefined ? undefined : (s.yellow ?? 0) + 2 * (s.red ?? 0))),
     shots: profile(home.rows, away.rows, s => num(s.shots)),
     shotsOnTarget: profile(home.rows, away.rows, s => num(s.shotsOnTarget)),
     offsides: profile(home.rows, away.rows, s => num(s.offsides)),
