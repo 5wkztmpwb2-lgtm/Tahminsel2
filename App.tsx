@@ -469,29 +469,35 @@ export default function App() {
             const counts = (c: TeamCounts | null | undefined) => (c ? home + ": " + c.home + "   " + away + ": " + c.away + "   Toplam: " + c.total : null);
             const rows: Array<[string, string | null | undefined, string, string | null]> = t ? [
               ["Ms", t.ms, "", "ms"],
-              ["Ms + Kg", t.msKg, "", null],
+              ["Ms + Kg", t.msKg, "", "msKg"],
               ["İy/Ms", t.htft, "", "htft"],
-              ["Skor", t.score, "", null],
-              ["İy/Ms Skor", t.htftScore, "", null],
+              ["Skor", t.score, "", "score"],
+              ["İy/Ms Skor", t.htftScore, "", "htftScore"],
               ["TGA (gol aralığı)", t.tga, "", "tga"],
               ["Korner", t.corners, "Korner verisi alınamadı", "corners"],
               ["İlk yarı korner", t.firstHalfCorners, "Korner verisi alınamadı", "firstHalfCorners"],
               ["Kart", t.cards, "Kart verisi alınamadı", null],
-              ["Şut", counts(t.shots), "Şut verisi alınamadı", null],
-              ["İsabetli şut", counts(t.shotsOnTarget), "İsabetli şut verisi alınamadı", null],
-              ["Ofsayt", counts(t.offsides), "Ofsayt verisi bu kaynakta yok", null],
+              ["Şut", counts(t.shots), "Şut verisi alınamadı", "shots*"],
+              ["İsabetli şut", counts(t.shotsOnTarget), "İsabetli şut verisi alınamadı", "sot*"],
+              ["Ofsayt", counts(t.offsides), "Ofsayt verisi bu kaynakta yok", "off*"],
             ] : [];
             const renderRow = ([market, value, missing, key]: [string, string | null | undefined, string, string | null]) => {
-              const price = key ? t?.odds?.[key] : undefined;
+              const multi = key?.endsWith("*") ? key.slice(0, -1) : null;
+              const multiPrices = multi ? (["Home", "Away", "Total"] as const).flatMap(k => { const p = t?.odds?.[multi + k]; return p ? [p] : []; }) : [];
+              const price = key && !multi ? t?.odds?.[key] : undefined;
               const leg = price && selected ? legFor(selected, price.marketId, price.selectionId, price.decimalOdds) : null;
               return (
                 <View key={market} style={styles.botPickRow}>
                   <Text style={styles.botPickMarket}>{market}</Text>
                   <Text style={value ? styles.botPickValue : styles.muted}>{value ?? missing}</Text>
                   {value && price ? <Text style={styles.small}>Nesine oranı: {price.decimalOdds.toFixed(2)}</Text> : null}
-                  {value && !price ? <Text style={styles.small}>{key ? "Bu maçta Nesine oranı yok" : "Nesine'de bu market yok"}</Text> : null}
+                  {value && multi ? (multiPrices.length
+                    ? multiPrices.map(p => <Text key={p.label} style={styles.small}>Nesine en yakın seçenek: {p.label} → {p.decimalOdds.toFixed(2)}</Text>)
+                    : <Text style={styles.small}>Bu maçta Nesine oranı yok</Text>) : null}
+                  {value && !price && !multi ? <Text style={styles.small}>{key ? "Bu maçta Nesine oranı yok" : "Nesine'de bu market yok"}</Text> : null}
                   {leg ? <Pressable onPress={() => addToCart(leg)} style={styles.cartButton}><Text style={styles.cartButtonText}>KUPONA EKLE</Text></Pressable>
                     : value && price ? <Text style={styles.small}>Kupon sonucu için bu market henüz desteklenmiyor.</Text> : null}
+                  {value && multiPrices.length ? <Text style={styles.small}>Kupon sonucu için şut verisi kaynağı yok, bu market kupona eklenemez.</Text> : null}
                 </View>
               );
             };

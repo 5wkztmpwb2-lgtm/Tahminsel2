@@ -9,6 +9,8 @@ export interface MatchFixtureIdentity {
 export interface NesineRawMarketOutcome {
   selectionCode?: string | number;
   decimalOdds?: number;
+  /** Outcome text of the newer Nesine markets ("Bayern Münih 22+", "2:0"). */
+  label?: string;
   available: boolean;
 }
 export interface NesineRawMarketSnapshot {
