@@ -135,11 +135,17 @@ function isUpcomingWithin48Hours(fixture: Fixture, now: number): boolean {
 async function fetchApi(input: string, init?: RequestInit, onWaking?: () => void): Promise<Response> {
   const attempts = 14;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 90_000);
     try {
-      const response = await fetch(input, init);
+      const response = await fetch(input, { ...init, signal: controller.signal });
+      clearTimeout(timer);
       if ((response.headers.get("content-type") ?? "").toLowerCase().includes("json")) return response;
-    } catch {
+    } catch (error) {
+      clearTimeout(timer);
+      if (controller.signal.aborted) throw new Error("Sunucu 90 saniyede yanıt vermedi. Biraz bekleyip tekrar dene; ilk istek sunucu uyanırken uzun sürebilir.");
       // Network error while the service is waking up: retry.
+      void error;
     }
     if (attempt === attempts - 1) break;
     onWaking?.();

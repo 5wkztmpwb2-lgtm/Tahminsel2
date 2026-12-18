@@ -69,10 +69,21 @@ export function createSelectedMatchAnalysisHandler(
     }
 
     try {
-      const [source, historicalMatches] = [
-        dependencies.createSource(),
-        await dependencies.loadHistoricalMatches(fixture),
-      ];
+      const startedAt = Date.now();
+      const withDeadline = <T,>(work: Promise<T>, ms: number, fallback: T): Promise<T> => new Promise<T>(resolve => {
+        const timer = setTimeout(() => resolve(fallback), ms);
+        work.then(value => { clearTimeout(timer); resolve(value); }, () => { clearTimeout(timer); resolve(fallback); });
+      });
+      type CornerResult = { profile: CornerProfile | null; diagnostics: string; cards?: CornerProfile | null; shots?: CornerProfile | null; shotsOnTarget?: CornerProfile | null; offsides?: CornerProfile | null };
+      // History (Maçkolik feed) and team statistics (football-data / API-Football) do not depend on each other: load them together,
+      // each with its own deadline, so one slow source can never hold the whole analysis (Render cuts requests after ~100 s).
+      let statsMs = 0;
+      const statsPromise: Promise<CornerResult> = dependencies.loadCornerProfile
+        ? withDeadline(dependencies.loadCornerProfile(fixture, []).then(value => { statsMs = Date.now() - startedAt; return value; }), 40_000, { profile: null, diagnostics: "zaman_asimi" })
+        : Promise.resolve({ profile: null, diagnostics: "yuklenmedi" });
+      let historyMs = 0;
+      const historicalMatches = await withDeadline(dependencies.loadHistoricalMatches(fixture).then(value => { historyMs = Date.now() - startedAt; return value; }), 40_000, [] as HistoricalTeamMatch[]);
+      const source = dependencies.createSource();
       const result = await runAnalysisForClickedNesineMatch(
         fixture,
         source,
@@ -80,9 +91,11 @@ export function createSelectedMatchAnalysisHandler(
         dependencies.historyOptions,
         dependencies.codeMappingReviews ?? [],
       );
-      const cornerResult: { profile: CornerProfile | null; diagnostics: string; cards?: CornerProfile | null; shots?: CornerProfile | null; shotsOnTarget?: CornerProfile | null; offsides?: CornerProfile | null } = dependencies.loadCornerProfile
-        ? await dependencies.loadCornerProfile(fixture, historicalMatches).catch(() => ({ profile: null, diagnostics: "istisna" }))
-        : { profile: null, diagnostics: "yuklenmedi" };
+      const cornerResult: CornerResult = await statsPromise;
+      const seconds = (ms: number) => (ms ? (ms / 1000).toFixed(1) : "yok") + "s";
+      const timing = ` süre: geçmiş=${seconds(historyMs)} istatistik=${seconds(statsMs)} toplam=${((Date.now() - startedAt) / 1000).toFixed(1)}s`;
+      console.log("analyze", fixture.homeTeam, "-", fixture.awayTeam, timing);
+      cornerResult.diagnostics = (cornerResult.diagnostics ?? "") + timing;
       const hint: OddsHint = { totalGoalsRange: {}, halfTimeFullTime: {} };
       for (const item of result.marketPipeline.normalization.accepted) {
         const q = item.quote;
