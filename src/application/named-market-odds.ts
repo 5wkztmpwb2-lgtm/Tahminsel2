@@ -10,36 +10,36 @@ const MTID_TEAM_OFFSIDES = 808; // "Takım Ofsayt"
 // Older markets whose outcomes carry only a code. Order verified against the Nesine app (Bayern - Werder, 2026-12-18).
 const MTID_MS_AND_BTTS = 414; // "Maç Sonucu ve Karşılıklı Gol": 1=MS1&Var 2=MS1&Yok 3=MSX&Var 4=MSX&Yok 5=MS2&Var 6=MS2&Yok
 const MTID_FIRST_HALF_CORNER_RANGE = 340; // "1. Yarı Korner Aralığı": 1=0-4 2=5-6 3=7+
-// "İlk Yarı / Maç Skoru" (46 outcomes, codes only). The code order is the order the Nesine app shows: one group per half-time
-// score; inside a group the full-time scores with the same or more goals per side and at most 3 goals in total, in
-// lexicographic order, then "4+" (= 4 or more goals in total at full time). That rule reproduces the sizes of the first five
-// groups seen in the app (11, 7, 7, 4, 4) and their prices; the sums of the prices also reproduce the full-time score prices.
-// The last groups (0-2, 2-1, 1-2, 3-0, 0-3, "diğer") are not bound until their order is confirmed.
+// "İlk Yarı / Maç Skoru": 46 outcomes. The order is Nesine's own definition (outcome table of the Nesine web app, 2026-12-18):
+// groups by half-time score 0-0, 1-0, 0-1, 2-0, 1-1, 0-2, 3-0, 2-1, 1-2, 0-3; inside a group the full-time scores that are
+// not below the half-time score and have at most 3 goals in total (lexicographic), then "4+"; outcome 46 is "4+ / 4+".
+// Nesine settles it with: a half (or full time) with 4 or more goals in total is written "4+", otherwise "H:A".
 const MTID_HTFT_SCORE = 571;
-const HTFT_GROUPS = ["0-0", "1-0", "0-1", "2-0", "1-1"] as const;
-function htftScoreOutcomes(ht: string): string[] {
-  const [h, a] = ht.split("-").map(Number) as [number, number];
-  const list: string[] = [];
-  for (let home = h; home <= 3; home += 1) for (let away = a; away <= 3; away += 1) if (home + away <= 3) list.push(home + "-" + away);
-  return [...list, "4+"];
+const HTFT_GROUPS = ["0-0", "1-0", "0-1", "2-0", "1-1", "0-2", "3-0", "2-1", "1-2", "0-3"] as const;
+function htftScoreLabels(): string[] {
+  const labels: string[] = [];
+  for (const group of HTFT_GROUPS) {
+    const [h, a] = group.split("-").map(Number) as [number, number];
+    for (let home = h; home <= 3; home += 1) for (let away = a; away <= 3; away += 1) if (home + away <= 3) labels.push(group + "/" + home + "-" + away);
+    labels.push(group + "/4+");
+  }
+  labels.push("4+/4+");
+  return labels;
 }
-/** Outcome code of an İY/MS skor pick such as "1-0/3-1" (maps to "4+" when the exact score is not offered), or null. */
-export function htftScoreCode(pick: string): { code: number; selection: string } | null {
+export const HTFT_SCORE_LABELS: readonly string[] = htftScoreLabels();
+/** Half-time / full-time score pair in Nesine's notation ("4+" for four or more goals in total), or null if the pick is impossible. */
+export function htftScoreSelection(pick: string): string | null {
   const m = /^(\d+)-(\d+)\/(\d+)-(\d+)$/.exec(pick);
   if (!m) return null;
-  const ht = m[1] + "-" + m[2], ft = m[3] + "-" + m[4];
-  let code = 1;
-  for (const group of HTFT_GROUPS) {
-    const outcomes = htftScoreOutcomes(group);
-    if (group === ht) {
-      const exact = outcomes.indexOf(ft);
-      if (exact >= 0 && ft !== "4+") return { code: code + exact, selection: ht + "/" + ft };
-      if (Number(m[3]) + Number(m[4]) >= 4 && Number(m[3]) >= Number(m[1]) && Number(m[4]) >= Number(m[2])) return { code: code + outcomes.length - 1, selection: ht + "/4+" };
-      return null;
-    }
-    code += outcomes.length;
-  }
-  return null;
+  const [h, a, H, A] = [m[1], m[2], m[3], m[4]].map(Number) as [number, number, number, number];
+  if (H < h || A < a) return null;
+  return (h + a >= 4 ? "4+" : h + "-" + a) + "/" + (H + A >= 4 ? "4+" : H + "-" + A);
+}
+/** Outcome code of an İY/MS skor pick such as "1-0/3-1" (which Nesine writes "1:0 / 4+"). */
+export function htftScoreCode(pick: string): { code: number; selection: string } | null {
+  const selection = htftScoreSelection(pick);
+  const index = selection ? HTFT_SCORE_LABELS.indexOf(selection) : -1;
+  return selection && index >= 0 ? { code: index + 1, selection } : null;
 }
 const MS_BTTS_CODE: Record<string, number> = { "1 ve Var": 1, "1 ve Yok": 2, "X ve Var": 3, "X ve Yok": 4, "2 ve Var": 5, "2 ve Yok": 6 };
 const FIRST_HALF_CORNER_CODE: Record<string, number> = { "0-4": 1, "5-6": 2, "7+": 3 };
@@ -124,7 +124,7 @@ export function attachNamedOdds(table: PickTable, raw: readonly NesineRawMarketS
   const htft = table.htftScore ? htftScoreCode(table.htftScore) : null;
   if (htft) {
     const price = priceByCode(raw, MTID_HTFT_SCORE, htft.code);
-    if (price) odds.htftScore = { decimalOdds: price, marketId: "half-time-full-time-score", selectionId: htft.selection, label: "İY/MS skor " + htft.selection.replace("/4+", " / 4+ gol (toplam)") };
+    if (price) odds.htftScore = { decimalOdds: price, marketId: "half-time-full-time-score", selectionId: htft.selection, label: "İY/MS skor " + htft.selection.replace("/", " / ").replaceAll("-", ":") };
   }
   if (table.firstHalfCorners && FIRST_HALF_CORNER_CODE[table.firstHalfCorners] !== undefined) {
     const price = priceByCode(raw, MTID_FIRST_HALF_CORNER_RANGE, FIRST_HALF_CORNER_CODE[table.firstHalfCorners]!);

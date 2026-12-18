@@ -57,7 +57,7 @@ const BOTH_HALVES_BTTS_IDS = new Set(["yes-yes", "yes-no", "no-no", "no-yes"]);
 const GOAL_RANGE_IDS = new Set(["0-1", "2-3", "4-5", "6-plus"]);
 const MATCH_RESULT_IDS = new Set(["1", "X", "2"]);
 const MS_BTTS_ID = /^(1|X|2)-(yes|no)$/;
-const HTFT_SCORE_ID = /^(\d{1,2})-(\d{1,2})\/(?:(\d{1,2})-(\d{1,2})|(4\+))$/;
+const HTFT_SCORE_ID = /^(?:\d{1,2}-\d{1,2}|4\+)\/(?:\d{1,2}-\d{1,2}|4\+)$/;
 const SCORE_ID = /^(\d{1,2})-(\d{1,2})$/;
 
 /**
@@ -153,11 +153,10 @@ export function evaluateLeg(leg: CouponLeg, result: MatchResult | undefined): Le
       return m[1] === side(homeFullTime, awayFullTime) && m[2] === (both ? "yes" : "no") ? "won" : "lost";
     }
     case "half-time-full-time-score": {
-      const m = HTFT_SCORE_ID.exec(leg.selectionId);
-      if (!m) throw new Error("unsupported_leg_selection");
-      if (Number(m[1]) !== homeFirstHalf || Number(m[2]) !== awayFirstHalf) return "lost";
-      // "4+" = four or more goals in total at full time.
-      return m[5] ? (homeFullTime + awayFullTime >= 4 ? "won" : "lost") : (Number(m[3]) === homeFullTime && Number(m[4]) === awayFullTime ? "won" : "lost");
+      if (!HTFT_SCORE_ID.test(leg.selectionId)) throw new Error("unsupported_leg_selection");
+      // Nesine: four or more goals in total in a half / at full time is written "4+".
+      const part = (home: number, away: number) => (home + away >= 4 ? "4+" : home + "-" + away);
+      return leg.selectionId === part(homeFirstHalf, awayFirstHalf) + "/" + part(homeFullTime, awayFullTime) ? "won" : "lost";
     }
     case "both-teams-to-score": {
       if (leg.selectionId !== "yes" && leg.selectionId !== "no") throw new Error("unsupported_leg_selection");
