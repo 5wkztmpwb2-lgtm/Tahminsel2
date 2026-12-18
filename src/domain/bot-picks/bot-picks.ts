@@ -72,14 +72,25 @@ export interface PickTable {
   shotsOnTarget: TeamCounts | null;
   offsides: TeamCounts | null;
   tga: string | null;
+  /** 1. Yarı / 2. Yarı karşılıklı gol: "Evet/Hayır" etc. */
+  bothHalvesKg?: string | null;
   /** Nesine prices for the rows whose market exists there; filled in by attachNesineOdds. */
   odds?: Record<string, PickOdds>;
 }
 export interface PickOdds { decimalOdds: number; marketId: string; selectionId: string; line?: number; label: string }
 export interface TeamCounts { home: number; away: number; total: number }
 
+/** Model probabilities behind the table; used server-side to build the risk-mode table. Never sent to the client. */
+export interface ProbabilityBook {
+  dist: Array<{ ht: string; ft: string; p: number }>;
+  cornerMu: number | null;
+  cardMu: number | null;
+  team: { shots: { home: number; away: number } | null; shotsOnTarget: { home: number; away: number } | null; offsides: { home: number; away: number } | null };
+}
+
 export interface BotPicks {
   table: PickTable;
+  book?: ProbabilityBook;
   corners: { safe: BotPick; risky: BotPick; expectedTotal: number } | null;
   cornersReason?: string;
   cards?: LinePicks | null;
@@ -245,12 +256,26 @@ export function singleLine(mu: number, dispersion: number, step = 1): string {
 }
 
 /** First-half corner range (0-4, 5-6, 7+) assuming about 45% of corners come before half-time. */
-export function firstHalfCornerRange(totalExpected: number): string {
+export function firstHalfCornerProbs(totalExpected: number): Record<"0-4" | "5-6" | "7+", number> {
   const pmf = cornerDistribution(Math.max(totalExpected * 0.45, 0.5), 1.2);
   const low = pmf.slice(0, 5).reduce((a, b) => a + b, 0);
   const mid = (pmf[5] ?? 0) + (pmf[6] ?? 0);
-  const high = 1 - low - mid;
+  return { "0-4": low, "5-6": mid, "7+": 1 - low - mid };
+}
+export function firstHalfCornerRange(totalExpected: number): string {
+  const { "0-4": low, "5-6": mid, "7+": high } = firstHalfCornerProbs(totalExpected);
   return low >= mid && low >= high ? "0-4" : mid >= high ? "5-6" : "7+";
+}
+
+const yn = (v: boolean) => (v ? "Evet" : "Hayır");
+/** "Evet/Hayır" etc.: did both teams score in the first half / in the second half. */
+export function bothHalvesKgLabel(ht: string, ft: string): string {
+  const [hh, ha] = parse(ht), [fh, fa] = parse(ft);
+  return yn(hh > 0 && ha > 0) + "/" + yn(fh - hh > 0 && fa - ha > 0);
+}
+
+export function teamMeans(profile: CornerProfile | null | undefined): { home: number; away: number } | null {
+  return profile ? { home: (profile.homeFor + profile.awayAgainst) / 2, away: (profile.awayFor + profile.homeAgainst) / 2 } : null;
 }
 
 const bettorSide = (side: string) => (side === "0" ? "X" : side);
@@ -280,6 +305,16 @@ export function buildPickTable(
     shotsOnTarget: teamCounts(extras?.shotsOnTarget),
     offsides: teamCounts(extras?.offsides),
     tga: main ? main.tga : null,
+    bothHalvesKg: main ? bothHalvesKgLabel(main.ht, main.ft) : null,
+  };
+}
+
+function makeBook(dist: ProbabilityBook["dist"], corners: CornerProfile | null, extras?: { cards?: CornerProfile | null; shots?: CornerProfile | null; shotsOnTarget?: CornerProfile | null; offsides?: CornerProfile | null }): ProbabilityBook {
+  return {
+    dist,
+    cornerMu: corners ? corners.expectedTotal : null,
+    cardMu: extras?.cards ? extras.cards.expectedTotal : null,
+    team: { shots: teamMeans(extras?.shots), shotsOnTarget: teamMeans(extras?.shotsOnTarget), offsides: teamMeans(extras?.offsides) },
   };
 }
 
@@ -314,6 +349,7 @@ export function buildBotPicks(model: GoalModelInput | null | undefined, corners:
       ...(corners ? {} : { cornersReason: "Korner için iki takımın son maçlarının istatistiği alınamadı." }),
       scenarios: [], expectedGoals: { home: 0, away: 0 },
       confidence: { ms: 0, htft: 0, tga: 0, kg: 0, bothHalvesKg: 0 },
+      book: makeBook([], corners, extras),
     };
   }
   const dist = halfFullDistribution(expected.home, expected.away, share);
@@ -349,6 +385,7 @@ export function buildBotPicks(model: GoalModelInput | null | undefined, corners:
   };
   return {
     table: buildPickTable(main, corners, extras),
+    book: makeBook(dist.map(o => ({ ht: o.ht, ft: o.ft, p: o.probability / mass })), corners, extras),
     basis,
     cornersBasis: corners ? "teams" : "prior",
     corners: cornersPick, cards: cardsPick, shots: shotsPick,

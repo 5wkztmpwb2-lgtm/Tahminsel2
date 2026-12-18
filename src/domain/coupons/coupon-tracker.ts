@@ -3,7 +3,7 @@
 // places a bet anywhere. It is deliberately dependency-free so the Expo app and the
 // Node tests can both import it without a bundler-specific module resolution.
 
-export type CouponMarketClass = "both_halves_btts_yes" | "half_time_full_time" | "six_plus_goals" | "match_result" | "both_teams_to_score" | "goal_range" | "correct_score" | "match_result_btts" | "half_time_full_time_score";
+export type CouponMarketClass = "both_halves_btts_yes" | "half_time_full_time" | "six_plus_goals" | "match_result" | "both_teams_to_score" | "goal_range" | "correct_score" | "match_result_btts" | "half_time_full_time_score" | "both_halves_btts_pair";
 
 export const MAX_COUPON_LEGS = 10;
 
@@ -66,6 +66,7 @@ const SCORE_ID = /^(\d{1,2})-(\d{1,2})$/;
  */
 export function classifyCouponMarket(marketId: string, selectionId: string): CouponMarketClass | null {
   if (marketId === "both-halves-btts" && selectionId === "yes-yes") return "both_halves_btts_yes";
+  if (marketId === "both-halves-btts" && BOTH_HALVES_BTTS_IDS.has(selectionId)) return "both_halves_btts_pair";
   if (marketId === "half-time-full-time" && HALF_TIME_FULL_TIME_IDS.has(selectionId)) return "half_time_full_time";
   if (marketId === "total-goals-range" && selectionId === "6-plus") return "six_plus_goals";
   if (marketId === "total-goals-range" && GOAL_RANGE_IDS.has(selectionId)) return "goal_range";
@@ -79,6 +80,7 @@ export function classifyCouponMarket(marketId: string, selectionId: string): Cou
 
 export function couponSelectionLabel(marketId: string, selectionId: string): string {
   if (marketId === "both-halves-btts" && selectionId === "yes-yes") return "Her iki yarıda KG Var";
+  if (marketId === "both-halves-btts" && BOTH_HALVES_BTTS_IDS.has(selectionId)) { const [a, b] = selectionId.split("-") as [string, string]; return "1.Y/2.Y KG " + (a === "yes" ? "Evet" : "Hayır") + "/" + (b === "yes" ? "Evet" : "Hayır"); }
   if (marketId === "half-time-full-time" && HALF_TIME_FULL_TIME_IDS.has(selectionId)) {
     const [halfTime, fullTime] = selectionId.split("-") as [string, string];
     const symbol = (value: string) => (value === "X" ? "0" : value);

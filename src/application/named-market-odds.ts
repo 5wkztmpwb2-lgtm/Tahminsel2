@@ -3,18 +3,18 @@ import type { PickOdds, PickTable, TeamCounts } from "../domain/bot-picks/bot-pi
 
 /** Newer Nesine markets keep their meaning in the outcome text ("Bayern Münih 22+", "2:0"), not in a code dictionary. */
 const MTID_EXACT_SCORE = 777; // "Maç Skoru" (full time), outcome text "2:0"
-const MTID_CARD_POINTS = 301; // "Kart Puanı Alt/Üst": line in SOV, 1=Alt 2=Üst
-const MTID_TEAM_SHOTS = 805; // "Takım Şut"
-const MTID_TEAM_SHOTS_ON_TARGET = 806; // "Takım İsabetli Şut"
-const MTID_TEAM_OFFSIDES = 808; // "Takım Ofsayt"
+export const MTID_CARD_POINTS = 301; // "Kart Puanı Alt/Üst": line in SOV, 1=Alt 2=Üst
+export const MTID_TEAM_SHOTS = 805; // "Takım Şut"
+export const MTID_TEAM_SHOTS_ON_TARGET = 806; // "Takım İsabetli Şut"
+export const MTID_TEAM_OFFSIDES = 808; // "Takım Ofsayt"
 // Older markets whose outcomes carry only a code. Order verified against the Nesine app (Bayern - Werder, 2026-12-18).
-const MTID_MS_AND_BTTS = 414; // "Maç Sonucu ve Karşılıklı Gol": 1=MS1&Var 2=MS1&Yok 3=MSX&Var 4=MSX&Yok 5=MS2&Var 6=MS2&Yok
-const MTID_FIRST_HALF_CORNER_RANGE = 340; // "1. Yarı Korner Aralığı": 1=0-4 2=5-6 3=7+
+export const MTID_MS_AND_BTTS = 414; // "Maç Sonucu ve Karşılıklı Gol": 1=MS1&Var 2=MS1&Yok 3=MSX&Var 4=MSX&Yok 5=MS2&Var 6=MS2&Yok
+export const MTID_FIRST_HALF_CORNER_RANGE = 340; // "1. Yarı Korner Aralığı": 1=0-4 2=5-6 3=7+
 // "İlk Yarı / Maç Skoru": 46 outcomes. The order is Nesine's own definition (outcome table of the Nesine web app, 2026-12-18):
 // groups by half-time score 0-0, 1-0, 0-1, 2-0, 1-1, 0-2, 3-0, 2-1, 1-2, 0-3; inside a group the full-time scores that are
 // not below the half-time score and have at most 3 goals in total (lexicographic), then "4+"; outcome 46 is "4+ / 4+".
 // Nesine settles it with: a half (or full time) with 4 or more goals in total is written "4+", otherwise "H:A".
-const MTID_HTFT_SCORE = 571;
+export const MTID_HTFT_SCORE = 571;
 const HTFT_GROUPS = ["0-0", "1-0", "0-1", "2-0", "1-1", "0-2", "3-0", "2-1", "1-2", "0-3"] as const;
 function htftScoreLabels(): string[] {
   const labels: string[] = [];
@@ -41,14 +41,17 @@ export function htftScoreCode(pick: string): { code: number; selection: string }
   const index = selection ? HTFT_SCORE_LABELS.indexOf(selection) : -1;
   return selection && index >= 0 ? { code: index + 1, selection } : null;
 }
-const MS_BTTS_CODE: Record<string, number> = { "1 ve Var": 1, "1 ve Yok": 2, "X ve Var": 3, "X ve Yok": 4, "2 ve Var": 5, "2 ve Yok": 6 };
-const FIRST_HALF_CORNER_CODE: Record<string, number> = { "0-4": 1, "5-6": 2, "7+": 3 };
+export const MTID_BOTH_HALVES_KG = 801; // "1. Yarı / 2. Yarı Karşılıklı Gol" (Nesine web app table): 3 Evet/Evet, 2 Evet/Hayır, 4 Hayır/Evet, 1 Hayır/Hayır
+export const BOTH_HALVES_KG_CODE: Record<string, number> = { "Evet/Evet": 3, "Evet/Hayır": 2, "Hayır/Evet": 4, "Hayır/Hayır": 1 };
+export const BOTH_HALVES_KG_ID: Record<string, string> = { "Evet/Evet": "yes-yes", "Evet/Hayır": "yes-no", "Hayır/Evet": "no-yes", "Hayır/Hayır": "no-no" };
+export const MS_BTTS_CODE: Record<string, number> = { "1 ve Var": 1, "1 ve Yok": 2, "X ve Var": 3, "X ve Yok": 4, "2 ve Var": 5, "2 ve Yok": 6 };
+export const FIRST_HALF_CORNER_CODE: Record<string, number> = { "0-4": 1, "5-6": 2, "7+": 3 };
 
 interface Line { line: number; odds: number }
 interface TeamLines { home: Line[]; away: Line[]; total: Line[] }
 
 const fold = (text: string) => text.toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").trim();
-const marketsOf = (raw: readonly NesineRawMarketSnapshot[], mtid: number) =>
+export const marketsOf = (raw: readonly NesineRawMarketSnapshot[], mtid: number) =>
   raw.filter(m => Number(m.marketTypeId) === mtid);
 
 export function parseTeamLines(raw: readonly NesineRawMarketSnapshot[], mtid: number, homeTeam: string, awayTeam: string): TeamLines | null {
@@ -83,7 +86,7 @@ export function parseScoreOdds(raw: readonly NesineRawMarketSnapshot[]): Map<str
   return scores;
 }
 
-const priceByCode = (raw: readonly NesineRawMarketSnapshot[], mtid: number, code: number): number | undefined => {
+export const priceByCode = (raw: readonly NesineRawMarketSnapshot[], mtid: number, code: number): number | undefined => {
   for (const market of marketsOf(raw, mtid)) {
     const hit = market.outcomes.find(o => Number(o.selectionCode) === code && o.available && o.decimalOdds);
     if (hit?.decimalOdds) return hit.decimalOdds;
@@ -129,6 +132,11 @@ export function attachNamedOdds(table: PickTable, raw: readonly NesineRawMarketS
   if (table.firstHalfCorners && FIRST_HALF_CORNER_CODE[table.firstHalfCorners] !== undefined) {
     const price = priceByCode(raw, MTID_FIRST_HALF_CORNER_RANGE, FIRST_HALF_CORNER_CODE[table.firstHalfCorners]!);
     if (price) odds.firstHalfCorners = { decimalOdds: price, marketId: "first-half-corner-range", selectionId: table.firstHalfCorners, label: "1. yarı korner " + table.firstHalfCorners };
+  }
+
+  if (table.bothHalvesKg && BOTH_HALVES_KG_CODE[table.bothHalvesKg] !== undefined) {
+    const price = priceByCode(raw, MTID_BOTH_HALVES_KG, BOTH_HALVES_KG_CODE[table.bothHalvesKg]!);
+    if (price) odds.bothHalvesKg = { decimalOdds: price, marketId: "both-halves-btts", selectionId: BOTH_HALVES_KG_ID[table.bothHalvesKg]!, label: "1.Y/2.Y KG " + table.bothHalvesKg };
   }
 
   const team = (prefix: string, marketId: string, mtid: number, counts: TeamCounts | null) => {

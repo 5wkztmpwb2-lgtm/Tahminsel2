@@ -35,7 +35,7 @@ describe("coupon market allowlist", () => {
     expect(classifyCouponMarket("both-halves-btts", "yes-yes")).toBe("both_halves_btts_yes");
     expect(classifyCouponMarket("half-time-full-time", "X-2")).toBe("half_time_full_time");
     expect(classifyCouponMarket("total-goals-range", "6-plus")).toBe("six_plus_goals");
-    expect(classifyCouponMarket("both-halves-btts", "no-no")).toBeNull();
+    expect(classifyCouponMarket("both-halves-btts", "no-no")).toBe("both_halves_btts_pair");
     expect(classifyCouponMarket("total-goals-range", "2-3")).toBe("goal_range");
     expect(classifyCouponMarket("match-result", "X")).toBe("match_result");
     expect(classifyCouponMarket("both-teams-to-score", "yes")).toBe("both_teams_to_score");

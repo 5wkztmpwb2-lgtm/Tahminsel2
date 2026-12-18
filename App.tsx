@@ -34,9 +34,10 @@ type MainTab = "status" | "predictions" | "coupons" | "archive";
 type BotPick = { market: string; label: string; probability: number; risk?: "guvenli" | "riskli"; note?: string };
 type Scenario = { ht: string; ft: string; probability: number; ms: "1" | "0" | "2"; htft: string; total: number; tga: string; tgaId: string; kg: boolean; bothHalvesKg: boolean };
 type TeamCounts = { home: number; away: number; total: number };
-type PickTable = { ms: string | null; msKg: string | null; htft: string | null; score: string | null; htftScore: string | null; corners: string | null; firstHalfCorners: string | null; cards: string | null; shots: TeamCounts | null; shotsOnTarget: TeamCounts | null; offsides: TeamCounts | null; tga?: string | null; odds?: Record<string, { decimalOdds: number; marketId: string; selectionId: string; line?: number; label: string }> };
+type PickTable = { ms: string | null; msKg: string | null; htft: string | null; score: string | null; htftScore: string | null; corners: string | null; firstHalfCorners: string | null; cards: string | null; shots: TeamCounts | null; shotsOnTarget: TeamCounts | null; offsides: TeamCounts | null; tga?: string | null; bothHalvesKg?: string | null; odds?: Record<string, { decimalOdds: number; marketId: string; selectionId: string; line?: number; label: string }> };
 type BotPicks = {
   table?: PickTable;
+  riskTable?: PickTable;
   historyCounts?: { home: number; away: number };
   cornerDiagnostics?: string;
   basis?: "model" | "blend" | "odds" | "prior"; cornersBasis?: "teams" | "prior";
@@ -183,6 +184,7 @@ export default function App() {
   const [selected, setSelected] = useState<Fixture | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
   const [analysing, setAnalysing] = useState(false);
+  const [riskMode, setRiskMode] = useState(false);
   const [activeTab, setActiveTab] = useState<MainTab>("predictions");
   const [coupons, setCoupons] = useState<SavedCoupon[]>([]);
   const [results, setResults] = useState<MatchResults>({});
@@ -470,7 +472,7 @@ export default function App() {
           <View style={styles.insight}><Text style={styles.insightTitle}>ⓘ  Tahminsel'in Maç Yorumu</Text><Text style={styles.muted}>{analysis.context.reason}</Text></View>
           {(() => {
             const picks = analysis.botPicks;
-            const t = picks?.table;
+            const t = riskMode && picks?.riskTable ? picks.riskTable : picks?.table;
             const home = selected?.homeTeam ?? "Ev", away = selected?.awayTeam ?? "Deplasman";
             const counts = (c: TeamCounts | null | undefined) => (c ? home + ": " + c.home + "   " + away + ": " + c.away + "   Toplam: " + c.total : null);
             const rows: Array<[string, string | null | undefined, string, string | null]> = t ? [
@@ -479,6 +481,7 @@ export default function App() {
               ["İy/Ms", t.htft, "", "htft"],
               ["Skor", t.score, "", "score"],
               ["İy/Ms Skor", t.htftScore, "", "htftScore"],
+              ["1.Y / 2.Y KG", t.bothHalvesKg, "", "bothHalvesKg"],
               ["TGA (gol aralığı)", t.tga, "", "tga"],
               ["Korner", t.corners, "Korner verisi alınamadı", "corners"],
               ["İlk yarı korner", t.firstHalfCorners, "Korner verisi alınamadı", "firstHalfCorners"],
@@ -510,6 +513,11 @@ export default function App() {
             return (
               <View style={styles.botPicksCard}>
                 <Text style={styles.botPicksTitle}>★ Botun Seçimleri</Text>
+                <View style={{flexDirection:"row",gap:8}}>
+                  <Pressable onPress={() => setRiskMode(false)} style={[styles.cartButton,{opacity:riskMode?0.5:1}]}><Text style={styles.cartButtonText}>GÜVENLİ</Text></Pressable>
+                  <Pressable onPress={() => setRiskMode(true)} style={[styles.cartButton,{opacity:riskMode?1:0.5}]}><Text style={styles.cartButtonText}>RİSKLİ</Text></Pressable>
+                </View>
+                {riskMode ? <Text style={styles.small}>Riskli mod: her satırda olasılık × Nesine oranı en yüksek seçenek seçilir; çok düşük olasılıklı seçenekler elenir.</Text> : null}
                 <Text style={styles.botPickMarket}>{home.toUpperCase()} - {away.toUpperCase()}</Text>
                 {picks?.basis === "blend" ? <Text style={styles.small}>Gol beklentisi: takım geçmişi + Nesine oranları birlikte.</Text> : null}
                 {picks?.basis === "odds" ? <Text style={styles.small}>Takım geçmişi bulunamadı; gol beklentisi Nesine oranlarından çıkarıldı.</Text> : null}
