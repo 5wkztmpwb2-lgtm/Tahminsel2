@@ -41,7 +41,7 @@ describe("API-Football statistics source", () => {
     expect(r.profile?.homeFor).toBe(7);
     expect(r.profile?.homeAgainst).toBe(3);
     expect(r.cards?.homeFor).toBe(2);
-    expect(r.cards?.homeAgainst).toBe(2);
+    expect(r.cards?.homeAgainst).toBe(3); // card points: 1 yellow + 1 red x 2
     expect(r.shots?.homeFor).toBe(15);
     expect(r.diagnostics).toContain("kalan_istek=80");
     expect(calls.some(c => c.includes("search=ajax"))).toBe(true);

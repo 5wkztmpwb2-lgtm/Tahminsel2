@@ -3,6 +3,7 @@ import type { PickOdds, PickTable, TeamCounts } from "../domain/bot-picks/bot-pi
 
 /** Newer Nesine markets keep their meaning in the outcome text ("Bayern Münih 22+", "2:0"), not in a code dictionary. */
 const MTID_EXACT_SCORE = 777; // "Maç Skoru" (full time), outcome text "2:0"
+const MTID_CARD_POINTS = 301; // "Kart Puanı Alt/Üst": line in SOV, 1=Alt 2=Üst
 const MTID_TEAM_SHOTS = 805; // "Takım Şut"
 const MTID_TEAM_SHOTS_ON_TARGET = 806; // "Takım İsabetli Şut"
 const MTID_TEAM_OFFSIDES = 808; // "Takım Ofsayt"
@@ -85,6 +86,19 @@ export function attachNamedOdds(table: PickTable, raw: readonly NesineRawMarketS
     const [side, btts] = table.msKg.split(" ve ") as [string, string];
     if (price) odds.msKg = { decimalOdds: price, marketId: "match-result-and-btts", selectionId: side + "-" + (btts === "Var" ? "yes" : "no"), label: "MS " + side + " & KG " + btts };
   }
+  let cards = table.cards;
+  const cardPick = table.cards ? /^Toplam (\d+(?:\.\d)?) (Üst|Alt)$/.exec(table.cards) : null;
+  if (cardPick) {
+    const wanted = Number(cardPick[1]);
+    const offered = marketsOf(raw, MTID_CARD_POINTS).flatMap(m => (Number.isFinite(Number(m.sourceOverUnderValue)) ? [{ line: Number(m.sourceOverUnderValue), market: m }] : []));
+    const best = offered.reduce<typeof offered[number] | undefined>((b, o) => (!b || Math.abs(o.line - wanted) < Math.abs(b.line - wanted) ? o : b), undefined);
+    const over = cardPick[2] === "Üst";
+    const hit = best?.market.outcomes.find(o => Number(o.selectionCode) === (over ? 2 : 1) && o.available && o.decimalOdds);
+    if (best && hit?.decimalOdds) {
+      cards = "Toplam " + best.line.toFixed(1) + " " + cardPick[2];
+      odds.cards = { decimalOdds: hit.decimalOdds, marketId: "card-points-over-under", selectionId: over ? "over" : "under", label: "Kart puanı " + best.line.toFixed(1) + " " + cardPick[2], line: best.line };
+    }
+  }
   if (table.htftScore && HTFT_SCORE_CODE[table.htftScore] !== undefined) {
     const price = priceByCode(raw, MTID_HTFT_SCORE, HTFT_SCORE_CODE[table.htftScore]!);
     if (price) odds.htftScore = { decimalOdds: price, marketId: "half-time-full-time-score", selectionId: table.htftScore, label: "İY/MS skor " + table.htftScore };
@@ -109,5 +123,5 @@ export function attachNamedOdds(table: PickTable, raw: readonly NesineRawMarketS
   team("shots", "team-shots", MTID_TEAM_SHOTS, table.shots);
   team("sot", "team-shots-on-target", MTID_TEAM_SHOTS_ON_TARGET, table.shotsOnTarget);
   team("off", "team-offsides", MTID_TEAM_OFFSIDES, table.offsides);
-  return { ...table, odds };
+  return { ...table, cards, odds };
 }

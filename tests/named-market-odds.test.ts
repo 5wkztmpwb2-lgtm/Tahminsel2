@@ -13,6 +13,9 @@ const raw: NesineRawMarketSnapshot[] = [
   { marketTypeId: 779, outcomes: [out("0:0", 30), out("2:0", 5.5), out("diğer", 9)] }, // "1. Yarı Skoru": never used for the full-time score
   { marketTypeId: 414, outcomes: [1.9, 2.68, 6.11, 34.5, 9.13, 19.8].map((o, i) => ({ selectionCode: i + 1, decimalOdds: o, available: true })) },
   { marketTypeId: 571, outcomes: [30, 51, 86, 86, 24, 38.5, 86, 30, 51, 51, 23.15, 24.85, 38.5, 86, 17.15, 25.5].map((o, i) => ({ selectionCode: i + 1, decimalOdds: o, available: true })) },
+  { marketTypeId: 301, sourceOverUnderValue: 2.5, outcomes: [{ selectionCode: 1, decimalOdds: 2.2, available: true }, { selectionCode: 2, decimalOdds: 1.29, available: true }] },
+  { marketTypeId: 301, sourceOverUnderValue: 3.5, outcomes: [{ selectionCode: 1, decimalOdds: 1.43, available: true }, { selectionCode: 2, decimalOdds: 1.86, available: true }] },
+  { marketTypeId: 301, sourceOverUnderValue: 4.5, outcomes: [{ selectionCode: 1, decimalOdds: 1.11, available: true }, { selectionCode: 2, decimalOdds: 3.03, available: true }] },
   { marketTypeId: 340, outcomes: [1.85, 2.68, 2.8].map((o, i) => ({ selectionCode: i + 1, decimalOdds: o, available: true })) },
   { marketTypeId: 808, outcomes: [out("Bayern Münih 3+", 1.6), out("Bayern Münih 4+", 2.78), out("Werder Bremen 3+", 1.8), out("Werder Bremen 4+", 3.34), out("Toplam 5+", 1.37), out("Toplam 6+", 1.92), out("Toplam 7+", 2.95)] },
 ];
@@ -57,6 +60,14 @@ describe("named Nesine markets", () => {
     const played = (hh: number, ha: number, h: number, a: number) => ({ kind: "played" as const, homeFullTime: h, awayFullTime: a, homeFirstHalf: hh, awayFirstHalf: ha, source: "manual" as const, enteredAt: "2026-12-18T22:00:00Z" });
     expect(evaluateLeg(leg, played(1, 0, 2, 0))).toBe("won");
     expect(evaluateLeg(leg, played(0, 0, 2, 0))).toBe("lost");
+  });
+  it("snaps the card-points pick to an offered Nesine line", () => {
+    const over = attachNamedOdds(table({ cards: "Toplam 5.5 Üst" }), raw, "A", "B");
+    expect(over.cards).toBe("Toplam 4.5 Üst");
+    expect(over.odds?.cards).toMatchObject({ marketId: "card-points-over-under", selectionId: "over", decimalOdds: 3.03, line: 4.5 });
+    const under = attachNamedOdds(table({ cards: "Toplam 3.5 Alt" }), raw, "A", "B");
+    expect(under.odds?.cards).toMatchObject({ selectionId: "under", decimalOdds: 1.43 });
+    expect(attachNamedOdds(table({ cards: "Toplam 3.5 Alt" }), [], "A", "B").cards).toBe("Toplam 3.5 Alt");
   });
   it("settles Ms+Kg coupon legs", () => {
     expect(classifyCouponMarket("match-result-and-btts", "1-yes")).toBe("match_result_btts");

@@ -476,7 +476,7 @@ export default function App() {
               ["TGA (gol aralığı)", t.tga, "", "tga"],
               ["Korner", t.corners, "Korner verisi alınamadı", "corners"],
               ["İlk yarı korner", t.firstHalfCorners, "Korner verisi alınamadı", "firstHalfCorners"],
-              ["Kart", t.cards, "Kart verisi alınamadı", null],
+              ["Kart puanı (sarı 1, kırmızı 2)", t.cards, "Kart verisi alınamadı", "cards"],
               ["Şut", counts(t.shots), "Şut verisi alınamadı", "shots*"],
               ["İsabetli şut", counts(t.shotsOnTarget), "İsabetli şut verisi alınamadı", "sot*"],
               ["Ofsayt", counts(t.offsides), "Ofsayt verisi bu kaynakta yok", "off*"],
@@ -511,7 +511,7 @@ export default function App() {
                 {t && picks?.basis !== "prior" ? rows.map(renderRow) : null}
                 {t && picks?.basis === "prior" ? <>
                   <Text style={styles.muted}>Gol marketleri için yeterli veri yok (takım geçmişi ve Nesine oranı bulunamadı). Uydurma skor üretmiyorum.</Text>
-                  {rows.filter(r => ["Korner", "İlk yarı korner", "Kart", "Şut", "İsabetli şut", "Ofsayt"].includes(r[0])).map(renderRow)}
+                  {rows.filter(r => ["Korner", "İlk yarı korner", "Kart puanı (sarı 1, kırmızı 2)", "Şut", "İsabetli şut", "Ofsayt"].includes(r[0])).map(renderRow)}
                 </> : null}
                 {!t ? <Text style={styles.muted}>Seçimler üretilemedi.</Text> : null}
                 {picks && !t?.corners ? <Text style={styles.small}>{picks.cornersReason} [{picks.cornerDiagnostics}]</Text> : null}
