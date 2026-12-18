@@ -3,7 +3,7 @@
 // places a bet anywhere. It is deliberately dependency-free so the Expo app and the
 // Node tests can both import it without a bundler-specific module resolution.
 
-export type CouponMarketClass = "both_halves_btts_yes" | "half_time_full_time" | "six_plus_goals" | "match_result" | "both_teams_to_score" | "goal_range" | "correct_score" | "match_result_btts";
+export type CouponMarketClass = "both_halves_btts_yes" | "half_time_full_time" | "six_plus_goals" | "match_result" | "both_teams_to_score" | "goal_range" | "correct_score" | "match_result_btts" | "half_time_full_time_score";
 
 export const MAX_COUPON_LEGS = 10;
 
@@ -57,6 +57,7 @@ const BOTH_HALVES_BTTS_IDS = new Set(["yes-yes", "yes-no", "no-no", "no-yes"]);
 const GOAL_RANGE_IDS = new Set(["0-1", "2-3", "4-5", "6-plus"]);
 const MATCH_RESULT_IDS = new Set(["1", "X", "2"]);
 const MS_BTTS_ID = /^(1|X|2)-(yes|no)$/;
+const HTFT_SCORE_ID = /^(\d{1,2})-(\d{1,2})\/(\d{1,2})-(\d{1,2})$/;
 const SCORE_ID = /^(\d{1,2})-(\d{1,2})$/;
 
 /**
@@ -72,6 +73,7 @@ export function classifyCouponMarket(marketId: string, selectionId: string): Cou
   if (marketId === "both-teams-to-score" && (selectionId === "yes" || selectionId === "no")) return "both_teams_to_score";
   if (marketId === "correct-score" && SCORE_ID.test(selectionId)) return "correct_score";
   if (marketId === "match-result-and-btts" && MS_BTTS_ID.test(selectionId)) return "match_result_btts";
+  if (marketId === "half-time-full-time-score" && HTFT_SCORE_ID.test(selectionId)) return "half_time_full_time_score";
   return null;
 }
 
@@ -88,6 +90,7 @@ export function couponSelectionLabel(marketId: string, selectionId: string): str
   if (marketId === "both-teams-to-score" && (selectionId === "yes" || selectionId === "no")) return selectionId === "yes" ? "KG Var" : "KG Yok";
   if (marketId === "correct-score" && SCORE_ID.test(selectionId)) return "Skor " + selectionId;
   if (marketId === "match-result-and-btts" && MS_BTTS_ID.test(selectionId)) { const [a, b] = selectionId.split("-") as [string, string]; return "MS " + a + " & KG " + (b === "yes" ? "Var" : "Yok"); }
+  if (marketId === "half-time-full-time-score" && HTFT_SCORE_ID.test(selectionId)) return "İY/MS skor " + selectionId;
   return marketId + " / " + selectionId;
 }
 
@@ -148,6 +151,11 @@ export function evaluateLeg(leg: CouponLeg, result: MatchResult | undefined): Le
       if (!m) throw new Error("unsupported_leg_selection");
       const both = homeFullTime > 0 && awayFullTime > 0;
       return m[1] === side(homeFullTime, awayFullTime) && m[2] === (both ? "yes" : "no") ? "won" : "lost";
+    }
+    case "half-time-full-time-score": {
+      const m = HTFT_SCORE_ID.exec(leg.selectionId);
+      if (!m) throw new Error("unsupported_leg_selection");
+      return Number(m[1]) === homeFirstHalf && Number(m[2]) === awayFirstHalf && Number(m[3]) === homeFullTime && Number(m[4]) === awayFullTime ? "won" : "lost";
     }
     case "both-teams-to-score": {
       if (leg.selectionId !== "yes" && leg.selectionId !== "no") throw new Error("unsupported_leg_selection");

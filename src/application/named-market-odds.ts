@@ -9,6 +9,15 @@ const MTID_TEAM_OFFSIDES = 808; // "Takım Ofsayt"
 // Older markets whose outcomes carry only a code. Order verified against the Nesine app (Bayern - Werder, 2026-12-18).
 const MTID_MS_AND_BTTS = 414; // "Maç Sonucu ve Karşılıklı Gol": 1=MS1&Var 2=MS1&Yok 3=MSX&Var 4=MSX&Yok 5=MS2&Var 6=MS2&Yok
 const MTID_FIRST_HALF_CORNER_RANGE = 340; // "1. Yarı Korner Aralığı": 1=0-4 2=5-6 3=7+
+// "İlk Yarı / Maç Skoru" (46 outcomes, codes only). The code order equals the order the Nesine app shows, grouped by half-time
+// score. Only the exact-score entries of the first three groups are bound (checked against the app, Bayern - Werder, 2026-12-18);
+// the "4+" entries and the later groups stay unmapped on purpose.
+const MTID_HTFT_SCORE = 571;
+const HTFT_SCORE_CODE: Record<string, number> = {
+  "0-0/0-0": 1, "0-0/0-1": 2, "0-0/0-2": 3, "0-0/0-3": 4, "0-0/1-0": 5, "0-0/1-1": 6, "0-0/1-2": 7, "0-0/2-0": 8, "0-0/2-1": 9, "0-0/3-0": 10,
+  "1-0/1-0": 12, "1-0/1-1": 13, "1-0/1-2": 14, "1-0/2-0": 15, "1-0/2-1": 16, "1-0/3-0": 17,
+  "0-1/0-1": 19, "0-1/0-2": 20, "0-1/0-3": 21, "0-1/1-1": 22, "0-1/1-2": 23, "0-1/2-1": 24,
+};
 const MS_BTTS_CODE: Record<string, number> = { "1 ve Var": 1, "1 ve Yok": 2, "X ve Var": 3, "X ve Yok": 4, "2 ve Var": 5, "2 ve Yok": 6 };
 const FIRST_HALF_CORNER_CODE: Record<string, number> = { "0-4": 1, "5-6": 2, "7+": 3 };
 
@@ -75,6 +84,10 @@ export function attachNamedOdds(table: PickTable, raw: readonly NesineRawMarketS
     const price = priceByCode(raw, MTID_MS_AND_BTTS, MS_BTTS_CODE[table.msKg]!);
     const [side, btts] = table.msKg.split(" ve ") as [string, string];
     if (price) odds.msKg = { decimalOdds: price, marketId: "match-result-and-btts", selectionId: side + "-" + (btts === "Var" ? "yes" : "no"), label: "MS " + side + " & KG " + btts };
+  }
+  if (table.htftScore && HTFT_SCORE_CODE[table.htftScore] !== undefined) {
+    const price = priceByCode(raw, MTID_HTFT_SCORE, HTFT_SCORE_CODE[table.htftScore]!);
+    if (price) odds.htftScore = { decimalOdds: price, marketId: "half-time-full-time-score", selectionId: table.htftScore, label: "İY/MS skor " + table.htftScore };
   }
   if (table.firstHalfCorners && FIRST_HALF_CORNER_CODE[table.firstHalfCorners] !== undefined) {
     const price = priceByCode(raw, MTID_FIRST_HALF_CORNER_RANGE, FIRST_HALF_CORNER_CODE[table.firstHalfCorners]!);

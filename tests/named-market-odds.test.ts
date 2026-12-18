@@ -12,6 +12,7 @@ const raw: NesineRawMarketSnapshot[] = [
   { marketTypeId: 777, outcomes: [out("1:0", 12.8), out("2:0", 9.05), out("2:1", 7.9)] },
   { marketTypeId: 779, outcomes: [out("0:0", 30), out("2:0", 5.5), out("diğer", 9)] }, // "1. Yarı Skoru": never used for the full-time score
   { marketTypeId: 414, outcomes: [1.9, 2.68, 6.11, 34.5, 9.13, 19.8].map((o, i) => ({ selectionCode: i + 1, decimalOdds: o, available: true })) },
+  { marketTypeId: 571, outcomes: [30, 51, 86, 86, 24, 38.5, 86, 30, 51, 51, 23.15, 24.85, 38.5, 86, 17.15, 25.5].map((o, i) => ({ selectionCode: i + 1, decimalOdds: o, available: true })) },
   { marketTypeId: 340, outcomes: [1.85, 2.68, 2.8].map((o, i) => ({ selectionCode: i + 1, decimalOdds: o, available: true })) },
   { marketTypeId: 808, outcomes: [out("Bayern Münih 3+", 1.6), out("Bayern Münih 4+", 2.78), out("Werder Bremen 3+", 1.8), out("Werder Bremen 4+", 3.34), out("Toplam 5+", 1.37), out("Toplam 6+", 1.92), out("Toplam 7+", 2.95)] },
 ];
@@ -46,6 +47,16 @@ describe("named Nesine markets", () => {
     expect(result.odds?.offAway).toMatchObject({ label: "Werder Bremen 3+", decimalOdds: 1.8 });
     expect(result.odds?.offTotal).toMatchObject({ label: "Toplam 6+", decimalOdds: 1.92 });
     expect(attachNamedOdds(table({ msKg: "X ve Yok" }), raw, "A", "B").odds?.msKg).toMatchObject({ selectionId: "X-no", decimalOdds: 34.5 });
+  });
+  it("prices İY/MS skor by the verified code order and settles it", () => {
+    expect(attachNamedOdds(table({ htftScore: "1-0/2-0" }), raw, "A", "B").odds?.htftScore).toMatchObject({ marketId: "half-time-full-time-score", selectionId: "1-0/2-0", decimalOdds: 17.15 });
+    expect(attachNamedOdds(table({ htftScore: "0-0/0-0" }), raw, "A", "B").odds?.htftScore?.decimalOdds).toBe(30);
+    expect(attachNamedOdds(table({ htftScore: "2-2/3-3" }), raw, "A", "B").odds?.htftScore).toBeUndefined();
+    expect(classifyCouponMarket("half-time-full-time-score", "1-0/2-0")).toBe("half_time_full_time_score");
+    const leg = { fixtureId: "1", homeTeam: "A", awayTeam: "B", competition: "L", kickoff: "2026-12-18T19:30:00Z", marketId: "half-time-full-time-score", selectionId: "1-0/2-0", selectionLabel: "x", decimalOdds: 17, marketClass: "half_time_full_time_score" as const };
+    const played = (hh: number, ha: number, h: number, a: number) => ({ kind: "played" as const, homeFullTime: h, awayFullTime: a, homeFirstHalf: hh, awayFirstHalf: ha, source: "manual" as const, enteredAt: "2026-12-18T22:00:00Z" });
+    expect(evaluateLeg(leg, played(1, 0, 2, 0))).toBe("won");
+    expect(evaluateLeg(leg, played(0, 0, 2, 0))).toBe("lost");
   });
   it("settles Ms+Kg coupon legs", () => {
     expect(classifyCouponMarket("match-result-and-btts", "1-yes")).toBe("match_result_btts");

@@ -472,7 +472,7 @@ export default function App() {
               ["Ms + Kg", t.msKg, "", "msKg"],
               ["İy/Ms", t.htft, "", "htft"],
               ["Skor", t.score, "", "score"],
-              ["İy/Ms Skor", t.htftScore, "", null],
+              ["İy/Ms Skor", t.htftScore, "", "htftScore"],
               ["TGA (gol aralığı)", t.tga, "", "tga"],
               ["Korner", t.corners, "Korner verisi alınamadı", "corners"],
               ["İlk yarı korner", t.firstHalfCorners, "Korner verisi alınamadı", "firstHalfCorners"],
