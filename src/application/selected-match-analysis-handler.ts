@@ -47,6 +47,7 @@ function json(body: unknown, status: number): Response {
 export function createSelectedMatchAnalysisHandler(
   dependencies: SelectedMatchAnalysisHandlerDependencies,
 ): (request: Request) => Promise<Response> {
+  const recent = new Map<string, { at: number; body: unknown }>();
   return async (request: Request): Promise<Response> => {
     if (request.method !== "POST") {
       return json({ error: "method_not_allowed" }, 405);
@@ -69,6 +70,9 @@ export function createSelectedMatchAnalysisHandler(
       return json({ error: "invalid_nesine_fixture" }, 400);
     }
 
+    const cacheKey = JSON.stringify(fixture);
+    const cached = recent.get(cacheKey);
+    if (cached && Date.now() - cached.at < 5 * 60_000) return json(cached.body, 200);
     try {
       const startedAt = Date.now();
       const withDeadline = <T,>(work: Promise<T>, ms: number, fallback: T): Promise<T> => new Promise<T>(resolve => {
@@ -80,10 +84,10 @@ export function createSelectedMatchAnalysisHandler(
       // each with its own deadline, so one slow source can never hold the whole analysis (Render cuts requests after ~100 s).
       let statsMs = 0;
       const statsPromise: Promise<CornerResult> = dependencies.loadCornerProfile
-        ? withDeadline(dependencies.loadCornerProfile(fixture, []).then(value => { statsMs = Date.now() - startedAt; return value; }), 40_000, { profile: null, diagnostics: "zaman_asimi" })
+        ? withDeadline(dependencies.loadCornerProfile(fixture, []).then(value => { statsMs = Date.now() - startedAt; return value; }), 25_000, { profile: null, diagnostics: "zaman_asimi" })
         : Promise.resolve({ profile: null, diagnostics: "yuklenmedi" });
       let historyMs = 0;
-      const historicalMatches = await withDeadline(dependencies.loadHistoricalMatches(fixture).then(value => { historyMs = Date.now() - startedAt; return value; }), 40_000, [] as HistoricalTeamMatch[]);
+      const historicalMatches = await withDeadline(dependencies.loadHistoricalMatches(fixture).then(value => { historyMs = Date.now() - startedAt; return value; }), 20_000, [] as HistoricalTeamMatch[]);
       const source = dependencies.createSource();
       const result = await runAnalysisForClickedNesineMatch(
         fixture,
@@ -114,7 +118,9 @@ export function createSelectedMatchAnalysisHandler(
           home: historicalMatches.filter(m => m.homeTeam === fixture.homeTeam || m.awayTeam === fixture.homeTeam).length,
           away: historicalMatches.filter(m => m.homeTeam === fixture.awayTeam || m.awayTeam === fixture.awayTeam).length,
         } };
-      return json({ ...result, botPicks }, 200);
+      const body = { ...result, botPicks };
+      if (historicalMatches.length > 0 || cornerResult.profile) { recent.set(cacheKey, { at: Date.now(), body }); if (recent.size > 30) recent.delete(recent.keys().next().value as string); }
+      return json(body, 200);
     } catch {
       // Keep provider internals, cookies, and upstream response bodies private.
       return json({ error: "selected_match_analysis_unavailable" }, 502);
