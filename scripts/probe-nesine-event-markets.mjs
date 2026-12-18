@@ -1,7 +1,9 @@
 const H = { accept: "application/json", referer: "https://www.nesine.com/iddaa", "user-agent": "Mozilla/5.0 (compatible; Tahminsel/1.0)" };
-const j = await (await fetch("https://cdnbulten.nesine.com/api/bulten/getprebultenfull", { headers: H })).json();
-const ev = j.sg.EA.filter(e => e.GT === 1);
-const e = ev.find(x => /bayern/i.test(x.HN + " " + x.AN)) ?? ev[0];
-console.log("EVENT", e.HN, "-", e.AN, "markets", e.MA.length);
-for (const m of e.MA) if (m.OCA.length >= 10 || [301, 571, 414, 588, 340, 338].includes(m.MTID))
-  console.log("BIG", "MTID=" + m.MTID, "MST=" + m.MST, "SOV=" + m.SOV, "n=" + m.OCA.length, m.OCA.map(o => (o.N + (o.ON ? ":" + o.ON : "") + "=" + o.O)).join(" ").slice(0, 900));
+const d = await (await fetch("https://bulten.nesine.com/api/bulten/GetOutcomeGroupFilters?sportId=1", { headers: H })).json();
+const groups = [];
+const walk = n => { if (Array.isArray(n)) n.forEach(walk); else if (n && typeof n === "object") { if (Array.isArray(n.outcomeMasks) && n.key !== undefined) groups.push(n); Object.values(n).forEach(walk); } };
+walk(d);
+console.log("GROUPS", groups.length, "KEYS", [...new Set(groups.map(g => g.key))].sort((a, b) => a - b).join(","));
+for (const g of groups) if ([571, 414, 340, 338, 777, 779, 588, 805, 806, 808].includes(Number(g.key)))
+  console.log("G", g.key, JSON.stringify(g.title), "masks", g.outcomeMasks.length, g.outcomeMasks.slice(0, 50).map(m => m.outcomeID + ":" + m.title).join(" | ").slice(0, 900));
+console.log("TITLES_WITH_SKOR", groups.filter(g => /skor/i.test(g.title)).map(g => g.key + ":" + g.title).join(" || "));
