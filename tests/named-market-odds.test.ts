@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attachNamedOdds, parseScoreOdds, parseTeamLines } from "../src/application/named-market-odds.js";
+import { attachNamedOdds, htftScoreCode, parseScoreOdds, parseTeamLines } from "../src/application/named-market-odds.js";
 import { classifyCouponMarket, couponSelectionLabel, evaluateLeg } from "../src/domain/coupons/coupon-tracker.js";
 import type { NesineRawMarketSnapshot } from "../src/domain/matches/match-identity.js";
 import type { PickTable } from "../src/domain/bot-picks/bot-picks.js";
@@ -68,6 +68,25 @@ describe("named Nesine markets", () => {
     const under = attachNamedOdds(table({ cards: "Toplam 3.5 Alt" }), raw, "A", "B");
     expect(under.odds?.cards).toMatchObject({ selectionId: "under", decimalOdds: 1.43 });
     expect(attachNamedOdds(table({ cards: "Toplam 3.5 Alt" }), [], "A", "B").cards).toBe("Toplam 3.5 Alt");
+  });
+  it("follows the group layout of the İY/MS skor market (sizes 11, 7, 7, 4, 4)", () => {
+    expect(htftScoreCode("0-0/0-0")).toEqual({ code: 1, selection: "0-0/0-0" });
+    expect(htftScoreCode("0-0/3-0")).toEqual({ code: 10, selection: "0-0/3-0" });
+    expect(htftScoreCode("0-0/2-2")).toEqual({ code: 11, selection: "0-0/4+" });
+    expect(htftScoreCode("1-0/1-0")).toEqual({ code: 12, selection: "1-0/1-0" });
+    expect(htftScoreCode("1-0/3-1")).toEqual({ code: 18, selection: "1-0/4+" });
+    expect(htftScoreCode("0-1/0-1")).toEqual({ code: 19, selection: "0-1/0-1" });
+    expect(htftScoreCode("2-0/2-0")).toEqual({ code: 26, selection: "2-0/2-0" });
+    expect(htftScoreCode("2-0/4-1")).toEqual({ code: 29, selection: "2-0/4+" });
+    expect(htftScoreCode("1-1/1-1")).toEqual({ code: 30, selection: "1-1/1-1" });
+    expect(htftScoreCode("1-1/2-2")).toEqual({ code: 33, selection: "1-1/4+" });
+    expect(htftScoreCode("0-2/0-2")).toBeNull(); // group not bound yet
+    expect(htftScoreCode("1-0/0-1")).toBeNull(); // impossible
+    const leg = { fixtureId: "1", homeTeam: "A", awayTeam: "B", competition: "L", kickoff: "2026-12-18T19:30:00Z", marketId: "half-time-full-time-score", selectionId: "1-0/4+", selectionLabel: "x", decimalOdds: 9, marketClass: "half_time_full_time_score" as const };
+    const played = (hh: number, ha: number, h: number, a: number) => ({ kind: "played" as const, homeFullTime: h, awayFullTime: a, homeFirstHalf: hh, awayFirstHalf: ha, source: "manual" as const, enteredAt: "2026-12-18T22:00:00Z" });
+    expect(evaluateLeg(leg, played(1, 0, 3, 1))).toBe("won");
+    expect(evaluateLeg(leg, played(1, 0, 2, 1))).toBe("lost");
+    expect(evaluateLeg(leg, played(0, 0, 3, 1))).toBe("lost");
   });
   it("settles Ms+Kg coupon legs", () => {
     expect(classifyCouponMarket("match-result-and-btts", "1-yes")).toBe("match_result_btts");
