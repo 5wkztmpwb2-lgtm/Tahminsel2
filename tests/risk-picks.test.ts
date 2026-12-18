@@ -20,9 +20,10 @@ describe("risk mode", () => {
     const book = buildBotPicks({ status: "ready", expectedGoals: { home: 2, away: 1.4, total: 3.4 }, fullTime: { goalRanges: { "0-1": 0.1, "2-3": 0.4, "4-5": 0.4, "6-plus": 0.1 } }, halfTimeFullTime: null, bothHalvesBtts: null }, null);
     const table = attachNamedOdds({ ...book.table, bothHalvesKg: "Hayır/Evet" }, raw, "A", "B");
     expect(table.odds?.bothHalvesKg).toMatchObject({ decimalOdds: 5.45, marketId: "both-halves-btts", selectionId: "no-yes" });
-    const risk = buildRiskTable(book.table, book.book, raw, "A", "B");
-    expect(risk.bothHalvesKg).toBeTruthy();
-    expect(risk.odds?.bothHalvesKg?.marketId).toBe("both-halves-btts");
+    const safe = attachNamedOdds(book.table, raw, "A", "B");
+    const risk = buildRiskTable(safe, book.book, raw, "A", "B");
+    expect(risk.bothHalvesKg).toBe(safe.bothHalvesKg);
+    expect(safe.odds?.bothHalvesKg?.marketId).toBe("both-halves-btts");
   });
   it("risk table picks a longer shot line than the safe table", () => {
     const labels = ["Ev 12+", "Ev 14+", "Ev 16+", "Ev 18+", "Ev 20+", "Ev 22+"];
@@ -32,5 +33,26 @@ describe("risk mode", () => {
     const risk = buildRiskTable(book.table, book.book, raw, "Ev", "Dep");
     expect(risk.shots?.home).toBeGreaterThanOrEqual(16);
     expect(risk.odds?.shotsHome?.decimalOdds).toBeGreaterThan(1.4);
+  });
+});
+
+describe("risk mode consistency", () => {
+  it("derives ms, score, ht/ft, tga and kg rows from one score pair", () => {
+    const raw = [
+      market(1, [1.4, 4.5, 8]), market(43, [3, 1.8, 3.5, 30]), market(414, [2.5, 7, 9, 11, 14, 19]),
+      market(5, [1.9, 12, 40, 4, 6, 18, 25, 20, 30]), market(801, [1.4, 5, 8, 20]),
+      market(777, [8, 7, 6, 9, 10, 12], {}, ["1:0", "2:0", "2:1", "3:0", "3:1", "1:1"]),
+      market(571, Array.from({ length: 46 }, (_, i) => 6 + (i % 7) * 3)),
+    ];
+    const book = buildBotPicks({ status: "ready", expectedGoals: { home: 2.1, away: 0.9, total: 3 }, fullTime: { goalRanges: { "0-1": 0.2, "2-3": 0.5, "4-5": 0.25, "6-plus": 0.05 } }, halfTimeFullTime: null, bothHalvesBtts: null }, null);
+    const t = buildRiskTable(book.table, book.book, raw, "A", "B");
+    const [ht, ft] = t.htftScore!.split("/") as [string, string];
+    const [h, a] = ft.split("-").map(Number) as [number, number];
+    expect(t.score).toBe(ft);
+    expect(t.ms).toBe(h > a ? "1" : h === a ? "X" : "2");
+    expect(t.msKg).toBe(t.ms + " ve " + (h > 0 && a > 0 ? "Var" : "Yok"));
+    expect(t.tga).toBe(h + a <= 1 ? "0-1 Gol" : h + a <= 3 ? "2-3 Gol" : h + a <= 5 ? "4-5 Gol" : "6+ Gol");
+    const [hh, ha] = ht.split("-").map(Number) as [number, number];
+    expect(h).toBeGreaterThanOrEqual(hh); expect(a).toBeGreaterThanOrEqual(ha);
   });
 });

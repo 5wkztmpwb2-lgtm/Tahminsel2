@@ -1,6 +1,6 @@
 import type { NesineRawMarketSnapshot } from "../domain/matches/match-identity.js";
 import {
-  cornerDistribution, firstHalfCornerProbs, overProbability, type PickOdds, type PickTable, type ProbabilityBook, type TeamCounts,
+  bothHalvesKgLabel, cornerDistribution, firstHalfCornerProbs, overProbability, type PickOdds, type PickTable, type ProbabilityBook, type TeamCounts,
 } from "../domain/bot-picks/bot-picks.js";
 import {
   BOTH_HALVES_KG_CODE, BOTH_HALVES_KG_ID, FIRST_HALF_CORNER_CODE, HTFT_SCORE_LABELS, MS_BTTS_CODE, MTID_BOTH_HALVES_KG, MTID_CARD_POINTS,
@@ -18,11 +18,11 @@ export const MIN_ODDS = 1.7;
 
 export interface Candidate<T> { value: T; odds: PickOdds; p: number }
 
-export function chooseRisky<T>(candidates: readonly Candidate<T>[]): Candidate<T> | null {
+export function chooseRisky<T>(candidates: readonly Candidate<T>[], minP = MIN_PROBABILITY): Candidate<T> | null {
   const score = (c: Candidate<T>) => c.p * c.odds.decimalOdds;
   const pools = [
-    candidates.filter(c => c.p >= MIN_PROBABILITY && c.odds.decimalOdds >= MIN_ODDS),
-    candidates.filter(c => c.p >= MIN_PROBABILITY),
+    candidates.filter(c => c.p >= minP && c.odds.decimalOdds >= MIN_ODDS),
+    candidates.filter(c => c.p >= minP),
     candidates.filter(c => c.p >= 0.1),
     [...candidates],
   ];
@@ -68,59 +68,39 @@ export function buildRiskTable(safe: PickTable, book: ProbabilityBook | undefine
   const hasGoals = book.dist.length > 0;
 
   if (hasGoals) {
-    // MS (MTID 1: 1, X, 2)
-    const ms = chooseRisky((["1", "X", "2"] as const).flatMap((v, i) => {
-      const price = priceByCode(raw, 1, i + 1);
-      return price ? [{ value: v, p: sumP(book, (_h, f) => sideOf(f[0], f[1]) === v), odds: { decimalOdds: price, marketId: "match-result", selectionId: v, label: "MS " + v } }] : [];
-    }));
-    if (ms) { table.ms = ms.value; odds.ms = ms.odds; }
-
-    const msKg = chooseRisky(Object.entries(MS_BTTS_CODE).flatMap(([label, code]) => {
-      const price = priceByCode(raw, MTID_MS_AND_BTTS, code);
-      const [side, btts] = label.split(" ve ") as [string, string];
-      return price ? [{ value: label, p: sumP(book, (_h, f) => sideOf(f[0], f[1]) === side && (f[0] > 0 && f[1] > 0) === (btts === "Var")), odds: { decimalOdds: price, marketId: "match-result-and-btts", selectionId: side + "-" + (btts === "Var" ? "yes" : "no"), label: "MS " + side + " & KG " + btts } }] : [];
-    }));
-    if (msKg) { table.msKg = msKg.value; odds.msKg = msKg.odds; }
-
-    const HT_FT = ["1-1", "1-X", "1-2", "X-1", "X-X", "X-2", "2-1", "2-X", "2-2"];
-    const htft = chooseRisky(HT_FT.flatMap((id, i) => {
-      const price = priceByCode(raw, 5, i + 1);
-      const [a, b] = id.split("-") as [string, string];
-      return price ? [{ value: a + "/" + b, p: sumP(book, (h, f) => sideOf(h[0], h[1]) === a && sideOf(f[0], f[1]) === b), odds: { decimalOdds: price, marketId: "half-time-full-time", selectionId: id, label: "İY/MS " + a + "/" + b } }] : [];
-    }));
-    if (htft) { table.htft = htft.value; odds.htft = htft.odds; }
-
-    const tga = chooseRisky(TGA_IDS.flatMap((id, i) => {
-      const price = priceByCode(raw, 43, i + 1);
-      return price ? [{ value: TGA_LABEL[id], p: sumP(book, (_h, f) => tgaOf(f[0] + f[1]) === id), odds: { decimalOdds: price, marketId: "total-goals-range", selectionId: id, label: TGA_LABEL[id] } }] : [];
-    }));
-    if (tga) { table.tga = tga.value; odds.tga = tga.odds; }
-
-    const scorePrices = parseScoreOdds(raw);
-    const score = chooseRisky([...scorePrices].map(([id, price]) => {
-      const [h, a] = parse(id);
-      return { value: id, p: sumP(book, (_h, f) => f[0] === h && f[1] === a), odds: { decimalOdds: price, marketId: "correct-score", selectionId: id, label: "Skor " + id } };
-    }));
-    if (score) { table.score = score.value; odds.score = score.odds; }
-
-    const htftScore = chooseRisky(HTFT_SCORE_LABELS.flatMap((label, i) => {
+    // One match story: choose the half-time/full-time score pair by expected value (İY/MS skor market), then derive
+    // every other goal row from that same pair so the rows can never contradict each other.
+    const pairs = HTFT_SCORE_LABELS.flatMap((label, i) => {
       const price = priceByCode(raw, MTID_HTFT_SCORE, i + 1);
       if (!price) return [];
-      const p = book.dist.reduce((t, o) => t + (htftScoreSelection(o.ht + "/" + o.ft) === label ? o.p : 0), 0);
-      // Pick text is "HT/FT" with plain scores; for "4+" labels use the most likely real score pair inside that label.
-      return [{ label, p, price }];
-    }).map(c => {
-      const best = book.dist.filter(o => htftScoreSelection(o.ht + "/" + o.ft) === c.label).sort((a, b) => b.p - a.p)[0];
-      return { value: best ? best.ht + "/" + best.ft : c.label, p: c.p, odds: { decimalOdds: c.price, marketId: "half-time-full-time-score", selectionId: c.label, label: "İY/MS skor " + c.label.replace("/", " / ").replaceAll("-", ":") } };
-    }));
-    if (htftScore) { table.htftScore = htftScore.value; odds.htftScore = htftScore.odds; }
-
-    const halves = chooseRisky(Object.entries(BOTH_HALVES_KG_CODE).flatMap(([label, code]) => {
-      const price = priceByCode(raw, MTID_BOTH_HALVES_KG, code);
-      const [a, b] = label.split("/") as [string, string];
-      return price ? [{ value: label, p: sumP(book, (h, f) => (h[0] > 0 && h[1] > 0) === (a === "Evet") && (f[0] - h[0] > 0 && f[1] - h[1] > 0) === (b === "Evet")), odds: { decimalOdds: price, marketId: "both-halves-btts", selectionId: BOTH_HALVES_KG_ID[label]!, label: "1.Y/2.Y KG " + label } }] : [];
-    }));
-    if (halves) { table.bothHalvesKg = halves.value; odds.bothHalvesKg = halves.odds; }
+      const inside = book.dist.filter(o => htftScoreSelection(o.ht + "/" + o.ft) === label).sort((x, y) => y.p - x.p);
+      const best = inside[0];
+      if (!best) return [];
+      return [{ value: best, p: inside.reduce((t, o) => t + o.p, 0), odds: { decimalOdds: price, marketId: "half-time-full-time-score", selectionId: label, label: "İY/MS skor " + label.replace("/", " / ").replaceAll("-", ":") } }];
+    });
+    const story = chooseRisky(pairs, 0.04);
+    if (story) {
+      const { ht, ft } = story.value;
+      const [hh, ha] = parse(ht), [fh, fa] = parse(ft);
+      const msSide = sideOf(fh, fa), htSide = sideOf(hh, ha), kg = fh > 0 && fa > 0;
+      const put = (key: string, price: number | undefined, marketId: string, selectionId: string, label: string) => {
+        if (price) odds[key] = { decimalOdds: price, marketId, selectionId, label }; else delete odds[key];
+      };
+      table.htftScore = ht + "/" + ft; odds.htftScore = story.odds;
+      table.ms = msSide;
+      put("ms", priceByCode(raw, 1, ["1", "X", "2"].indexOf(msSide) + 1), "match-result", msSide, "MS " + msSide);
+      table.msKg = msSide + " ve " + (kg ? "Var" : "Yok");
+      put("msKg", priceByCode(raw, MTID_MS_AND_BTTS, MS_BTTS_CODE[table.msKg]!), "match-result-and-btts", msSide + "-" + (kg ? "yes" : "no"), "MS " + msSide + " & KG " + (kg ? "Var" : "Yok"));
+      table.htft = htSide + "/" + msSide;
+      put("htft", priceByCode(raw, 5, ["1-1", "1-X", "1-2", "X-1", "X-X", "X-2", "2-1", "2-X", "2-2"].indexOf(htSide + "-" + msSide) + 1), "half-time-full-time", htSide + "-" + msSide, "İY/MS " + htSide + "/" + msSide);
+      const range = tgaOf(fh + fa);
+      table.tga = TGA_LABEL[range];
+      put("tga", priceByCode(raw, 43, TGA_IDS.indexOf(range) + 1), "total-goals-range", range, TGA_LABEL[range]);
+      table.score = ft;
+      put("score", parseScoreOdds(raw).get(ft), "correct-score", ft, "Skor " + ft);
+      table.bothHalvesKg = bothHalvesKgLabel(ht, ft);
+      put("bothHalvesKg", priceByCode(raw, MTID_BOTH_HALVES_KG, BOTH_HALVES_KG_CODE[table.bothHalvesKg]!), "both-halves-btts", BOTH_HALVES_KG_ID[table.bothHalvesKg]!, "1.Y/2.Y KG " + table.bothHalvesKg);
+    }
   }
 
   if (book.cornerMu !== null) {
