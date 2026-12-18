@@ -54,10 +54,7 @@ const runtime = createTahminselRuntime({
   // Per clicked match: the last 12 weeks (read backwards, stops once both teams have enough matches) of Maçkolik's public daily result feed, kept in memory only.
   loadHistoricalMatches: fixture => loadFeedHistory(fixture),
   codeMappingReviews: APPROVED_NESINE_CODE_MAPPINGS,
-  loadCornerProfile: (fixture, matches) => apiFootball ? loadTeamStatsProfiles(fixture, apiFootball) : loadCornerProfile(fixture, matches, {
-    originalNames: id => loadFeedHistory.originalNames(id),
-    fetchPastMatchStatistics: (h, a, id) => cornerSource.fetchPastMatchStatistics(h, a, id),
-  }),
+  loadCornerProfile: fixture => loadTeamStatsProfiles(fixture, apiFootball),
 });
 
 const pairingAttempts = new Map<string, { count: number; resetAt: number }>();
