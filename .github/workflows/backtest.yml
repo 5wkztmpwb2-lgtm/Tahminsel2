@@ -1,0 +1,24 @@
+name: Backtest
+on:
+  push:
+    branches: [probe/backtest]
+    paths: [scripts/backtest.ts, .github/workflows/backtest.yml]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - run: (npx tsx scripts/backtest.ts 2526; npx tsx scripts/backtest.ts 2425) 2>&1 | tee /tmp/bt.txt
+      - name: Publish
+        if: always()
+        run: |
+          git config user.name github-actions; git config user.email actions@users.noreply.github.com
+          git checkout --orphan probe-bt; git rm -rf . -q
+          cp /tmp/bt.txt probe-bt.txt; git add probe-bt.txt
+          git commit -q -m bt; git push -f origin probe-bt
