@@ -35,6 +35,7 @@ export interface SavedCoupon {
 
 /** Match statistics from football-data.co.uk (when the league is covered); lets corner/card/shot legs settle. */
 export interface MatchStats {
+  matchedAs?: string;
   cornersHome: number; cornersAway: number; shotsHome: number; shotsAway: number;
   shotsOnTargetHome?: number; shotsOnTargetAway?: number;
   yellowHome?: number; yellowAway?: number; redHome?: number; redAway?: number;

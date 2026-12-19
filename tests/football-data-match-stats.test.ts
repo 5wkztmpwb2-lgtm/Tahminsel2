@@ -21,3 +21,19 @@ describe("goal history from football-data", () => {
     expect(rows.some(r => r.homeTeam === "Borussia Dortmund" && r.homeGoals === 2 && r.homeFirstHalfGoals === 1)).toBe(true);
   });
 });
+
+describe("team name aliases and matched-match display", () => {
+  it("maps Nesine abbreviations found on the live list to football-data names", async () => {
+    const { findCsvTeamName } = await import("../src/domain/matches/football-data-source.js");
+    const names = ["Man United", "Nott'm Forest", "Greuther Furth", "Nacional", "Arsenal"];
+    expect(findCsvTeamName("Man. Utd", names)).toBe("Man United");
+    expect(findCsvTeamName("Nottingham F.", names)).toBe("Nott'm Forest");
+    expect(findCsvTeamName("G. Furth", names)).toBe("Greuther Furth");
+    expect(findCsvTeamName("N. Madeira", names)).toBe("Nacional");
+  });
+  it("returns which match was matched", async () => {
+    const csv2 = "Div,Date,HomeTeam,AwayTeam,FTHG,FTAG,HS,AS,HST,AST,HC,AC,HY,AY,HR,AR\nI1,13/12/25,Milan,Como,2,0,14,9,5,2,6,4,2,1,1,0\n";
+    const source = createFootballDataSource({ leagues: ["I1"], fetchImpl: (async () => new Response(csv2)) as typeof fetch, now: () => Date.UTC(2025, 11, 20) });
+    expect((await source.findMatchStats("Milan", "Como", Date.UTC(2025, 11, 13, 19)))?.matchedAs).toBe("Milan – Como · 13.12.2025");
+  });
+});
