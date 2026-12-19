@@ -83,9 +83,9 @@ describe("buildBotPicks", () => {
     expect(picks.cornersReason).toBeTruthy();
     expect(buildBotPicks(null, null).scenarios).toHaveLength(0);
   });
-  it("blends history with bookmaker prices when both exist", () => {
+  it("ignores bookmaker prices: bots read statistics only", () => {
     const hint = { totalGoalsRange: { "0-1": 8, "2-3": 2.6, "4-5": 3, "6-plus": 12 }, halfTimeFullTime: { "1-1": 3, "1-X": 30, "1-2": 90, "X-1": 5, "X-X": 6, "X-2": 20, "2-1": 60, "2-X": 40, "2-2": 8 } };
-    expect(buildBotPicks(model, null, hint).basis).toBe("blend");
+    expect(buildBotPicks(model, null, hint).basis).toBe("model");
   });
 });
 
@@ -103,7 +103,8 @@ describe("odds-implied strength", () => {
     expect(impliedExpectedGoals({ totalGoalsRange: { "0-1": 3 } })).toBeNull();
     expect(impliedExpectedGoals(undefined)).toBeNull();
     const picks = buildBotPicks(null, null, { totalGoalsRange: { "0-1": 8, "2-3": 2.6, "4-5": 3, "6-plus": 12 }, halfTimeFullTime: undefined });
-    expect(picks.basis).toBe("odds");
+    // Without team statistics the bot refuses to guess from prices.
+    expect(picks.basis).toBe("prior");
   });
 });
 

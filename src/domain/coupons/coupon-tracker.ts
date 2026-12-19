@@ -3,7 +3,7 @@
 // places a bet anywhere. It is deliberately dependency-free so the Expo app and the
 // Node tests can both import it without a bundler-specific module resolution.
 
-export type CouponMarketClass = "both_halves_btts_yes" | "half_time_full_time" | "six_plus_goals" | "match_result" | "both_teams_to_score" | "goal_range" | "correct_score" | "match_result_btts" | "half_time_full_time_score" | "both_halves_btts_pair";
+export type CouponMarketClass = "both_halves_btts_yes" | "half_time_full_time" | "six_plus_goals" | "match_result" | "both_teams_to_score" | "goal_range" | "correct_score" | "match_result_btts" | "half_time_full_time_score" | "both_halves_btts_pair" | "corners_total" | "card_points_total" | "team_shots" | "team_shots_on_target";
 
 export const MAX_COUPON_LEGS = 10;
 
@@ -18,6 +18,8 @@ export interface CouponLeg {
   selectionLabel: string;
   decimalOdds: number;
   marketClass: CouponMarketClass;
+  /** Which bot mode produced the pick; used for the bot performance table. Absent = picked by hand. */
+  mode?: "safe" | "risk";
 }
 
 /** One saved coupon. Match scores live outside the coupon so one result settles every coupon that uses it. */
@@ -31,9 +33,17 @@ export interface SavedCoupon {
   legs: CouponLeg[];
 }
 
+/** Match statistics from football-data.co.uk (when the league is covered); lets corner/card/shot legs settle. */
+export interface MatchStats {
+  cornersHome: number; cornersAway: number; shotsHome: number; shotsAway: number;
+  shotsOnTargetHome?: number; shotsOnTargetAway?: number;
+  yellowHome?: number; yellowAway?: number; redHome?: number; redAway?: number;
+}
+
 export type MatchResult =
   | {
       kind: "played";
+      stats?: MatchStats;
       homeFullTime: number;
       awayFullTime: number;
       homeFirstHalf: number;
@@ -59,6 +69,8 @@ const MATCH_RESULT_IDS = new Set(["1", "X", "2"]);
 const MS_BTTS_ID = /^(1|X|2)-(yes|no)$/;
 const HTFT_SCORE_ID = /^(?:\d{1,2}-\d{1,2}|4\+)\/(?:\d{1,2}-\d{1,2}|4\+)$/;
 const SCORE_ID = /^(\d{1,2})-(\d{1,2})$/;
+const OVER_UNDER_ID = /^(over|under)-(\d{1,2}(?:\.\d)?)$/;
+const TEAM_LINE_ID = /^(home|away|total)-(\d{1,3})$/;
 
 /**
  * The only selections that may enter a coupon. Returns null for anything else so the
@@ -75,6 +87,10 @@ export function classifyCouponMarket(marketId: string, selectionId: string): Cou
   if (marketId === "correct-score" && SCORE_ID.test(selectionId)) return "correct_score";
   if (marketId === "match-result-and-btts" && MS_BTTS_ID.test(selectionId)) return "match_result_btts";
   if (marketId === "half-time-full-time-score" && HTFT_SCORE_ID.test(selectionId)) return "half_time_full_time_score";
+  if (marketId === "total-corners-over-under" && OVER_UNDER_ID.test(selectionId)) return "corners_total";
+  if (marketId === "card-points-over-under" && OVER_UNDER_ID.test(selectionId)) return "card_points_total";
+  if (marketId === "team-shots" && TEAM_LINE_ID.test(selectionId)) return "team_shots";
+  if (marketId === "team-shots-on-target" && TEAM_LINE_ID.test(selectionId)) return "team_shots_on_target";
   return null;
 }
 
@@ -93,6 +109,14 @@ export function couponSelectionLabel(marketId: string, selectionId: string): str
   if (marketId === "correct-score" && SCORE_ID.test(selectionId)) return "Skor " + selectionId;
   if (marketId === "match-result-and-btts" && MS_BTTS_ID.test(selectionId)) { const [a, b] = selectionId.split("-") as [string, string]; return "MS " + a + " & KG " + (b === "yes" ? "Var" : "Yok"); }
   if (marketId === "half-time-full-time-score" && HTFT_SCORE_ID.test(selectionId)) return "İY/MS skor " + selectionId;
+  if ((marketId === "total-corners-over-under" || marketId === "card-points-over-under") && OVER_UNDER_ID.test(selectionId)) {
+    const m = OVER_UNDER_ID.exec(selectionId)!;
+    return (marketId === "total-corners-over-under" ? "Korner " : "Kart puanı ") + m[2] + (m[1] === "over" ? " Üst" : " Alt");
+  }
+  if ((marketId === "team-shots" || marketId === "team-shots-on-target") && TEAM_LINE_ID.test(selectionId)) {
+    const m = TEAM_LINE_ID.exec(selectionId)!;
+    return (marketId === "team-shots" ? "Şut " : "İsabetli şut ") + (m[1] === "home" ? "ev" : m[1] === "away" ? "dep." : "toplam") + " " + m[2] + "+";
+  }
   return marketId + " / " + selectionId;
 }
 
@@ -164,6 +188,36 @@ export function evaluateLeg(leg: CouponLeg, result: MatchResult | undefined): Le
       if (leg.selectionId !== "yes" && leg.selectionId !== "no") throw new Error("unsupported_leg_selection");
       const both = homeFullTime > 0 && awayFullTime > 0;
       return leg.selectionId === (both ? "yes" : "no") ? "won" : "lost";
+    }
+    case "total-corners-over-under": {
+      const m = OVER_UNDER_ID.exec(leg.selectionId);
+      if (!m) throw new Error("unsupported_leg_selection");
+      const st = result.stats;
+      if (!st) return "pending";
+      const total = st.cornersHome + st.cornersAway;
+      return (m[1] === "over" ? total > Number(m[2]) : total < Number(m[2])) ? "won" : "lost";
+    }
+    case "card-points-over-under": {
+      const m = OVER_UNDER_ID.exec(leg.selectionId);
+      if (!m) throw new Error("unsupported_leg_selection");
+      const st = result.stats;
+      if (!st || st.yellowHome === undefined || st.yellowAway === undefined) return "pending";
+      // Nesine card points: yellow card = 1, red card = 2.
+      const points = st.yellowHome + st.yellowAway + 2 * ((st.redHome ?? 0) + (st.redAway ?? 0));
+      return (m[1] === "over" ? points > Number(m[2]) : points < Number(m[2])) ? "won" : "lost";
+    }
+    case "team-shots":
+    case "team-shots-on-target": {
+      const m = TEAM_LINE_ID.exec(leg.selectionId);
+      if (!m) throw new Error("unsupported_leg_selection");
+      const st = result.stats;
+      if (!st) return "pending";
+      const onTarget = leg.marketId === "team-shots-on-target";
+      const home = onTarget ? st.shotsOnTargetHome : st.shotsHome;
+      const away = onTarget ? st.shotsOnTargetAway : st.shotsAway;
+      if (home === undefined || away === undefined) return "pending";
+      const value = m[1] === "home" ? home : m[1] === "away" ? away : home + away;
+      return value >= Number(m[2]) ? "won" : "lost";
     }
     default:
       throw new Error("unsupported_leg_market");
@@ -351,4 +405,29 @@ export function parseStoredResults(raw: unknown): MatchResults {
     if (fixtureId.trim() && isValidMatchResult(value)) output[fixtureId] = value;
   }
   return output;
+}
+
+
+export interface BotPerformanceRow { mode: "safe" | "risk" | "manual"; marketClass: CouponMarketClass; settled: number; won: number; hitRate: number; /** Profit for a flat 1-unit stake on every settled leg. */ profit: number }
+
+/** How the bots' picks actually did, per mode and market, counting every distinct pick once however many coupons it sits in. */
+export function botPerformance(coupons: readonly SavedCoupon[], results: MatchResults): BotPerformanceRow[] {
+  const seen = new Set<string>();
+  const rows = new Map<string, BotPerformanceRow>();
+  for (const coupon of coupons) for (const leg of coupon.legs) {
+    const mode = leg.mode ?? "manual";
+    const key = [mode, leg.fixtureId, leg.marketId, leg.selectionId].join("|");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    let outcome: LegOutcome;
+    try { outcome = evaluateLeg(leg, results[leg.fixtureId]); } catch { continue; }
+    if (outcome !== "won" && outcome !== "lost") continue;
+    const rowKey = mode + "|" + leg.marketClass;
+    const row = rows.get(rowKey) ?? { mode, marketClass: leg.marketClass, settled: 0, won: 0, hitRate: 0, profit: 0 };
+    row.settled += 1;
+    if (outcome === "won") { row.won += 1; row.profit += leg.decimalOdds - 1; } else row.profit -= 1;
+    rows.set(rowKey, row);
+  }
+  return [...rows.values()].map(r => ({ ...r, hitRate: r.settled ? r.won / r.settled : 0, profit: Math.round(r.profit * 100) / 100 }))
+    .sort((a, b) => a.mode.localeCompare(b.mode) || b.settled - a.settled);
 }

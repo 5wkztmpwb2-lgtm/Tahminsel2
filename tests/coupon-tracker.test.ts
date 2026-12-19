@@ -80,7 +80,7 @@ describe("leg settlement from scores", () => {
     expect(evaluateLeg(leg("total-goals-range", "6-plus"), voided)).toBe("void");
   });
   it("refuses markets it cannot settle instead of guessing", () => {
-    expect(() => evaluateLeg(leg("total-corners-over-under", "over"), played(1, 0))).toThrow("unsupported_leg_market");
+    expect(() => evaluateLeg(leg("first-half-corner-range", "5-6"), played(1, 0))).toThrow("unsupported_leg_market");
     expect(evaluateLeg(leg("match-result", "1"), played(1, 0))).toBe("won");
     expect(evaluateLeg(leg("match-result", "X"), played(1, 0))).toBe("lost");
     expect(evaluateLeg(leg("both-teams-to-score", "yes"), played(1, 1))).toBe("won");

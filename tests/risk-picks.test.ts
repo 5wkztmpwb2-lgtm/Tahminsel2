@@ -80,3 +80,29 @@ describe("corner rows are one outcome", () => {
     expect(t.firstHalfCorners).toBeTruthy();
   });
 });
+
+import { botPerformance, classifyCouponMarket, evaluateLeg, type CouponLeg, type SavedCoupon } from "../src/domain/coupons/coupon-tracker.js";
+const leg = (marketId: string, selectionId: string, odds = 2, mode?: "safe" | "risk"): CouponLeg => ({ fixtureId: "f1", homeTeam: "A", awayTeam: "B", competition: "X", kickoff: "2026-12-18T10:00:00Z", marketId, selectionId, selectionLabel: "x", decimalOdds: odds, marketClass: classifyCouponMarket(marketId, selectionId)!, ...(mode ? { mode } : {}) });
+const played = (stats?: object) => ({ kind: "played" as const, homeFullTime: 1, awayFullTime: 0, homeFirstHalf: 0, awayFirstHalf: 0, source: "mackolik" as const, enteredAt: "2026-12-18T12:00:00Z", ...(stats ? { stats: stats as never } : {}) });
+
+describe("stat market settlement", () => {
+  const stats = { cornersHome: 6, cornersAway: 4, shotsHome: 14, shotsAway: 9, shotsOnTargetHome: 5, shotsOnTargetAway: 2, yellowHome: 2, yellowAway: 1, redHome: 1, redAway: 0 };
+  it("settles corners, card points (yellow 1, red 2) and team shots from match stats", () => {
+    expect(evaluateLeg(leg("total-corners-over-under", "over-9.5"), played(stats))).toBe("won");
+    expect(evaluateLeg(leg("total-corners-over-under", "under-9.5"), played(stats))).toBe("lost");
+    expect(evaluateLeg(leg("card-points-over-under", "over-4.5"), played(stats))).toBe("won"); // 2+1+2*1 = 5
+    expect(evaluateLeg(leg("card-points-over-under", "under-4.5"), played(stats))).toBe("lost");
+    expect(evaluateLeg(leg("team-shots", "home-14"), played(stats))).toBe("won");
+    expect(evaluateLeg(leg("team-shots", "total-24"), played(stats))).toBe("lost");
+    expect(evaluateLeg(leg("team-shots-on-target", "away-2"), played(stats))).toBe("won");
+  });
+  it("stays pending without match stats", () => {
+    expect(evaluateLeg(leg("total-corners-over-under", "over-9.5"), played())).toBe("pending");
+  });
+  it("measures bot performance per mode with a flat unit stake", () => {
+    const coupon = { id: "c", createdAt: "", combinationSize: 1, stake: 1, legs: [leg("match-result", "1", 2.5, "risk"), leg("correct-score", "0-0", 9, "risk")] } as SavedCoupon;
+    const rows = botPerformance([coupon], { f1: played() });
+    expect(rows.find(r => r.marketClass === "match_result")).toMatchObject({ mode: "risk", won: 1, settled: 1, profit: 1.5 });
+    expect(rows.find(r => r.marketClass === "correct_score")).toMatchObject({ won: 0, profit: -1 });
+  });
+});

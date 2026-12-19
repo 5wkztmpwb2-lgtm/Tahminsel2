@@ -3,7 +3,7 @@ import type { NesineFixture } from "../domain/matches/match-identity.js";
 import type { NesineCodeMappingReviewRecord } from "../domain/bets/nesine-code-mapping.js";
 import { createMackolikPublicMatchSource } from "../domain/matches/mackolik-public-source.js";
 import { createNesinePublicFixtureSource } from "../domain/matches/nesine-public-fixture-source.js";
-import { createTahminselApiHandler } from "./tahminsel-api-handler.js";
+import { createTahminselApiHandler, type TahminselApiDependencies } from "./tahminsel-api-handler.js";
 
 export interface TahminselRuntimeOptions {
   authorize: (request: Request) => boolean | Promise<boolean>;
@@ -12,6 +12,7 @@ export interface TahminselRuntimeOptions {
   historyOptions?: HistoricalProfileOptions;
   loadCornerProfile?: (fixture: NesineFixture, matches: HistoricalTeamMatch[]) => Promise<{ profile: import("../domain/bot-picks/bot-picks.js").CornerProfile | null; diagnostics: string; cards?: import("../domain/bot-picks/bot-picks.js").CornerProfile | null; shots?: import("../domain/bot-picks/bot-picks.js").CornerProfile | null; shotsOnTarget?: import("../domain/bot-picks/bot-picks.js").CornerProfile | null; offsides?: import("../domain/bot-picks/bot-picks.js").CornerProfile | null }>;
   codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
+  findMatchStats?: TahminselApiDependencies["findMatchStats"];
   fetchImpl?: typeof fetch;
   now?: () => Date;
 }
@@ -39,6 +40,7 @@ export function createTahminselRuntime(options: TahminselRuntimeOptions) {
     loadHistoricalMatches: options.loadHistoricalMatches,
     historyOptions: options.historyOptions,
     loadCornerProfile: options.loadCornerProfile,
+    findMatchStats: options.findMatchStats,
     codeMappingReviews: options.codeMappingReviews,
     now,
   });

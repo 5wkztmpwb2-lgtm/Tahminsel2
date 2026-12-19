@@ -55,6 +55,7 @@ const runtime = createTahminselRuntime({
   loadHistoricalMatches: fixture => loadFeedHistory(fixture),
   codeMappingReviews: APPROVED_NESINE_CODE_MAPPINGS,
   loadCornerProfile: fixture => loadTeamStatsProfiles(fixture, apiFootball),
+  findMatchStats: (home, away, kickoffMs) => apiFootball.findMatchStats(home, away, kickoffMs),
 });
 
 const pairingAttempts = new Map<string, { count: number; resetAt: number }>();

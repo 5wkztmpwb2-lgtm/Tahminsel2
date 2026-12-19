@@ -5,7 +5,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CouponsScreen } from "./src/app/CouponsScreen";
 import {
   MAX_COUPON_LEGS, classifyCouponMarket, couponSelectionLabel, evaluateCoupon, isValidMatchResult, parseStoredCoupons, parseStoredResults,
-  type CouponLeg, type MatchResult, type MatchResults, type SavedCoupon,
+  type CouponLeg, type MatchResult, type MatchResults, type MatchStats, type SavedCoupon,
 } from "./src/domain/coupons/coupon-tracker";
 import {
   ActivityIndicator,
@@ -235,7 +235,9 @@ export default function App() {
     for (const coupon of coupons) {
       if (evaluateCoupon(coupon, results).status !== "pending") continue;
       for (const leg of coupon.legs) {
-        if (!results[leg.fixtureId] && Date.parse(leg.kickoff) <= now) wanted.set(leg.fixtureId, leg);
+        const known = results[leg.fixtureId];
+        const needsStats = known?.kind === "played" && !known.stats && ["corners_total", "card_points_total", "team_shots", "team_shots_on_target"].includes(leg.marketClass);
+        if ((!known || needsStats) && Date.parse(leg.kickoff) <= now) wanted.set(leg.fixtureId, leg);
       }
     }
     const legs = [...wanted.values()].slice(0, 20);
@@ -249,11 +251,13 @@ export default function App() {
       })) }),
     });
     if (!response.ok) throw new Error("results_http_" + response.status);
-    const body = await response.json() as { results?: Array<{ nesineMatchId: string; status: string; score?: { homeFullTime: number; awayFullTime: number; homeFirstHalf: number; awayFirstHalf: number } }> };
+    const body = await response.json() as { results?: Array<{ nesineMatchId: string; status: string; score?: { homeFullTime: number; awayFullTime: number; homeFirstHalf: number; awayFirstHalf: number }; stats?: MatchStats }> };
     const additions: MatchResults = {};
     for (const item of body.results ?? []) {
-      if (item.status !== "played" || !item.score || results[item.nesineMatchId]) continue;
-      const candidate: MatchResult = { kind: "played", ...item.score, source: "mackolik", enteredAt: new Date().toISOString() };
+      if (item.status !== "played" || !item.score) continue;
+      const known = results[item.nesineMatchId];
+      if (known && (known.kind !== "played" || known.stats || !item.stats)) continue;
+      const candidate: MatchResult = known?.kind === "played" ? { ...known, stats: item.stats } : { kind: "played", ...item.score, ...(item.stats ? { stats: item.stats } : {}), source: "mackolik", enteredAt: new Date().toISOString() };
       if (isValidMatchResult(candidate)) additions[item.nesineMatchId] = candidate;
     }
     const applied = Object.keys(additions).length;
@@ -261,13 +265,14 @@ export default function App() {
     return applied > 0 ? applied + " maçın skoru Maçkolik'ten alındı. Yanlışsa skoru elle düzeltebilirsin."
       : "Henüz biten ya da eşleşen maç yok. Skoru elle girebilirsin.";
   }, [coupons, results, apiBase, apiHeaders]);
-  const legFor = useCallback((fixture: Fixture, marketId: string, selectionId: string, decimalOdds: number): CouponLeg | null => {
+  const legFor = useCallback((fixture: Fixture, marketId: string, rawSelectionId: string, decimalOdds: number, line?: number, mode?: "safe" | "risk"): CouponLeg | null => {
+    const selectionId = line !== undefined && (marketId === "total-corners-over-under" || marketId === "card-points-over-under") ? rawSelectionId + "-" + line : rawSelectionId;
     const marketClass = classifyCouponMarket(marketId, selectionId);
     if (!marketClass || !Number.isFinite(decimalOdds) || decimalOdds <= 1) return null;
     return {
       fixtureId: fixture.nesineMatchId, homeTeam: fixture.homeTeam, awayTeam: fixture.awayTeam,
       competition: fixture.competition, kickoff: fixture.kickoff, marketId, selectionId,
-      selectionLabel: couponSelectionLabel(marketId, selectionId), decimalOdds, marketClass,
+      selectionLabel: couponSelectionLabel(marketId, selectionId), decimalOdds, marketClass, ...(mode ? { mode } : {}),
     };
   }, []);
   const addManualSelection = useCallback(() => {
@@ -494,19 +499,19 @@ export default function App() {
               const multi = key?.endsWith("*") ? key.slice(0, -1) : null;
               const multiPrices = multi ? (["Home", "Away", "Total"] as const).flatMap(k => { const p = t?.odds?.[multi + k]; return p ? [p] : []; }) : [];
               const price = key && !multi ? t?.odds?.[key] : undefined;
-              const leg = price && selected ? legFor(selected, price.marketId, price.selectionId, price.decimalOdds) : null;
+              const mode = riskMode ? "risk" : "safe";
+              const leg = price && selected ? legFor(selected, price.marketId, price.selectionId, price.decimalOdds, price.line, mode) : null;
               return (
                 <View key={market} style={styles.botPickRow}>
                   <Text style={styles.botPickMarket}>{market}</Text>
                   <Text style={value ? styles.botPickValue : styles.muted}>{value ?? missing}</Text>
                   {value && price ? <Text style={styles.small}>Nesine oranı: {price.decimalOdds.toFixed(2)}</Text> : null}
                   {value && multi ? (multiPrices.length
-                    ? multiPrices.map(p => <Text key={p.label} style={styles.small}>Nesine en yakın seçenek: {p.label} → {p.decimalOdds.toFixed(2)}</Text>)
+                    ? multiPrices.map(p => { const l = selected ? legFor(selected, p.marketId, p.selectionId, p.decimalOdds, p.line, mode) : null; return (<View key={p.label}><Text style={styles.small}>Nesine seçeneği: {p.label} → {p.decimalOdds.toFixed(2)}</Text>{l ? <Pressable onPress={() => addToCart(l)} style={styles.cartButton}><Text style={styles.cartButtonText}>KUPONA EKLE</Text></Pressable> : null}</View>); })
                     : <Text style={styles.small}>Bu maçta Nesine oranı yok</Text>) : null}
                   {value && !price && !multi ? <Text style={styles.small}>{key ? "Bu maçta Nesine oranı yok" : "Nesine'de bu market yok"}</Text> : null}
                   {leg ? <Pressable onPress={() => addToCart(leg)} style={styles.cartButton}><Text style={styles.cartButtonText}>KUPONA EKLE</Text></Pressable>
                     : value && price ? <Text style={styles.small}>Kupon sonucu için bu market henüz desteklenmiyor.</Text> : null}
-                  {value && multiPrices.length ? <Text style={styles.small}>Kupon sonucu için şut verisi kaynağı yok, bu market kupona eklenemez.</Text> : null}
                 </View>
               );
             };
@@ -519,12 +524,11 @@ export default function App() {
                 </View>
                 {riskMode ? <Text style={styles.small}>Riskli mod: her satırda olasılık × Nesine oranı en yüksek seçenek seçilir; çok düşük olasılıklı seçenekler elenir.</Text> : null}
                 <Text style={styles.botPickMarket}>{home.toUpperCase()} - {away.toUpperCase()}</Text>
-                {picks?.basis === "blend" ? <Text style={styles.small}>Gol beklentisi: takım geçmişi + Nesine oranları birlikte.</Text> : null}
-                {picks?.basis === "odds" ? <Text style={styles.small}>Takım geçmişi bulunamadı; gol beklentisi Nesine oranlarından çıkarıldı.</Text> : null}
+                <Text style={styles.small}>Botlar yalnızca takım istatistiklerine bakar; Nesine oranı sadece seçimin fiyatını göstermek için kullanılır.</Text>
                 {picks?.historyCounts ? <Text style={styles.small}>Okunan geçmiş maç: {home} {picks.historyCounts.home} · {away} {picks.historyCounts.away}</Text> : null}
                 {t && picks?.basis !== "prior" ? rows.map(renderRow) : null}
                 {t && picks?.basis === "prior" ? <>
-                  <Text style={styles.muted}>Gol marketleri için yeterli veri yok (takım geçmişi ve Nesine oranı bulunamadı). Uydurma skor üretmiyorum.</Text>
+                  <Text style={styles.muted}>Gol marketleri için yeterli veri yok (takım geçmişi bulunamadı). Oranlardan skor türetmiyorum, uydurma skor üretmiyorum.</Text>
                   {rows.filter(r => ["Korner", "İlk yarı korner", "Kart puanı (sarı 1, kırmızı 2)", "Şut", "İsabetli şut", "Ofsayt"].includes(r[0])).map(renderRow)}
                 </> : null}
                 {!t ? <Text style={styles.muted}>Seçimler üretilemedi.</Text> : null}
