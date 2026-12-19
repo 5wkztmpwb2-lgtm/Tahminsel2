@@ -698,7 +698,7 @@ export default function App() {
               cart={cart} coupons={coupons} results={results}
               storageReady={storageReady} storageError={storageError}
               onRemoveFromCart={removeFromCart} onSave={saveCoupon}
-              onSetResult={setMatchResult} onDeleteCoupon={deleteCoupon}
+              onSetResult={setMatchResult} onDeleteCoupon={deleteCoupon} onRestore={(c, r) => { setCoupons(c); setResults(r); }}
               onRefreshResults={sessionToken ? refreshResults : undefined}
             />
           ) : (

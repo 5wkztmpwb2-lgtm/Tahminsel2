@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
-  MAX_COUPON_LEGS, botPerformance, buildCoupon, combinations, evaluateCoupon, isValidMatchResult, summarizeCoupons,
+  MAX_COUPON_LEGS, botPerformance, buildCoupon, combinations, evaluateCoupon, isValidMatchResult, parseStoredCoupons, parseStoredResults, summarizeCoupons,
   type CouponEvaluation, type CouponLeg, type LegOutcome, type MatchResult, type MatchResults, type SavedCoupon,
 } from "../domain/coupons/coupon-tracker";
 
@@ -17,6 +17,7 @@ export interface CouponsScreenProps {
   onSave: (coupon: SavedCoupon) => void;
   onSetResult: (fixtureId: string, result: MatchResult | null) => void;
   onDeleteCoupon: (id: string) => void;
+  onRestore: (coupons: SavedCoupon[], results: MatchResults) => void;
   /** Fetches finished scores from the server; undefined when there is no session. */
   onRefreshResults?: () => Promise<string>;
 }
@@ -141,6 +142,7 @@ function CouponCard({ coupon, evaluation, results, onSetResult, onDelete }: {
                 <Text style={s.legMatch}>{leg.homeTeam} – {leg.awayTeam}</Text>
                 <Text style={s.small}>{leg.selectionLabel} · {leg.decimalOdds.toFixed(2)} · {kickoffText(leg.kickoff)}</Text>
                 {resultText ? <Text style={s.resultText}>{resultText}</Text> : null}
+                {result?.kind === "played" && result.stats?.matchedAs ? <Text style={s.small}>İstatistik: {result.stats.matchedAs}</Text> : null}
               </View>
               <Text style={outcomeStyle(outcome)}>{OUTCOME_LABEL[outcome]}</Text>
             </View>
@@ -190,6 +192,8 @@ export function CouponsScreen(props: CouponsScreenProps) {
 
   const evaluations = useMemo(() => new Map(coupons.map(coupon => [coupon.id, evaluateCoupon(coupon, results)])), [coupons, results]);
   const summary = useMemo(() => summarizeCoupons(coupons, results), [coupons, results]);
+  const [backupText, setBackupText] = useState("");
+  const [backupNote, setBackupNote] = useState<string | null>(null);
   const performance = useMemo(() => botPerformance(coupons, results), [coupons, results]);
   const classNames: Record<string, string> = {
     match_result: "MS", match_result_btts: "MS+KG", half_time_full_time: "İY/MS", correct_score: "Skor", half_time_full_time_score: "İY/MS skor",
@@ -252,6 +256,17 @@ export function CouponsScreen(props: CouponsScreenProps) {
         {props.storageError ? (
           <Text style={s.error}>Cihaz depolaması okunamadı ya da yazılamadı. Kayıtlı kuponların bozulmaması için eski veri üzerine yazılmıyor; bu oturumda eklediklerin cihaza kaydedilmeyebilir.</Text>
         ) : !props.storageReady ? <Text style={s.small}>Kayıtlı kuponlar yükleniyor…</Text> : null}
+      </View>
+
+      <View style={s.panel}>
+        <Text style={s.panelTitle}>Yedek</Text>
+        <Text style={s.small}>Kuponlar yalnızca bu cihazda tutulur. Yedek metnini kopyalayıp bir yere kaydet; telefon değişirse buraya yapıştırıp yükle.</Text>
+        <TextInput value={backupText} onChangeText={setBackupText} multiline style={[s.input, { minHeight: 70 }]} placeholder="Yedek metni" placeholderTextColor="#61796b" />
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Pressable style={s.primaryButton} onPress={() => { const text = JSON.stringify({ v: 1, coupons: props.coupons, results: props.results }); setBackupText(text); try { (globalThis as { navigator?: { clipboard?: { writeText: (t: string) => Promise<void> } } }).navigator?.clipboard?.writeText(text).catch(() => undefined); } catch { /* copy is optional */ } setBackupNote("Yedek hazır. Metni kopyaladım; kopyalanmadıysa kutudaki metni elle kopyala."); }}><Text style={s.primaryButtonText}>YEDEK AL</Text></Pressable>
+          <Pressable style={s.primaryButton} onPress={() => { try { const data = JSON.parse(backupText); const c = parseStoredCoupons(data.coupons ?? []); const r = parseStoredResults(data.results ?? {}); props.onRestore(c, r); setBackupNote(c.length + " kupon yüklendi."); } catch { setBackupNote("Yedek metni okunamadı."); } }}><Text style={s.primaryButtonText}>YEDEĞİ YÜKLE</Text></Pressable>
+        </View>
+        {backupNote ? <Text style={s.small}>{backupNote}</Text> : null}
       </View>
 
       <View style={s.panel}>

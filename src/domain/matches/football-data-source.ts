@@ -85,9 +85,20 @@ function distance(a: string, b: string): number {
 }
 
 /** Finds the CSV spelling of a team (e.g. "Espanol" for Nesine's "Espanyol"); null when absent or ambiguous. */
+/** Spellings Nesine uses that no generic rule can map to football-data's names (found by checking the live fixture list). */
+const CSV_ALIASES: Record<string, string[]> = {
+  "nottingham f": ["Nott'm Forest"], "man utd": ["Man United"], "man city": ["Man City"], "g furth": ["Greuther Furth"],
+  "v entella": ["Virtus Entella", "Entella"], "n madeira": ["Nacional"], "m gladbach": ["M'gladbach"], "b monchengladbach": ["M'gladbach"],
+  "atl madrid": ["Ath Madrid"], "ath bilbao": ["Ath Bilbao"], "r sociedad": ["Sociedad"], "betis": ["Betis"],
+};
+
 export function findCsvTeamName(query: string, names: Iterable<string>): string | null {
   const q = normalize(query);
   const all = [...new Set(names)];
+  for (const alias of CSV_ALIASES[q] ?? []) {
+    const hit = all.find(n => normalize(n) === normalize(alias));
+    if (hit) return hit;
+  }
   const strict = all.filter(n => sameTeam(normalize(n), q));
   if (strict.length === 1) return strict[0]!;
   const exact = strict.find(n => normalize(n) === q);
@@ -100,6 +111,8 @@ export function findCsvTeamName(query: string, names: Iterable<string>): string 
 }
 
 export interface MatchStatLine {
+  /** Which finished match was matched, for display: "Home – Away · dd.mm.yyyy". */
+  matchedAs?: string;
   cornersHome: number; cornersAway: number; shotsHome: number; shotsAway: number;
   shotsOnTargetHome?: number; shotsOnTargetAway?: number;
   yellowHome?: number; yellowAway?: number; redHome?: number; redAway?: number;
@@ -165,7 +178,9 @@ export function createFootballDataSource(options: FootballDataOptions = {}) {
     const hit = data.matches.find(m => m.home === home && m.away === away && Math.abs(m.date - kickoffMs) <= 2 * 86_400_000);
     if (!hit || hit.home_.corners === undefined || hit.home_.shots === undefined) return null;
     const h = hit.home_, a = hit.away_;
+    const d = new Date(hit.date);
     return {
+      matchedAs: hit.home + " – " + hit.away + " · " + String(d.getUTCDate()).padStart(2, "0") + "." + String(d.getUTCMonth() + 1).padStart(2, "0") + "." + d.getUTCFullYear(),
       cornersHome: h.corners!, cornersAway: a.corners!, shotsHome: h.shots!, shotsAway: a.shots!,
       ...(h.shotsOnTarget !== undefined && a.shotsOnTarget !== undefined ? { shotsOnTargetHome: h.shotsOnTarget, shotsOnTargetAway: a.shotsOnTarget } : {}),
       ...(h.yellow !== undefined && a.yellow !== undefined ? { yellowHome: h.yellow, yellowAway: a.yellow, redHome: h.red ?? 0, redAway: a.red ?? 0 } : {}),
