@@ -1,0 +1,35 @@
+NAMES fixtures 349 csvTeams 398
+NAMES Hong Kong Premier Lig ok 1 miss Wofoo Tai PO, Hong Kong, Kitchee SC
+NAMES Malezya Süper Ligi ok 0 miss Kuching FA, Selangor FA
+NAMES Güney Afrika Premier Lig ok 1 miss AmaZulu, Kruger Utd, Stellenbosch, Mamel Sundow, Richards Bay, Siwelele, TS Galaxy
+NAMES Türkiye Süper Ligi ok 8 miss 
+NAMES Kenya Premier Lig ok 0 miss Kakamega Homeboyz, Nairobi Utd, Mombasa Elite, Posta Ranger
+NAMES Azerbaycan Premier Lig ok 0 miss Zira, Turan Tovuz, Neftçi, Kabala, Safa, Karabağ
+NAMES Portekiz 2. Lig ok 0 miss Vizela, Penafiel, Leixoes, S. Farense, Torreense, CD Feirense
+NAMES Hollanda Eredivisie ok 10 miss 
+NAMES Hindistan Süper Ligi ok 1 miss Hyderabad, Churchill B. SC, Odisha, Kerala Blasters, Mumbai City
+NAMES İtalya Serie A ok 10 miss 
+NAMES İskoçya Premiership ok 4 miss 
+NAMES Bosna Hersek Premier Lig ok 0 miss Velez Mostar, Banja Luka
+NAMES Etiyopya Premier Lig ok 0 miss Sheger Ketema, Bahir Dar Kenema, Defence Force, Halaba Ketema, Adama City, Fasil Kenema, Ethiopia Nigd Bank, Hadiya Hossana, Negelle Arsi, Welwalu Adigrat
+NAMES Belçika Pro Lig ok 8 miss 
+NAMES Almanya Bundesliga 2 ok 5 miss G. Furth
+NAMES İspanya La Liga ok 12 miss 
+NAMES İsviçre Süper Lig ok 0 miss Vaduz, Lugano, Thun, Sion, Servette, Young Boys
+NAMES Zambiya Süper Lig, Grup A ok 1 miss Napsa Stars, Makeni All Stars, Muza
+NAMES Zambiya Süper Lig, Grup B ok 0 miss Mutondo Stars, Chirundu Utd, Nkwazi, Green Buffaloes
+NAMES Uganda Premier Ligi ok 1 miss Kampala C.
+NAMES İtalya Serie B ok 3 miss V. Entella
+NAMES İngiltere Premier Lig ok 8 miss Nottingham F., Man. Utd
+NAMES Almanya Bundesliga ok 6 miss 
+NAMES Belçika 2. Lig, İlk Etap ok 0 miss Sporting Hasselt, KSC Lokeren Temse
+NAMES Yunanistan Süper Lig ok 8 miss 
+NAMES Portekiz 3. Lig A Grubu ok 0 miss Paredes, Varzim, P. Ferreira, Vianense, AD Fafe, Leca
+NAMES Portekiz 3. Lig B Grubu ok 0 miss Oliveirense, Atletico CP, SC Covilha, CD Mafra
+NAMES Nijerya Premier Ligi ok 0 miss Rivers Utd, Enyimba, Niger Tornadoes, Doma Utd, Sporting Lagos, Shooting Stars
+NAMES Gana Premier Lig ok 0 miss Heart of Lions, Debibi Utd, Swedru All Blacks, Dreams, Medeama SC, Bibiani Gold Stars
+NAMES Portekiz Premier Lig ok 9 miss N. Madeira
+NAMES Fas Premier Ligi ok 0 miss Hassania A., CODM Meknes, CR Khemis Zemamra, K. Marrakech
+NAMES Senegal Premier Lig ok 0 miss US Ouakam, Stade de Mbour, Teungueth, Essamaye, Guediawaye, ASC Diambars, AS Pikine, US Goree
+NAMES Arnavutluk Süper Ligi ok 0 miss KF Egnatia R., D. Tirana
+NAMES Jamaika Premier Lig ok 0 miss Humble Lions, Tivoli Gardens, Cavalier, Dunbeholden, Mount Pleasant, Tru Juice, Waterhouse, Portmore Utd
