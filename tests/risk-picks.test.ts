@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildBotPicks } from "../src/domain/bot-picks/bot-picks.js";
 import { attachNamedOdds } from "../src/application/named-market-odds.js";
-import { buildRiskTable, chooseRisky } from "../src/application/risk-picks.js";
+import { buildRiskTable, chooseRisky, coherentFirstHalf } from "../src/application/risk-picks.js";
 import type { NesineRawMarketSnapshot } from "../src/domain/matches/match-identity.js";
 
 const market = (mtid: number, odds: number[], extra: Partial<NesineRawMarketSnapshot> = {}, labels?: string[]) =>
@@ -54,5 +54,28 @@ describe("risk mode consistency", () => {
     expect(t.tga).toBe(h + a <= 1 ? "0-1 Gol" : h + a <= 3 ? "2-3 Gol" : h + a <= 5 ? "4-5 Gol" : "6+ Gol");
     const [hh, ha] = ht.split("-").map(Number) as [number, number];
     expect(h).toBeGreaterThanOrEqual(hh); expect(a).toBeGreaterThanOrEqual(ha);
+  });
+});
+
+describe("corner rows are one outcome", () => {
+  it("never pairs a low total-corner pick with a high first-half range", () => {
+    for (const mu of [6, 8.5, 10, 12]) {
+      for (const pick of ["6.5 Alt", "8.5 Alt", "9.5 Üst", "11.5 Üst"]) {
+        const t = coherentFirstHalf({ corners: pick } as never, mu);
+        const line = Number(pick.split(" ")[0]);
+        if (pick.endsWith("Alt") && line <= 6.5) expect(t.firstHalfCorners).not.toBe("7+");
+        if (pick === "6.5 Alt") expect(t.firstHalfCorners).toBe("0-4");
+      }
+    }
+  });
+  it("risk mode chooses total and first-half corners as one pair", () => {
+    const raw = [
+      { ...market(216, [3.1, 1.3]), sourceOverUnderValue: 6.5 }, { ...market(216, [1.3, 3.0]), sourceOverUnderValue: 9.5 },
+      market(340, [1.5, 2.99, 4.5]),
+    ] as NesineRawMarketSnapshot[];
+    const book = buildBotPicks({ status: "ready", expectedGoals: { home: 1.5, away: 1.2, total: 2.7 }, fullTime: { goalRanges: { "0-1": 0.2, "2-3": 0.5, "4-5": 0.25, "6-plus": 0.05 } }, halfTimeFullTime: null, bothHalvesBtts: null }, null);
+    const t = buildRiskTable(book.table, { ...book.book!, cornerMu: 6 }, raw, "A", "B");
+    if (t.corners === "6.5 Alt") expect(t.firstHalfCorners).toBe("0-4");
+    expect(t.firstHalfCorners).toBeTruthy();
   });
 });

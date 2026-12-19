@@ -4,7 +4,7 @@ import type { NesineCodeMappingReviewRecord } from "../domain/bets/nesine-code-m
 import type { MackolikPublicMatchSource } from "../domain/matches/selected-match-statistics.js";
 import { runAnalysisForClickedNesineMatch } from "./selected-match-analysis.js";
 import { attachNesineOdds } from "./pick-odds.js";
-import { buildRiskTable } from "./risk-picks.js";
+import { buildRiskTable, coherentFirstHalf } from "./risk-picks.js";
 import { attachNamedOdds } from "./named-market-odds.js";
 import { buildBotPicks, type CornerProfile, type OddsHint } from "../domain/bot-picks/bot-picks.js";
 
@@ -112,7 +112,7 @@ export function createSelectedMatchAnalysisHandler(
       const { book, ...visible } = built;
       const quotes = result.marketPipeline.normalization.accepted.map(item => ({ ...item.quote, decimalOdds: item.decimalOdds }));
       const rawMarkets = fixture.rawMarkets ?? [];
-      const table = attachNamedOdds(attachNesineOdds(built.table, quotes), rawMarkets, fixture.homeTeam, fixture.awayTeam);
+      const table = attachNamedOdds(coherentFirstHalf(attachNesineOdds(built.table, quotes), book?.cornerMu ?? null), rawMarkets, fixture.homeTeam, fixture.awayTeam);
       const botPicks = { ...visible, table, riskTable: buildRiskTable(table, book, rawMarkets, fixture.homeTeam, fixture.awayTeam), cornerDiagnostics: cornerResult.diagnostics,
         historyCounts: {
           home: historicalMatches.filter(m => m.homeTeam === fixture.homeTeam || m.awayTeam === fixture.homeTeam).length,
