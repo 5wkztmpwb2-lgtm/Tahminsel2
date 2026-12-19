@@ -363,7 +363,18 @@ export function buildBotPicks(model: GoalModelInput | null | undefined, corners:
   // 1) the most likely full-time result, 2) the most likely score pair inside it. Everything else follows from that pair.
   const msProbs = { "1": marginal(o => msOf(o) === "1"), "0": marginal(o => msOf(o) === "0"), "2": marginal(o => msOf(o) === "2") };
   const bestMs = (Object.entries(msProbs).sort((a, b) => b[1] - a[1])[0]![0]) as "1" | "0" | "2";
-  const primary = dist.find(o => msOf(o) === bestMs)!;
+  // Walk down the hierarchy with marginal probabilities (result -> goal range -> score -> half-time), so the pick agrees with
+  // the model's own most likely goal range instead of drifting to the single likeliest scoreline (which is nearly always 1-0).
+  const sumBy = <K,>(rows: HalfFullOutcome[], key: (o: HalfFullOutcome) => K) => {
+    const m = new Map<K, number>();
+    for (const o of rows) m.set(key(o), (m.get(key(o)) ?? 0) + o.probability);
+    return [...m.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+  };
+  const withinMs = dist.filter(o => msOf(o) === bestMs);
+  const bestRange = sumBy(withinMs, o => rangeOf(ftOf(o)[0] + ftOf(o)[1]));
+  const withinRange = withinMs.filter(o => rangeOf(ftOf(o)[0] + ftOf(o)[1]) === bestRange);
+  const bestFt = sumBy(withinRange, o => o.ft);
+  const primary = withinRange.filter(o => o.ft === bestFt).reduce((a, b) => (b.probability > a.probability ? b : a));
   const others = dist.filter(o => o !== primary).slice(0, 2);
 
   const toScenario = (o: HalfFullOutcome): Scenario => {
