@@ -27,7 +27,9 @@ for (const lg of leagues) {
     if (bot.status !== "ready") continue;
     const gp = calculateGoalProbabilities(bot.evidence);
     if (gp.status === "blocked") continue;
-    const t = buildBotPicks(gp as never, null).table;
+    const F = Number(process.env.HF ?? 1), G = Number(process.env.AF ?? 1);
+    const scaled = { ...gp, expectedGoals: { home: gp.expectedGoals.home * F, away: gp.expectedGoals.away * G, total: gp.expectedGoals.home * F + gp.expectedGoals.away * G } };
+    const t = buildBotPicks(scaled as never, null).table;
     if (!t.ms) continue;
     const { home: gh, away: ga } = m.goals; const tot = gh + ga;
     sumExp += gp.expectedGoals.total; sumAct += tot; nExp++; sumHome += gp.expectedGoals.home; sumHomeAct += gh;

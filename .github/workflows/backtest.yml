@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci --ignore-scripts
-      - run: (npx tsx scripts/backtest.ts 2526; npx tsx scripts/backtest.ts 2425) 2>&1 | tee /tmp/bt.txt
+      - run: (for hf in "1 1" "1.06 0.94" "1.10 0.90" "1.15 0.88"; do set -- $hf; echo "== HF=$1 AF=$2"; HF=$1 AF=$2 npx tsx scripts/backtest.ts 2526; HF=$1 AF=$2 npx tsx scripts/backtest.ts 2425; done) 2>&1 | tee /tmp/bt.txt
       - name: Publish
         if: always()
         run: |
