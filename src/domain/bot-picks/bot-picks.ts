@@ -320,7 +320,9 @@ function makeBook(dist: ProbabilityBook["dist"], corners: CornerProfile | null, 
 
 export function buildBotPicks(model: GoalModelInput | null | undefined, corners: CornerProfile | null, odds?: OddsHint, extras?: { cards?: CornerProfile | null; shots?: CornerProfile | null; shotsOnTarget?: CornerProfile | null; offsides?: CornerProfile | null }): BotPicks {
   const usable = !!model && model.status !== "blocked" && model.expectedGoals.total > 0;
-  const implied = impliedExpectedGoals(odds);
+  // Bots read statistics only. Bookmaker prices never feed the goal model; they are looked up afterwards, only to show the price of a pick.
+  void odds;
+  const implied = null as ReturnType<typeof impliedExpectedGoals>;
   const prior = { home: PRIOR_GOALS.home, away: PRIOR_GOALS.away, total: PRIOR_GOALS.home + PRIOR_GOALS.away };
   let expected: { home: number; away: number; total: number };
   let basis: BotPicks["basis"];

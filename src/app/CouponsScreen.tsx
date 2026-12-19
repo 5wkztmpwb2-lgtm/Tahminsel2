@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
-  MAX_COUPON_LEGS, buildCoupon, combinations, evaluateCoupon, isValidMatchResult, summarizeCoupons,
+  MAX_COUPON_LEGS, botPerformance, buildCoupon, combinations, evaluateCoupon, isValidMatchResult, summarizeCoupons,
   type CouponEvaluation, type CouponLeg, type LegOutcome, type MatchResult, type MatchResults, type SavedCoupon,
 } from "../domain/coupons/coupon-tracker";
 
@@ -190,6 +190,13 @@ export function CouponsScreen(props: CouponsScreenProps) {
 
   const evaluations = useMemo(() => new Map(coupons.map(coupon => [coupon.id, evaluateCoupon(coupon, results)])), [coupons, results]);
   const summary = useMemo(() => summarizeCoupons(coupons, results), [coupons, results]);
+  const performance = useMemo(() => botPerformance(coupons, results), [coupons, results]);
+  const classNames: Record<string, string> = {
+    match_result: "MS", match_result_btts: "MS+KG", half_time_full_time: "İY/MS", correct_score: "Skor", half_time_full_time_score: "İY/MS skor",
+    goal_range: "TGA", six_plus_goals: "6+ gol", both_teams_to_score: "KG", both_halves_btts_yes: "1Y/2Y KG", both_halves_btts_pair: "1Y/2Y KG",
+    corners_total: "Korner", card_points_total: "Kart puanı", team_shots: "Şut", team_shots_on_target: "İsabetli şut",
+  };
+  const modeNames: Record<string, string> = { safe: "Güvenli", risk: "Riskli", manual: "Elle" };
   const newestFirst = useMemo(() => [...coupons].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [coupons]);
   const bucket = (status: CouponEvaluation["status"]) => newestFirst.filter(coupon => evaluations.get(coupon.id)?.status === status);
   const lists = { pending: bucket("pending"), won: bucket("won"), lost: bucket("lost") };
@@ -245,6 +252,17 @@ export function CouponsScreen(props: CouponsScreenProps) {
         {props.storageError ? (
           <Text style={s.error}>Cihaz depolaması okunamadı ya da yazılamadı. Kayıtlı kuponların bozulmaması için eski veri üzerine yazılmıyor; bu oturumda eklediklerin cihaza kaydedilmeyebilir.</Text>
         ) : !props.storageReady ? <Text style={s.small}>Kayıtlı kuponlar yükleniyor…</Text> : null}
+      </View>
+
+      <View style={s.panel}>
+        <Text style={s.panelTitle}>Bot Başarısı</Text>
+        <Text style={s.small}>Sonuçlanan her bot seçimi bir kez sayılır. Kâr: her seçime 1 birim yatırılmış gibi hesaplanır.</Text>
+        {performance.length === 0 ? <Text style={s.muted}>Henüz sonuçlanmış bot seçimi yok. Kupona eklediğin seçimler biten maçlarda burada ölçülür.</Text> : performance.map(r => (
+          <View key={r.mode + r.marketClass} style={s.statRow}>
+            <Text style={s.muted}>{modeNames[r.mode]} · {classNames[r.marketClass] ?? r.marketClass}</Text>
+            <Text style={r.profit >= 0 ? s.value : s.error}>{r.won}/{r.settled} (%{Math.round(r.hitRate * 100)}) · {r.profit >= 0 ? "+" : ""}{r.profit.toFixed(2)}</Text>
+          </View>
+        ))}
       </View>
 
       <View style={s.tabRow}>

@@ -95,6 +95,12 @@ export function findCsvTeamName(query: string, names: Iterable<string>): string 
   return close.length === 1 ? close[0]! : null;
 }
 
+export interface MatchStatLine {
+  cornersHome: number; cornersAway: number; shotsHome: number; shotsAway: number;
+  shotsOnTargetHome?: number; shotsOnTargetAway?: number;
+  yellowHome?: number; yellowAway?: number; redHome?: number; redAway?: number;
+}
+
 export function createFootballDataSource(options: FootballDataOptions = {}) {
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? Date.now;
@@ -145,12 +151,33 @@ export function createFootballDataSource(options: FootballDataOptions = {}) {
     return { rows, notes };
   }
 
-  return { recentStats, remainingRequests: () => null as number | null };
+  /** Finished-match statistics (corners, cards, shots) for settling coupons; null when the match is not in the CSV files (yet). */
+  async function findMatchStats(homeTeam: string, awayTeam: string, kickoffMs: number): Promise<MatchStatLine | null> {
+    const data = await load();
+    const names = new Set<string>();
+    for (const m of data.matches) { names.add(m.home); names.add(m.away); }
+    const home = findCsvTeamName(homeTeam, names), away = findCsvTeamName(awayTeam, names);
+    if (!home || !away) return null;
+    const hit = data.matches.find(m => m.home === home && m.away === away && Math.abs(m.date - kickoffMs) <= 2 * 86_400_000);
+    if (!hit || hit.home_.corners === undefined || hit.home_.shots === undefined) return null;
+    const h = hit.home_, a = hit.away_;
+    return {
+      cornersHome: h.corners!, cornersAway: a.corners!, shotsHome: h.shots!, shotsAway: a.shots!,
+      ...(h.shotsOnTarget !== undefined && a.shotsOnTarget !== undefined ? { shotsOnTargetHome: h.shotsOnTarget, shotsOnTargetAway: a.shotsOnTarget } : {}),
+      ...(h.yellow !== undefined && a.yellow !== undefined ? { yellowHome: h.yellow, yellowAway: a.yellow, redHome: h.red ?? 0, redAway: a.red ?? 0 } : {}),
+    };
+  }
+
+  return { recentStats, findMatchStats, remainingRequests: () => null as number | null };
 }
 
 /** Uses the first source that returns enough matches for a team. */
-export function combineStatSources(sources: Array<{ name: string; source: { recentStats: (team: string) => Promise<TeamRecentStats>; remainingRequests: () => number | null } }>) {
+export function combineStatSources(sources: Array<{ name: string; source: { recentStats: (team: string) => Promise<TeamRecentStats>; remainingRequests: () => number | null; findMatchStats?: (home: string, away: string, kickoffMs: number) => Promise<MatchStatLine | null> } }>) {
   return {
+    async findMatchStats(home: string, away: string, kickoffMs: number): Promise<MatchStatLine | null> {
+      for (const { source } of sources) { const found = await source.findMatchStats?.(home, away, kickoffMs); if (found) return found; }
+      return null;
+    },
     async recentStats(team: string): Promise<TeamRecentStats> {
       const notes: string[] = [];
       let best: TeamRecentStats = { rows: [], notes };
