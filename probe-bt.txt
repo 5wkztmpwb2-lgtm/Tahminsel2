@@ -1,0 +1,76 @@
+== HF=1 AF=1
+BT season 2526 maç 2617
+BT beklenen toplam gol 2.75 gerçek 2.77 | ev beklenen 1.44 gerçek 1.54
+BT MS 2617 48.2%
+BT TGA 2617 46.4%
+BT Skor 2617 9.1%
+BT MS+KG 2617 23.8%
+BT baz: hep ev sahibi 2617 43.1%
+BT baz: hep 2-3 gol 2617 46.9%
+BT TGA marj. en olası 2617 46.7%
+BT season 2425 maç 2651
+BT beklenen toplam gol 2.79 gerçek 2.80 | ev beklenen 1.46 gerçek 1.53
+BT MS 2651 50.8%
+BT TGA 2651 45.0%
+BT Skor 2651 8.5%
+BT MS+KG 2651 25.6%
+BT baz: hep ev sahibi 2651 43.7%
+BT baz: hep 2-3 gol 2651 46.1%
+BT TGA marj. en olası 2651 44.9%
+== HF=1.06 AF=0.94
+BT season 2526 maç 2617
+BT beklenen toplam gol 2.75 gerçek 2.77 | ev beklenen 1.44 gerçek 1.54
+BT MS 2617 48.1%
+BT TGA 2617 46.5%
+BT Skor 2617 9.0%
+BT MS+KG 2617 23.8%
+BT baz: hep ev sahibi 2617 43.1%
+BT baz: hep 2-3 gol 2617 46.9%
+BT TGA marj. en olası 2617 46.7%
+BT season 2425 maç 2651
+BT beklenen toplam gol 2.79 gerçek 2.80 | ev beklenen 1.46 gerçek 1.53
+BT MS 2651 51.6%
+BT TGA 2651 45.0%
+BT Skor 2651 8.1%
+BT MS+KG 2651 25.2%
+BT baz: hep ev sahibi 2651 43.7%
+BT baz: hep 2-3 gol 2651 46.1%
+BT TGA marj. en olası 2651 44.9%
+== HF=1.10 AF=0.90
+BT season 2526 maç 2617
+BT beklenen toplam gol 2.75 gerçek 2.77 | ev beklenen 1.44 gerçek 1.54
+BT MS 2617 47.5%
+BT TGA 2617 46.7%
+BT Skor 2617 8.5%
+BT MS+KG 2617 24.2%
+BT baz: hep ev sahibi 2617 43.1%
+BT baz: hep 2-3 gol 2617 46.9%
+BT TGA marj. en olası 2617 46.7%
+BT season 2425 maç 2651
+BT beklenen toplam gol 2.79 gerçek 2.80 | ev beklenen 1.46 gerçek 1.53
+BT MS 2651 50.8%
+BT TGA 2651 45.2%
+BT Skor 2651 8.3%
+BT MS+KG 2651 25.5%
+BT baz: hep ev sahibi 2651 43.7%
+BT baz: hep 2-3 gol 2651 46.1%
+BT TGA marj. en olası 2651 44.9%
+== HF=1.15 AF=0.88
+BT season 2526 maç 2617
+BT beklenen toplam gol 2.75 gerçek 2.77 | ev beklenen 1.44 gerçek 1.54
+BT MS 2617 47.3%
+BT TGA 2617 46.5%
+BT Skor 2617 8.6%
+BT MS+KG 2617 24.1%
+BT baz: hep ev sahibi 2617 43.1%
+BT baz: hep 2-3 gol 2617 46.9%
+BT TGA marj. en olası 2617 46.7%
+BT season 2425 maç 2651
+BT beklenen toplam gol 2.79 gerçek 2.80 | ev beklenen 1.46 gerçek 1.53
+BT MS 2651 49.8%
+BT TGA 2651 45.3%
+BT Skor 2651 8.4%
+BT MS+KG 2651 25.2%
+BT baz: hep ev sahibi 2651 43.7%
+BT baz: hep 2-3 gol 2651 46.1%
+BT TGA marj. en olası 2651 44.9%
