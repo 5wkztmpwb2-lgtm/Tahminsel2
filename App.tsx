@@ -467,7 +467,7 @@ export default function App() {
   }, [fixtures, search, dayFilter]);
   const stats = analysis?.statistics.statistics ?? [];
   const menu = ([["predictions", "Maçlar", "▦"], ["status", "Sistem", "⚙"], ["coupons", "Kuponlar", "▤"], ["archive", "Veri Havuzu", "▥"]] as const);
-  const logo = <View style={styles.brandRow}><View style={styles.logoMark}><Text style={styles.logoBall}>⬡</Text><Text style={styles.logoDot}>●</Text></View><View><Text style={styles.brand}>TAHMİNSEL</Text><Text style={styles.subtitle}>Football Intelligence</Text></View></View>;
+  const logo = <View style={styles.brandRow}><View style={styles.logoMark}><Text style={styles.logoBall}>⬡</Text><Text style={styles.logoDot}>●</Text></View>{width >= 700 ? <View><Text style={styles.brand}>TAHMİNSEL</Text><Text style={styles.subtitle}>Football Intelligence</Text></View> : null}</View>;
   const analysisPanel = (
     <View style={styles.panel}>
       <View style={styles.panelHeadingRow}><View><Text style={styles.panelTitle}>Maç Analizi</Text><Text style={styles.muted}>{selected ? selected.competition+" · "+selectedKickoff : "Analiz etmek için bir maç seç."}</Text></View>{selected ? <Pressable onPress={() => {setSelected(null);setAnalysis(null);}} style={styles.iconButton}><Text style={styles.iconButtonText}>×</Text></Pressable> : null}</View>
