@@ -1,4 +1,5 @@
 import { normalize, sameTeam } from "./mackolik-feed-history.js";
+import type { HistoricalTeamMatch } from "../analysis/historical-profile.js";
 import type { TeamMatchStat, TeamRecentStats } from "./api-football-source.js";
 
 /**
@@ -16,6 +17,7 @@ interface CsvMatch {
   away: string;
   home_: Record<string, number>;
   away_: Record<string, number>;
+  goals: { home: number; away: number; homeHt?: number; awayHt?: number };
 }
 
 export interface FootballDataOptions {
@@ -46,7 +48,7 @@ export function parseFootballDataCsv(league: string, csv: string): CsvMatch[] {
   const lines = csv.replace(/^\uFEFF/, "").trim().split(/\r?\n/);
   const head = (lines.shift() ?? "").split(",");
   const col = (k: string) => head.indexOf(k);
-  const idx = { date: col("Date"), home: col("HomeTeam"), away: col("AwayTeam"), fthg: col("FTHG") };
+  const idx = { date: col("Date"), home: col("HomeTeam"), away: col("AwayTeam"), fthg: col("FTHG"), ftag: col("FTAG") };
   if (Object.values(idx).some(i => i < 0)) return [];
   const stat = (cells: string[], key: string) => {
     const i = col(key);
@@ -66,7 +68,9 @@ export function parseFootballDataCsv(league: string, csv: string): CsvMatch[] {
       const hv = stat(cells, h), av = stat(cells, a);
       if (hv !== undefined && av !== undefined) { home_[key] = hv; away_[key] = av; }
     }
-    out.push({ league, date, home: cells[idx.home]!, away: cells[idx.away]!, home_, away_ });
+    const goals = { home: Number(cells[idx.fthg]), away: Number(cells[idx.ftag]), homeHt: stat(cells, "HTHG"), awayHt: stat(cells, "HTAG") };
+    if (!Number.isFinite(goals.home) || !Number.isFinite(goals.away)) continue;
+    out.push({ league, date, home: cells[idx.home]!, away: cells[idx.away]!, home_, away_, goals });
   }
   return out;
 }
@@ -168,7 +172,33 @@ export function createFootballDataSource(options: FootballDataOptions = {}) {
     };
   }
 
-  return { recentStats, findMatchStats, remainingRequests: () => null as number | null };
+  /** Last finished matches (with goals and half-time goals) of the two clicked teams, written with the clicked teams' own spelling. */
+  async function recentGoalMatches(homeTeam: string, awayTeam: string, perTeamLimit = 12): Promise<HistoricalTeamMatch[]> {
+    const data = await load();
+    const names = new Set<string>();
+    for (const m of data.matches) { names.add(m.home); names.add(m.away); }
+    const wanted = [[homeTeam, findCsvTeamName(homeTeam, names)], [awayTeam, findCsvTeamName(awayTeam, names)]] as const;
+    const seen = new Set<string>();
+    const out: HistoricalTeamMatch[] = [];
+    for (const [label, csvName] of wanted) {
+      if (!csvName) continue;
+      const rows = data.matches.filter(m => m.home === csvName || m.away === csvName).sort((a, b) => b.date - a.date).slice(0, perTeamLimit);
+      for (const m of rows) {
+        const id = "fd-" + m.league + "-" + m.date + "-" + m.home + "-" + m.away;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const rename = (name: string) => (name === wanted[0][1] ? homeTeam : name === wanted[1][1] ? awayTeam : name);
+        out.push({
+          status: "completed", matchId: id, competition: m.league, kickoff: new Date(m.date).toISOString(),
+          homeTeam: rename(m.home), awayTeam: rename(m.away), homeGoals: m.goals.home, awayGoals: m.goals.away,
+          ...(m.goals.homeHt !== undefined && m.goals.awayHt !== undefined ? { homeFirstHalfGoals: m.goals.homeHt, awayFirstHalfGoals: m.goals.awayHt } : {}),
+        });
+      }
+    }
+    return out;
+  }
+
+  return { recentStats, findMatchStats, recentGoalMatches, remainingRequests: () => null as number | null };
 }
 
 /** Uses the first source that returns enough matches for a team. */

@@ -19,8 +19,9 @@ const cornerSource = createMackolikPublicMatchSource();
 // Optional: corner/card/shot averages from API-Football when the owner sets API_FOOTBALL_KEY (free plan: 100 requests/day).
 const apiFootballSource = process.env.API_FOOTBALL_KEY ? createApiFootballSource({ apiKey: process.env.API_FOOTBALL_KEY }) : null;
 // Corner/card/shot averages: free football-data.co.uk CSVs first (major European leagues), API-Football as a fallback.
+const footballData = createFootballDataSource();
 const apiFootball = combineStatSources([
-  { name: "csv", source: createFootballDataSource() },
+  { name: "csv", source: footballData },
   ...(apiFootballSource ? [{ name: "api", source: apiFootballSource }] : []),
 ]);
 
@@ -52,7 +53,15 @@ const runtime = createTahminselRuntime({
     return validSession(h.startsWith('Bearer ') ? h.slice(7) : '');
   },
   // Per clicked match: the last 12 weeks (read backwards, stops once both teams have enough matches) of Maçkolik's public daily result feed, kept in memory only.
-  loadHistoricalMatches: fixture => loadFeedHistory(fixture),
+  // Goal history: football-data.co.uk results (fast, covers the major leagues) first; Maçkolik's daily feed fills the gaps (other leagues, early season).
+  loadHistoricalMatches: async fixture => {
+    const csvRows = await footballData.recentGoalMatches(fixture.homeTeam, fixture.awayTeam).catch(() => []);
+    const count = (team: string) => csvRows.filter(m => m.homeTeam === team || m.awayTeam === team).length;
+    if (count(fixture.homeTeam) >= 6 && count(fixture.awayTeam) >= 6) return csvRows;
+    const feedRows = await loadFeedHistory(fixture).catch(() => []);
+    const keys = new Set(csvRows.map(m => m.kickoff.slice(0, 10) + "|" + m.homeTeam + "|" + m.awayTeam));
+    return [...csvRows, ...feedRows.filter(m => !keys.has(m.kickoff.slice(0, 10) + "|" + m.homeTeam + "|" + m.awayTeam))];
+  },
   codeMappingReviews: APPROVED_NESINE_CODE_MAPPINGS,
   loadCornerProfile: fixture => loadTeamStatsProfiles(fixture, apiFootball),
   findMatchStats: (home, away, kickoffMs) => apiFootball.findMatchStats(home, away, kickoffMs),
