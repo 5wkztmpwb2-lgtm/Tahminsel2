@@ -55,7 +55,7 @@ const runtime = createTahminselRuntime({
   // Per clicked match: the last 12 weeks (read backwards, stops once both teams have enough matches) of Maçkolik's public daily result feed, kept in memory only.
   // Goal history: football-data.co.uk results (fast, covers the major leagues) first; Maçkolik's daily feed fills the gaps (other leagues, early season).
   loadHistoricalMatches: async fixture => {
-    const csvRows = await footballData.recentGoalMatches(fixture.homeTeam, fixture.awayTeam).catch(() => []);
+    const csvRows = await footballData.recentGoalMatches(fixture.homeTeam, fixture.awayTeam, fixture.competition).catch(() => []);
     const count = (team: string) => csvRows.filter(m => m.homeTeam === team || m.awayTeam === team).length;
     if (count(fixture.homeTeam) >= 6 && count(fixture.awayTeam) >= 6) return csvRows;
     const feedRows = await loadFeedHistory(fixture).catch(() => []);

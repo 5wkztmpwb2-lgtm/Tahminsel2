@@ -172,8 +172,9 @@ export function createFootballDataSource(options: FootballDataOptions = {}) {
     };
   }
 
+  /** Rows carry the clicked fixture's competition name: the goal model only compares matches of the same competition label. */
   /** Last finished matches (with goals and half-time goals) of the two clicked teams, written with the clicked teams' own spelling. */
-  async function recentGoalMatches(homeTeam: string, awayTeam: string, perTeamLimit = 12): Promise<HistoricalTeamMatch[]> {
+  async function recentGoalMatches(homeTeam: string, awayTeam: string, competition: string, perTeamLimit = 12): Promise<HistoricalTeamMatch[]> {
     const data = await load();
     const names = new Set<string>();
     for (const m of data.matches) { names.add(m.home); names.add(m.away); }
@@ -189,7 +190,7 @@ export function createFootballDataSource(options: FootballDataOptions = {}) {
         seen.add(id);
         const rename = (name: string) => (name === wanted[0][1] ? homeTeam : name === wanted[1][1] ? awayTeam : name);
         out.push({
-          status: "completed", matchId: id, competition: m.league, kickoff: new Date(m.date).toISOString(),
+          status: "completed", matchId: id, competition, kickoff: new Date(m.date).toISOString(),
           homeTeam: rename(m.home), awayTeam: rename(m.away), homeGoals: m.goals.home, awayGoals: m.goals.away,
           ...(m.goals.homeHt !== undefined && m.goals.awayHt !== undefined ? { homeFirstHalfGoals: m.goals.homeHt, awayFirstHalfGoals: m.goals.awayHt } : {}),
         });
