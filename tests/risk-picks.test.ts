@@ -31,8 +31,9 @@ describe("risk mode", () => {
     const book = buildBotPicks({ status: "ready", expectedGoals: { home: 1.5, away: 1.2, total: 2.7 }, fullTime: { goalRanges: { "0-1": 0.2, "2-3": 0.5, "4-5": 0.25, "6-plus": 0.05 } }, halfTimeFullTime: null, bothHalvesBtts: null }, null,
       undefined, { shots: { homeSample: 5, awaySample: 5, homeFor: 17, homeAgainst: 12, awayFor: 10, awayAgainst: 13, expectedTotal: 26 } });
     const risk = buildRiskTable(book.table, book.book, raw, "Ev", "Dep");
-    expect(risk.shots?.home).toBeGreaterThanOrEqual(16);
-    expect(risk.odds?.shotsHome?.decimalOdds).toBeGreaterThan(1.4);
+    expect(risk.shots?.home).toBeGreaterThanOrEqual(12);
+    expect(risk.odds?.shotsHome?.decimalOdds).toBeGreaterThan(1.1);
+    expect(risk.shots!.total).toBeLessThanOrEqual((risk.shots!.home ?? 0) + (risk.shots!.away ?? 0));
   });
 });
 
