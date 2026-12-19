@@ -22,7 +22,7 @@ console.log("E2E fixtures count", Array.isArray(list) ? list.length : Object.key
 const arr = Array.isArray(list) ? list : [];
 console.log("E2E competitions", [...new Set(arr.map(x => x.competition))].slice(0, 60).join(" | "));
 const picks = [];
-for (const re of [/dortmund/i, /3\. liga|3\.liga/i, /galatasaray|fenerbah|beşikta|trabzon|başakşehir/i, /arsenal|chelsea|liverpool|man(chester)? (city|utd|united)|tottenham/i, /barcelona|real madrid|atletico|sevilla/i, /milan|inter|juventus|napoli|roma/i, /psg|paris|marseille|lyon/i]) {
+for (const re of [/liverpool/i, /dortmund/i, /3\. liga|3\.liga/i, /galatasaray|fenerbah|beşikta|trabzon|başakşehir/i, /arsenal|chelsea|liverpool|man(chester)? (city|utd|united)|tottenham/i, /barcelona|real madrid|atletico|sevilla/i, /milan|inter|juventus|napoli|roma/i, /psg|paris|marseille|lyon/i]) {
   const f = arr.find(x => re.test(x.homeTeam + " " + x.awayTeam + " " + x.competition) && !picks.includes(x));
   if (f) picks.push(f);
 }
@@ -33,7 +33,7 @@ for (const f of picks) {
   try {
     const j = JSON.parse(t); const b = j.botPicks ?? {};
     const sum = tb => tb ? JSON.stringify({ ms: tb.ms, msKg: tb.msKg, htft: tb.htft, score: tb.score, htftScore: tb.htftScore, kg2: tb.bothHalvesKg, tga: tb.tga, corners: tb.corners, fhc: tb.firstHalfCorners, cards: tb.cards, shots: tb.shots, sot: tb.shotsOnTarget, off: tb.offsides, nOdds: Object.keys(tb.odds ?? {}).length }) : "yok";
-    console.log("E2E diag", JSON.stringify(b.cornerDiagnostics), JSON.stringify(b.historyCounts), "basis", b.basis);
+    console.log("E2E goalprob", JSON.stringify(j.expertBots?.goalProbabilities)?.slice(0, 700)); console.log("E2E diag", JSON.stringify(b.cornerDiagnostics), JSON.stringify(b.historyCounts), "basis", b.basis);
     console.log("E2E safe", sum(b.table)); console.log("E2E risk", sum(b.riskTable));
   } catch { console.log("E2E body", t.slice(0, 300)); }
 }
