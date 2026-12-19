@@ -13,8 +13,38 @@ import {
  * (model probability x Nesine odds) and takes the best one, instead of always taking the most likely (shortest-priced) option.
  * Options the model gives less than MIN_PROBABILITY are never chosen, and prices below MIN_ODDS are avoided when a better one exists.
  */
-export const MIN_PROBABILITY = 0.22;
+export const MIN_PROBABILITY = 0.3;
 export const MIN_ODDS = 1.7;
+
+const FIRST_HALF_SHARE = 0.45;
+const RANGE_OF = (h: number): "0-4" | "5-6" | "7+" => (h <= 4 ? "0-4" : h <= 6 ? "5-6" : "7+");
+function binomial(n: number, q: number): number[] {
+  const out = [Math.pow(1 - q, n)];
+  for (let k = 1; k <= n; k += 1) out.push(out[k - 1]! * ((n - k + 1) / k) * (q / (1 - q)));
+  return out;
+}
+/** P(total corners event AND first-half range): first-half corners are a share of the total, so the two rows are one joint outcome. */
+export function jointCornerProbs(mu: number, totalHit: (total: number) => boolean): Record<"0-4" | "5-6" | "7+", number> {
+  const pmf = cornerDistribution(Math.max(mu, 0.5), 1.35);
+  const out = { "0-4": 0, "5-6": 0, "7+": 0 };
+  pmf.forEach((pt, t) => {
+    if (!totalHit(t)) return;
+    binomial(t, FIRST_HALF_SHARE).forEach((ph, h) => { out[RANGE_OF(h)] += pt * ph; });
+  });
+  return out;
+}
+const parseCornerPick = (text: string | undefined): ((t: number) => boolean) | null => {
+  const m = /^(\d+(?:\.\d+)?)\s+(Alt|Üst)$/.exec((text ?? "").trim());
+  return m ? (t: number) => (m[2] === "Üst" ? t > Number(m[1]) : t < Number(m[1])) : null;
+};
+/** Safe mode: keep the total-corner pick and choose the first-half range that fits it best. */
+export function coherentFirstHalf(table: PickTable, cornerMu: number | null): PickTable {
+  const hit = parseCornerPick(table.corners ?? undefined);
+  if (!hit || cornerMu === null) return table;
+  const probs = jointCornerProbs(cornerMu, hit);
+  const best = (Object.keys(probs) as Array<keyof typeof probs>).reduce((a, b) => (probs[b] > probs[a] ? b : a));
+  return { ...table, firstHalfCorners: best };
+}
 
 export interface Candidate<T> { value: T; odds: PickOdds; p: number }
 
@@ -42,21 +72,27 @@ const TGA_IDS = ["0-1", "2-3", "4-5", "6-plus"] as const;
 const TGA_LABEL = { "0-1": "0-1 Gol", "2-3": "2-3 Gol", "4-5": "4-5 Gol", "6-plus": "6+ Gol" } as const;
 const tgaOf = (t: number) => (t <= 1 ? "0-1" : t <= 3 ? "2-3" : t <= 5 ? "4-5" : "6-plus");
 
-/** Team-line market ("Bayern 22+"): best line per side, each side chosen on its own. */
+/** Team-line market ("Bayern 22+"): best line per side. A side never exceeds its cap (e.g. shots on target <= shots) and the total never exceeds home + away. */
 function teamPick(
   raw: readonly NesineRawMarketSnapshot[], mtid: number, marketId: string, prefix: string, mu: { home: number; away: number } | null,
-  base: TeamCounts | null, homeTeam: string, awayTeam: string, odds: Record<string, PickOdds>, dispersion: number,
+  base: TeamCounts | null, homeTeam: string, awayTeam: string, odds: Record<string, PickOdds>, dispersion: number, caps?: TeamCounts | null,
 ): TeamCounts | null {
   if (!mu || !base) return base;
   const lines = parseTeamLines(raw, mtid, homeTeam, awayTeam);
   if (!lines) return base;
   const out = { ...base };
-  const sides = [["Home", "home", mu.home, homeTeam], ["Away", "away", mu.away, awayTeam], ["Total", "total", mu.home + mu.away, "Toplam"]] as const;
-  for (const [key, side, mean, name] of sides) {
+  const pick = (key: string, side: "home" | "away" | "total", mean: number, name: string, cap: number) => {
     const pmf = cornerDistribution(Math.max(mean, 0.5), dispersion);
-    const best = chooseRisky(lines[side].map(l => ({ value: l.line, p: overProbability(pmf, l.line - 0.5), odds: { decimalOdds: l.odds, marketId, selectionId: side + "-" + l.line, label: name + " " + l.line + "+", line: l.line } })));
-    if (best) { out[side] = best.value; odds[prefix + key] = best.odds; }
-  }
+    const usable = lines[side].filter(l => l.line <= cap);
+    const best = chooseRisky(usable.map(l => ({ value: l.line, p: overProbability(pmf, l.line - 0.5), odds: { decimalOdds: l.odds, marketId, selectionId: side + "-" + l.line, label: name + " " + l.line + "+", line: l.line } })));
+    if (best) { out[side] = best.value; odds[prefix + key] = best.odds; return true; }
+    return false;
+  };
+  const okHome = pick("Home", "home", mu.home, homeTeam, caps?.home ?? Infinity);
+  const okAway = pick("Away", "away", mu.away, awayTeam, caps?.away ?? Infinity);
+  const sum = (okHome ? out.home : 0) + (okAway ? out.away : 0);
+  const okTotal = pick("Total", "total", mu.home + mu.away, "Toplam", Math.min(caps?.total ?? Infinity, okHome && okAway ? sum : Infinity));
+  if (!okTotal) { out.total = out.home + out.away; delete odds[prefix + "Total"]; }
   return out;
 }
 
@@ -104,24 +140,32 @@ export function buildRiskTable(safe: PickTable, book: ProbabilityBook | undefine
   }
 
   if (book.cornerMu !== null) {
-    const pmf = cornerDistribution(Math.max(book.cornerMu, 0.5), 1.35);
-    const cands = marketsOf(raw, 216).flatMap(m => {
+    // Total corners and first-half corners are chosen together as one outcome (value of the pair), so they can never contradict.
+    const mu = book.cornerMu;
+    const totals = marketsOf(raw, 216).flatMap(m => {
       const line = Number(m.sourceOverUnderValue);
       if (!Number.isFinite(line)) return [];
       return ([[1, "Alt", "under"], [2, "Üst", "over"]] as const).flatMap(([code, word, id]) => {
         const hit = m.outcomes.find(o => Number(o.selectionCode) === code && o.available && o.decimalOdds);
-        return hit?.decimalOdds ? [{ value: line.toFixed(1) + " " + word, p: id === "over" ? overProbability(pmf, line) : 1 - overProbability(pmf, line), odds: { decimalOdds: hit.decimalOdds, marketId: "total-corners-over-under", selectionId: id, line, label: "Korner " + line.toFixed(1) + " " + word } }] : [];
+        return hit?.decimalOdds ? [{ line, word, id, odds: hit.decimalOdds }] : [];
       });
     });
-    const pick = chooseRisky(cands);
-    if (pick) { table.corners = pick.value; odds.corners = pick.odds; }
-
-    const probs = firstHalfCornerProbs(book.cornerMu);
-    const fh = chooseRisky((Object.keys(FIRST_HALF_CORNER_CODE) as Array<keyof typeof probs>).flatMap(range => {
-      const price = priceByCode(raw, MTID_FIRST_HALF_CORNER_RANGE, FIRST_HALF_CORNER_CODE[range]!);
-      return price ? [{ value: range, p: probs[range], odds: { decimalOdds: price, marketId: "first-half-corner-range", selectionId: range, label: "1. yarı korner " + range } }] : [];
-    }));
-    if (fh) { table.firstHalfCorners = fh.value; odds.firstHalfCorners = fh.odds; }
+    const probsOfTotal = (t: { line: number; id: string }) => jointCornerProbs(mu, n => (t.id === "over" ? n > t.line : n < t.line));
+    const pairs = totals.flatMap(t => {
+      const probs = probsOfTotal(t);
+      return (Object.keys(probs) as Array<keyof typeof probs>).flatMap(range => {
+        const price = priceByCode(raw, MTID_FIRST_HALF_CORNER_RANGE, FIRST_HALF_CORNER_CODE[range]!);
+        return price ? [{ value: { t, range }, p: probs[range], odds: { decimalOdds: t.odds * price, marketId: "pair", selectionId: range, label: "" } }] : [];
+      });
+    });
+    const pair = chooseRisky(pairs, 0.08);
+    if (pair) {
+      const { t, range } = pair.value;
+      table.corners = t.line.toFixed(1) + " " + t.word;
+      odds.corners = { decimalOdds: t.odds, marketId: "total-corners-over-under", selectionId: t.id, line: t.line, label: "Korner " + t.line.toFixed(1) + " " + t.word };
+      table.firstHalfCorners = range;
+      odds.firstHalfCorners = { decimalOdds: priceByCode(raw, MTID_FIRST_HALF_CORNER_RANGE, FIRST_HALF_CORNER_CODE[range]!)!, marketId: "first-half-corner-range", selectionId: range, label: "1. yarı korner " + range };
+    }
   }
 
   if (book.cardMu !== null) {
@@ -139,7 +183,7 @@ export function buildRiskTable(safe: PickTable, book: ProbabilityBook | undefine
   }
 
   table.shots = teamPick(raw, MTID_TEAM_SHOTS, "team-shots", "shots", book.team.shots, safe.shots, homeTeam, awayTeam, odds, 1.5);
-  table.shotsOnTarget = teamPick(raw, MTID_TEAM_SHOTS_ON_TARGET, "team-shots-on-target", "sot", book.team.shotsOnTarget, safe.shotsOnTarget, homeTeam, awayTeam, odds, 1.5);
+  table.shotsOnTarget = teamPick(raw, MTID_TEAM_SHOTS_ON_TARGET, "team-shots-on-target", "sot", book.team.shotsOnTarget, safe.shotsOnTarget, homeTeam, awayTeam, odds, 1.5, table.shots);
   table.offsides = teamPick(raw, MTID_TEAM_OFFSIDES, "team-offsides", "off", book.team.offsides, safe.offsides, homeTeam, awayTeam, odds, 1.5);
   return { ...table, odds };
 }
