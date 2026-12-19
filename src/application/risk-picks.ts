@@ -91,7 +91,8 @@ function teamPick(
   const okHome = pick("Home", "home", mu.home, homeTeam, caps?.home ?? Infinity);
   const okAway = pick("Away", "away", mu.away, awayTeam, caps?.away ?? Infinity);
   const sum = (okHome ? out.home : 0) + (okAway ? out.away : 0);
-  pick("Total", "total", mu.home + mu.away, "Toplam", Math.min(caps?.total ?? Infinity, okHome && okAway ? sum : Infinity));
+  const okTotal = pick("Total", "total", mu.home + mu.away, "Toplam", Math.min(caps?.total ?? Infinity, okHome && okAway ? sum : Infinity));
+  if (!okTotal) { out.total = out.home + out.away; delete odds[prefix + "Total"]; }
   return out;
 }
 
