@@ -9,7 +9,7 @@ const STEP_DAYS = 7;
 const ENOUGH_MATCHES = 6;
 const ENOUGH_PER_VENUE = 3;
 const CONCURRENCY = 7;
-const MAX_LOAD_MS = 25_000;
+const MAX_LOAD_MS = 15_000; // stop early and use what is loaded (days stay cached, so the next click starts further ahead); must stay below the 20 s analysis deadline
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 interface FinishedRow {
