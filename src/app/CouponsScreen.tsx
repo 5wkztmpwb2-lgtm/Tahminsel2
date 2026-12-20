@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
-  MAX_COUPON_LEGS, botPerformance, buildCoupon, combinations, evaluateCoupon, isValidMatchResult, parseStoredCoupons, parseStoredResults, summarizeCoupons,
+  MAX_COMBINATIONS, MAX_COUPON_LEGS, botPerformance, combinationCount, buildCoupon, combinations, evaluateCoupon, isValidMatchResult, parseStoredCoupons, parseStoredResults, summarizeCoupons,
   type CouponEvaluation, type CouponLeg, type LegOutcome, type MatchResult, type MatchResults, type SavedCoupon,
 } from "../domain/coupons/coupon-tracker";
 
@@ -24,6 +24,7 @@ export interface CouponsScreenProps {
 
 const ERRORS: Record<string, string> = {
   coupon_needs_a_selection: "Kuponda en az bir seçim olmalı.",
+  too_many_combinations: "Çok fazla kombinasyon (en fazla " + MAX_COMBINATIONS + "). Sistem boyutunu değiştir.",
   too_many_selections: "Bir kuponda en fazla " + MAX_COUPON_LEGS + " seçim olabilir.",
   invalid_system_size: "Sistem büyüklüğü seçim sayısından fazla olamaz.",
   invalid_stake: "Geçerli bir kupon tutarı gir.",
@@ -179,7 +180,9 @@ export function CouponsScreen(props: CouponsScreenProps) {
   const { cart, coupons, results } = props;
   const [section, setSection] = useState<Section>(cart.length > 0 ? "create" : "pending");
   const [sizeChoice, setSizeChoice] = useState<number | null>(null);
-  const [stakeText, setStakeText] = useState("100");
+  const [stakeText, setStakeText] = useState("1");
+  const [kind, setKind] = useState<"single" | "multi" | "system">("multi");
+  const [misliText, setMisliText] = useState("1");
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshNote, setRefreshNote] = useState<string | null>(null);
@@ -206,11 +209,15 @@ export function CouponsScreen(props: CouponsScreenProps) {
   const lists = { pending: bucket("pending"), won: bucket("won"), lost: bucket("lost") };
 
   const n = cart.length;
-  const size = sizeChoice !== null && sizeChoice >= 1 && sizeChoice <= n ? sizeChoice : n;
-  const stake = parseNumber(stakeText);
+  const size = kind === "single" ? 1 : kind === "multi" ? n : (sizeChoice !== null && sizeChoice >= 1 && sizeChoice <= n ? sizeChoice : Math.max(1, Math.min(n, 2)));
+  const unit = parseNumber(stakeText);
+  const misli = Math.max(1, Math.floor(parseNumber(misliText)) || 1);
+  const comboCount = combinationCount(n, size);
   const combos = useMemo(() => combinations(n, size), [n, size]);
-  const perCombo = combos.length > 0 && Number.isFinite(stake) && stake > 0 ? stake / combos.length : 0;
+  const stake = Number.isFinite(unit) && unit > 0 ? unit * comboCount * misli : NaN;
+  const perCombo = unit > 0 ? unit * misli : 0;
   const bestCase = combos.reduce((total, combo) => total + perCombo * combo.reduce((product, index) => product * cart[index]!.decimalOdds, 1), 0);
+  const maxOdds = combos.reduce((total, combo) => total + combo.reduce((product, index) => product * cart[index]!.decimalOdds, 1), 0);
 
   const save = () => {
     try {
@@ -308,22 +315,36 @@ export function CouponsScreen(props: CouponsScreenProps) {
                   <Pressable onPress={() => props.onRemoveFromCart(leg.fixtureId)} style={s.removeButton}><Text style={s.removeText}>×</Text></Pressable>
                 </View>
               ))}
-              <Text style={s.fieldLabel}>Sistem ({n} seçimden kaçlı)</Text>
               <View style={s.chipRow}>
-                {Array.from({ length: n }, (_, index) => index + 1).map(value => (
-                  <Pressable key={value} onPress={() => setSizeChoice(value)} style={[s.sizeChip, size === value && s.sizeChipActive]}>
-                    <Text style={size === value ? s.sizeChipTextActive : s.sizeChipText}>{value}/{n}</Text>
+                {([["single", "Tekli (" + n + ")"], ["multi", "Kombine (" + n + ")"], ["system", "Sistem"]] as const).map(([key, label]) => (
+                  <Pressable key={key} onPress={() => setKind(key)} style={[s.sizeChip, kind === key && s.sizeChipActive]}>
+                    <Text style={kind === key ? s.sizeChipTextActive : s.sizeChipText}>{label}</Text>
                   </Pressable>
                 ))}
               </View>
+              {kind === "system" ? (
+                <>
+                  <Text style={s.fieldLabel}>Sistem Seçimi ({n} seçimden kaçlı)</Text>
+                  <View style={s.chipRow}>
+                    {Array.from({ length: n }, (_, index) => index + 1).map(value => (
+                      <Pressable key={value} onPress={() => setSizeChoice(value)} style={[s.sizeChip, size === value && s.sizeChipActive]}>
+                        <Text style={size === value ? s.sizeChipTextActive : s.sizeChipText}>{value}/{n}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </>
+              ) : null}
               <Text style={s.small}>
-                {size === n ? "Tüm seçimler tutmalı (kombine)." : size + "'li sistem: her " + size + " seçimlik kombinasyon ayrı oynanır."}
+                {kind === "single" ? "Her seçim ayrı tekli oynanır." : kind === "multi" ? "Tüm seçimler tutmalı (kombine)." : size + "'li sistem: her " + size + " seçimlik kombinasyon ayrı oynanır."}
               </Text>
-              <Text style={s.fieldLabel}>Kupon tutarı (₺)</Text>
-              <TextInput value={stakeText} onChangeText={setStakeText} keyboardType="decimal-pad" style={s.input} placeholder="100" placeholderTextColor="#61796b" />
-              <View style={s.statRow}><Text style={s.muted}>Kombinasyon sayısı</Text><Text style={s.value}>{combos.length}</Text></View>
-              <View style={s.statRow}><Text style={s.muted}>Kombinasyon başına tutar</Text><Text style={s.value}>{money(perCombo)}</Text></View>
-              <View style={s.statRow}><Text style={s.muted}>Hepsi tutarsa ödeme</Text><Text style={s.value}>{money(bestCase)}</Text></View>
+              <Text style={s.fieldLabel}>Kupon Tutarı (₺, kombinasyon başı)</Text>
+              <TextInput value={stakeText} onChangeText={setStakeText} keyboardType="decimal-pad" style={s.input} placeholder="1" placeholderTextColor="#61796b" />
+              <Text style={s.fieldLabel}>Misli</Text>
+              <TextInput value={misliText} onChangeText={setMisliText} keyboardType="number-pad" style={s.input} placeholder="1" placeholderTextColor="#61796b" />
+              <View style={s.statRow}><Text style={s.muted}>Adet (kombinasyon)</Text><Text style={s.value}>{comboCount > MAX_COMBINATIONS ? ">" + MAX_COMBINATIONS : comboCount}</Text></View>
+              <View style={s.statRow}><Text style={s.muted}>Toplam Tutar</Text><Text style={s.value}>{Number.isFinite(stake) ? money(stake) : "—"}</Text></View>
+              <View style={s.statRow}><Text style={s.muted}>Maks. Oran</Text><Text style={s.value}>{maxOdds.toLocaleString("tr-TR", { maximumFractionDigits: 2 })}</Text></View>
+              <View style={s.statRow}><Text style={s.muted}>Maks. Kazanç</Text><Text style={s.value}>{money(bestCase)}</Text></View>
               {error ? <Text style={s.error}>{error}</Text> : null}
               <Pressable onPress={save} style={s.primaryButton}><Text style={s.primaryButtonText}>KUPONU KAYDET</Text></Pressable>
               <Text style={s.small}>Kupon yalnızca bu uygulamada kaydedilir; Nesine'de bahis oynamaz. Oranları kendi oynadığın kuponla karşılaştır.</Text>

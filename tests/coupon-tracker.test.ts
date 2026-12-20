@@ -170,7 +170,7 @@ describe("coupon validation", () => {
   });
   it.each([
     ["no selections", { legs: [] }, "coupon_needs_a_selection"],
-    ["too many selections", { legs: Array.from({ length: 11 }, (_, i) => sixPlusLeg(i, 2)) }, "too_many_selections"],
+    ["too many selections", { legs: Array.from({ length: 21 }, (_, i) => sixPlusLeg(i, 2)) }, "too_many_selections"],
     ["system larger than selections", { legs: [sixPlusLeg(0, 2)], combinationSize: 2 }, "invalid_system_size"],
     ["zero stake", { legs: [sixPlusLeg(0, 2)], stake: 0 }, "invalid_stake"],
     ["two selections on one match", { legs: [sixPlusLeg(0, 2), sixPlusLeg(1, 2, { fixtureId: "match-0" })] }, "one_selection_per_match"],
@@ -224,5 +224,19 @@ describe("device storage loaders", () => {
     const loaded = parseStoredResults({ a: played(2, 1, 1, 0), b: { kind: "played", homeFullTime: 1 }, c: voided });
     expect(Object.keys(loaded).sort()).toEqual(["a", "c"]);
     expect(parseStoredResults(null)).toEqual({});
+  });
+});
+
+import { MAX_COMBINATIONS as MAXC, MAX_COUPON_LEGS as MAXL, combinationCount, combinations as combos2 } from "../src/domain/coupons/coupon-tracker.js";
+import { describe as d2, expect as e2, it as i2 } from "vitest";
+d2("20-leg coupons", () => {
+  i2("allows 20 legs and caps huge systems", () => {
+    e2(MAXL).toBe(20);
+    e2(combinationCount(20, 10)).toBe(184756);
+    e2(combos2(20, 10)).toEqual([]);
+    e2(combos2(20, 1).length).toBe(20);
+    e2(combos2(20, 20).length).toBe(1);
+    e2(combos2(10, 5).length).toBe(252);
+    e2(MAXC).toBe(5000);
   });
 });

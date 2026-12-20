@@ -5,7 +5,16 @@
 
 export type CouponMarketClass = "both_halves_btts_yes" | "half_time_full_time" | "six_plus_goals" | "match_result" | "both_teams_to_score" | "goal_range" | "correct_score" | "match_result_btts" | "half_time_full_time_score" | "both_halves_btts_pair" | "corners_total" | "card_points_total" | "team_shots" | "team_shots_on_target" | "team_offsides";
 
-export const MAX_COUPON_LEGS = 10;
+export const MAX_COUPON_LEGS = 20;
+/** Upper bound on combinations in one system coupon (C(20,10) alone is 184,756). */
+export const MAX_COMBINATIONS = 5000;
+
+export function combinationCount(n: number, k: number): number {
+  if (!Number.isInteger(n) || !Number.isInteger(k) || k < 0 || k > n) return 0;
+  let result = 1;
+  for (let i = 1; i <= Math.min(k, n - k); i++) result = (result * (n - i + 1)) / i;
+  return Math.round(result);
+}
 
 export interface CouponLeg {
   fixtureId: string;
@@ -237,7 +246,7 @@ export function evaluateLeg(leg: CouponLeg, result: MatchResult | undefined): Le
 
 /** All index combinations of size k out of n, in lexicographic order. */
 export function combinations(n: number, k: number): number[][] {
-  if (!Number.isInteger(n) || !Number.isInteger(k) || k < 1 || k > n || n > MAX_COUPON_LEGS) return [];
+  if (!Number.isInteger(n) || !Number.isInteger(k) || k < 1 || k > n || n > MAX_COUPON_LEGS || combinationCount(n, k) > MAX_COMBINATIONS) return [];
   const output: number[][] = [];
   const current: number[] = [];
   const walk = (start: number) => {
@@ -319,6 +328,7 @@ export function buildCoupon(input: BuildCouponInput): SavedCoupon {
   if (!Number.isInteger(input.combinationSize) || input.combinationSize < 1 || input.combinationSize > input.legs.length) {
     throw new Error("invalid_system_size");
   }
+  if (combinationCount(input.legs.length, input.combinationSize) > MAX_COMBINATIONS) throw new Error("too_many_combinations");
   if (!Number.isFinite(input.stake) || input.stake <= 0 || input.stake > 10_000_000) throw new Error("invalid_stake");
   const seen = new Set<string>();
   for (const leg of input.legs) {

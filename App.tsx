@@ -178,7 +178,9 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
-  const [dayFilter, setDayFilter] = useState<"all" | "today" | "tomorrow">("all");
+  const [stars, setStars] = useState<Fixture[]>([]);
+  const [starsReady, setStarsReady] = useState(false);
+  const [dayFilter, setDayFilter] = useState<"all" | "today" | "tomorrow" | "stars">("all");
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Fixture | null>(null);
@@ -206,6 +208,19 @@ export default function App() {
         setStorageReady(true);
       })
       .catch(() => setStorageError(true));
+  }, []);
+  useEffect(() => {
+    void AsyncStorage.getItem("tahminsel_stars_v1")
+      .then(stored => { const parsed = stored ? JSON.parse(stored) : []; if (Array.isArray(parsed)) setStars(parsed.filter(item => item && typeof item.nesineMatchId === "string")); })
+      .catch(() => undefined)
+      .finally(() => setStarsReady(true));
+  }, []);
+  useEffect(() => {
+    if (!starsReady) return;
+    void AsyncStorage.setItem("tahminsel_stars_v1", JSON.stringify(stars)).catch(() => undefined);
+  }, [starsReady, stars]);
+  const toggleStar = useCallback((item: Fixture) => {
+    setStars(current => current.some(star => star.nesineMatchId === item.nesineMatchId) ? current.filter(star => star.nesineMatchId !== item.nesineMatchId) : [...current, item]);
   }, []);
   useEffect(() => {
     if (!storageReady) return;
@@ -460,12 +475,16 @@ export default function App() {
     const dayKey = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date(iso));
     const today = dayKey(new Date().toISOString());
     const tomorrow = dayKey(new Date(Date.now() + 86_400_000).toISOString());
-    fixtures.filter(item =>
-      (dayFilter === "all" || dayKey(item.kickoff) === (dayFilter === "today" ? today : tomorrow)) &&
+    const nowMs = Date.now();
+    const source = dayFilter === "stars"
+      ? stars.map(star => fixtures.find(item => item.nesineMatchId === star.nesineMatchId) ?? star).filter(item => Date.parse(item.kickoff) > nowMs - 3 * 3_600_000)
+      : fixtures;
+    source.filter(item =>
+      (dayFilter === "all" || dayFilter === "stars" || dayKey(item.kickoff) === (dayFilter === "today" ? today : tomorrow)) &&
       (!query || fold(item.homeTeam + " " + item.awayTeam + " " + item.competition).includes(query)),
     ).forEach(item => groups.set(item.competition, [...(groups.get(item.competition) ?? []), item]));
     return Array.from(groups.entries());
-  }, [fixtures, search, dayFilter]);
+  }, [fixtures, search, dayFilter, stars]);
   const stats = analysis?.statistics.statistics ?? [];
   const menu = ([["predictions", "Maçlar", "▦"], ["status", "Sistem", "⚙"], ["coupons", "Kuponlar", "▤"], ["archive", "Veri Havuzu", "▥"]] as const);
   const logo = <View style={styles.brandRow}><View style={styles.logoMark}><Text style={styles.logoBall}>⬡</Text><Text style={styles.logoDot}>●</Text></View>{width >= 700 ? <View><Text style={styles.brand}>TAHMİNSEL</Text><Text style={styles.subtitle}>Football Intelligence</Text></View> : null}</View>;
@@ -623,12 +642,13 @@ export default function App() {
       <View style={styles.panelHeadingRow}><View><Text style={styles.panelTitle}>Maçlar</Text><Text style={styles.muted}>Bahis seçeneği bulunan tüm maçlar.</Text></View><Pressable onPress={() => void loadFixtures(true)} disabled={refreshing} style={styles.iconButton}>{refreshing ? <ActivityIndicator color="#20e58b" /> : <Text style={styles.iconButtonText}>↻</Text>}</Pressable></View>
       {updatedAt ? <Text style={styles.small}>Son güncelleme: {updatedAt}{refreshing ? " · yenileniyor…" : ""}</Text> : null}
       <TextInput value={search} onChangeText={setSearch} placeholder="Takım veya lig ara…" placeholderTextColor="#61796b" style={styles.pairInput} />
-      <View style={styles.filterRow}>{([["all", "Tümü (48 saat)"], ["today", "Bugün"], ["tomorrow", "Yarın"]] as const).map(([key, label]) => <Pressable key={key} onPress={() => setDayFilter(key)}><Text style={dayFilter === key ? styles.filterActive : styles.filter}>{label}</Text></Pressable>)}</View>
+      <View style={styles.filterRow}>{([["all", "Tümü (48 saat)"], ["today", "Bugün"], ["tomorrow", "Yarın"], ["stars", "★ Takip (" + stars.length + ")"]] as const).map(([key, label]) => <Pressable key={key} onPress={() => setDayFilter(key)}><Text style={dayFilter === key ? styles.filterActive : styles.filter}>{label}</Text></Pressable>)}</View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {loading ? <View style={styles.center}><ActivityIndicator color="#20e58b" size="large" /></View> : groupedFixtures.length ? groupedFixtures.map(([league, rows]) => (
         <View key={league} style={styles.leagueGroup}>
           <View style={styles.leagueHeader}><Text style={styles.leagueChevron}>⌄</Text><Text style={styles.league}>{league}</Text><Text style={styles.leagueCount}>({rows.length})</Text></View>
           {rows.map(item => <React.Fragment key={item.nesineMatchId}><Pressable onPress={() => void selectFixture(item)} style={[styles.fixtureRow, selected?.nesineMatchId===item.nesineMatchId && styles.fixtureSelected]}>
+            <Pressable onPress={() => toggleStar(item)} hitSlop={8}><Text style={{ fontSize: 22, color: stars.some(star => star.nesineMatchId === item.nesineMatchId) ? "#f5c542" : "#4b6a58" }}>{stars.some(star => star.nesineMatchId === item.nesineMatchId) ? "★" : "☆"}</Text></Pressable>
             <Text style={styles.fixtureTime}>{new Intl.DateTimeFormat("tr-TR",{hour:"2-digit",minute:"2-digit"}).format(new Date(item.kickoff))}</Text>
             <View style={styles.fixtureTeams}><Text style={styles.fixtureTeam}>{item.homeTeam}</Text><Text style={styles.fixtureTeam}>{item.awayTeam}</Text></View>
             <Text style={styles.analyzeButton}>{selected?.nesineMatchId===item.nesineMatchId && analysing ? "Analiz…" : "Analiz Et  ›"}</Text>
