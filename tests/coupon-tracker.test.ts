@@ -230,13 +230,13 @@ describe("device storage loaders", () => {
 import { MAX_COMBINATIONS as MAXC, MAX_COUPON_LEGS as MAXL, combinationCount, combinations as combos2 } from "../src/domain/coupons/coupon-tracker.js";
 import { describe as d2, expect as e2, it as i2 } from "vitest";
 d2("20-leg coupons", () => {
-  i2("allows 20 legs and caps huge systems", () => {
+  i2("allows 20 legs and handles C(20,10)", () => {
     e2(MAXL).toBe(20);
     e2(combinationCount(20, 10)).toBe(184756);
-    e2(combos2(20, 10)).toEqual([]);
+    e2(combos2(20, 10).length).toBe(184756);
     e2(combos2(20, 1).length).toBe(20);
     e2(combos2(20, 20).length).toBe(1);
     e2(combos2(10, 5).length).toBe(252);
-    e2(MAXC).toBe(5000);
+    e2(MAXC).toBe(200_000);
   });
 });
