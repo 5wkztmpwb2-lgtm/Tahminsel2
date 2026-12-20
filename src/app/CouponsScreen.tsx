@@ -198,7 +198,7 @@ export function CouponsScreen(props: CouponsScreenProps) {
   const classNames: Record<string, string> = {
     match_result: "MS", match_result_btts: "MS+KG", half_time_full_time: "İY/MS", correct_score: "Skor", half_time_full_time_score: "İY/MS skor",
     goal_range: "TGA", six_plus_goals: "6+ gol", both_teams_to_score: "KG", both_halves_btts_yes: "1Y/2Y KG", both_halves_btts_pair: "1Y/2Y KG",
-    corners_total: "Korner", card_points_total: "Kart puanı", team_shots: "Şut", team_shots_on_target: "İsabetli şut",
+    corners_total: "Korner", card_points_total: "Kart puanı", team_shots: "Şut", team_shots_on_target: "İsabetli şut", team_offsides: "Ofsayt",
   };
   const modeNames: Record<string, string> = { safe: "Güvenli", risk: "Riskli", manual: "Elle" };
   const newestFirst = useMemo(() => [...coupons].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [coupons]);

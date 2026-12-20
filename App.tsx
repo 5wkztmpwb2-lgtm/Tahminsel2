@@ -236,7 +236,7 @@ export default function App() {
       if (evaluateCoupon(coupon, results).status !== "pending") continue;
       for (const leg of coupon.legs) {
         const known = results[leg.fixtureId];
-        const needsStats = known?.kind === "played" && !known.stats && ["corners_total", "card_points_total", "team_shots", "team_shots_on_target"].includes(leg.marketClass);
+        const needsStats = known?.kind === "played" && (!known.stats || (leg.marketClass === "team_offsides" && known.stats.offsidesHome === undefined)) && ["corners_total", "card_points_total", "team_shots", "team_shots_on_target", "team_offsides"].includes(leg.marketClass);
         if ((!known || needsStats) && Date.parse(leg.kickoff) <= now) wanted.set(leg.fixtureId, leg);
       }
     }
@@ -248,6 +248,7 @@ export default function App() {
       body: JSON.stringify({ fixtures: legs.map(leg => ({
         nesineMatchId: leg.fixtureId, homeTeam: leg.homeTeam, awayTeam: leg.awayTeam,
         competition: leg.competition, kickoff: leg.kickoff,
+        wantOffsides: [...coupons.flatMap(c => c.legs)].some(l => l.fixtureId === leg.fixtureId && l.marketClass === "team_offsides"),
       })) }),
     });
     if (!response.ok) throw new Error("results_http_" + response.status);
@@ -256,8 +257,8 @@ export default function App() {
     for (const item of body.results ?? []) {
       if (item.status !== "played" || !item.score) continue;
       const known = results[item.nesineMatchId];
-      if (known && (known.kind !== "played" || known.stats || !item.stats)) continue;
-      const candidate: MatchResult = known?.kind === "played" ? { ...known, stats: item.stats } : { kind: "played", ...item.score, ...(item.stats ? { stats: item.stats } : {}), source: "mackolik", enteredAt: new Date().toISOString() };
+      if (known && (known.kind !== "played" || !item.stats || (known.stats && !(known.stats.offsidesHome === undefined && item.stats.offsidesHome !== undefined)))) continue;
+      const candidate: MatchResult = known?.kind === "played" ? { ...known, stats: known.stats ? { ...known.stats, ...item.stats } : item.stats } : { kind: "played", ...item.score, ...(item.stats ? { stats: item.stats } : {}), source: "mackolik", enteredAt: new Date().toISOString() };
       if (isValidMatchResult(candidate)) additions[item.nesineMatchId] = candidate;
     }
     const applied = Object.keys(additions).length;

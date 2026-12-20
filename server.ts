@@ -19,7 +19,8 @@ const cornerSource = createMackolikPublicMatchSource();
 // Optional: corner/card/shot averages from API-Football when the owner sets API_FOOTBALL_KEY (free plan: 100 requests/day).
 const apiFootballSource = process.env.API_FOOTBALL_KEY ? createApiFootballSource({ apiKey: process.env.API_FOOTBALL_KEY }) : null;
 // Corner/card/shot averages: free football-data.co.uk CSVs first (major European leagues), API-Football as a fallback.
-const footballData = createFootballDataSource();
+// Last 8 matches per team from the free CSV files measured better than 4 (see README); API-Football stays at 4 to protect its 100 requests/day.
+const footballData = createFootballDataSource({ perTeam: 8 });
 const apiFootball = combineStatSources([
   { name: "csv", source: footballData },
   ...(apiFootballSource ? [{ name: "api", source: apiFootballSource }] : []),
@@ -64,7 +65,7 @@ const runtime = createTahminselRuntime({
   },
   codeMappingReviews: APPROVED_NESINE_CODE_MAPPINGS,
   loadCornerProfile: fixture => loadTeamStatsProfiles(fixture, apiFootball),
-  findMatchStats: (home, away, kickoffMs) => apiFootball.findMatchStats(home, away, kickoffMs),
+  findMatchStats: (home, away, kickoffMs, wantOffsides) => apiFootball.findMatchStats(home, away, kickoffMs, wantOffsides),
 });
 
 const pairingAttempts = new Map<string, { count: number; resetAt: number }>();

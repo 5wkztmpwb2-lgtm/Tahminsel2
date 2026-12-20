@@ -19,7 +19,7 @@ export interface TahminselApiDependencies {
   loadCornerProfile?: SelectedMatchAnalysisHandlerDependencies["loadCornerProfile"];
   codeMappingReviews?: readonly NesineCodeMappingReviewRecord[];
   /** Finished-match statistics (corners, cards, shots) used to settle coupon legs; optional. */
-  findMatchStats?: (homeTeam: string, awayTeam: string, kickoffMs: number) => Promise<object | null>;
+  findMatchStats?: (homeTeam: string, awayTeam: string, kickoffMs: number, wantOffsides?: boolean) => Promise<object | null>;
   now?: () => Date;
 }
 
@@ -177,7 +177,7 @@ export function createTahminselApiHandler(
           } as NesineFixture);
           let stats: object | null = null;
           if (dependencies.findMatchStats && (found as { status?: string }).status === "played") {
-            try { stats = await dependencies.findMatchStats(f.homeTeam, f.awayTeam, kickoffMs); } catch { stats = null; }
+            try { stats = await dependencies.findMatchStats(f.homeTeam, f.awayTeam, kickoffMs, f.wantOffsides === true); } catch { stats = null; }
           }
           results.push({ nesineMatchId: f.nesineMatchId, ...found, ...(stats ? { stats } : {}) });
         } catch {
