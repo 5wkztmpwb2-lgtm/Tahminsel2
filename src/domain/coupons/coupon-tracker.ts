@@ -7,7 +7,7 @@ export type CouponMarketClass = "both_halves_btts_yes" | "half_time_full_time" |
 
 export const MAX_COUPON_LEGS = 20;
 /** Upper bound on combinations in one system coupon (C(20,10) alone is 184,756). */
-export const MAX_COMBINATIONS = 5000;
+export const MAX_COMBINATIONS = 200_000;
 
 export function combinationCount(n: number, k: number): number {
   if (!Number.isInteger(n) || !Number.isInteger(k) || k < 0 || k > n) return 0;
