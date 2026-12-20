@@ -1,3 +1,4 @@
+import type { MatchStatLine } from "./football-data-source.js";
 import { normalize, sameTeam } from "./mackolik-feed-history.js";
 
 /**
@@ -131,5 +132,29 @@ export function createApiFootballSource(options: ApiFootballOptions) {
     return { rows, notes };
   }
 
-  return { recentStats, remainingRequests: () => remaining };
+  /** Statistics of one finished match (corners, shots, cards, offsides) for settling coupons. Two requests: fixtures of that team and day, then the statistics. */
+  async function findMatchStats(homeTeam: string, awayTeam: string, kickoffMs: number): Promise<MatchStatLine | null> {
+    const notes: string[] = [];
+    const homeId = await findTeamId(homeTeam, notes);
+    if (!homeId) return null;
+    const date = new Date(kickoffMs).toISOString().slice(0, 10);
+    const { data, note } = await call("/fixtures?team=" + homeId + "&date=" + date);
+    if (note) return null;
+    const list = (data?.response ?? []) as Array<{ fixture: { id: number; status: { short: string } }; teams: { home: { id: number; name: string }; away: { id: number; name: string } } }>;
+    const hit = list.find(x => x.teams.home.id === homeId && ["FT", "AET", "PEN"].includes(x.fixture.status.short) && sameTeam(normalize(x.teams.away.name), normalize(awayTeam)));
+    if (!hit) return null;
+    const byTeam = await fixtureStats(hit.fixture.id, notes);
+    const h = byTeam?.[hit.teams.home.id], a = byTeam?.[hit.teams.away.id];
+    if (!h || !a || h.corners === undefined || a.corners === undefined) return null;
+    const d = new Date(kickoffMs);
+    return {
+      matchedAs: hit.teams.home.name + " – " + hit.teams.away.name + " · " + String(d.getUTCDate()).padStart(2, "0") + "." + String(d.getUTCMonth() + 1).padStart(2, "0") + "." + d.getUTCFullYear(),
+      cornersHome: h.corners, cornersAway: a.corners, shotsHome: h.shots ?? 0, shotsAway: a.shots ?? 0,
+      ...(h.shotsOnTarget !== undefined && a.shotsOnTarget !== undefined ? { shotsOnTargetHome: h.shotsOnTarget, shotsOnTargetAway: a.shotsOnTarget } : {}),
+      ...(h.yellow !== undefined && a.yellow !== undefined ? { yellowHome: h.yellow, yellowAway: a.yellow, redHome: h.red ?? 0, redAway: a.red ?? 0 } : {}),
+      ...(h.offsides !== undefined && a.offsides !== undefined ? { offsidesHome: h.offsides, offsidesAway: a.offsides } : {}),
+    };
+  }
+
+  return { recentStats, findMatchStats, remainingRequests: () => remaining };
 }

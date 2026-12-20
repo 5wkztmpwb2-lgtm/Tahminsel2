@@ -106,3 +106,12 @@ describe("stat market settlement", () => {
     expect(rows.find(r => r.marketClass === "correct_score")).toMatchObject({ won: 0, profit: -1 });
   });
 });
+
+describe("offsides settlement", () => {
+  it("settles team offsides from API-Football match statistics, pending without them", () => {
+    const st = { cornersHome: 5, cornersAway: 3, shotsHome: 10, shotsAway: 8, offsidesHome: 3, offsidesAway: 1 };
+    expect(evaluateLeg(leg("team-offsides", "home-3"), played(st))).toBe("won");
+    expect(evaluateLeg(leg("team-offsides", "total-5"), played(st))).toBe("lost");
+    expect(evaluateLeg(leg("team-offsides", "home-3"), played({ cornersHome: 5, cornersAway: 3, shotsHome: 1, shotsAway: 1 }))).toBe("pending");
+  });
+});

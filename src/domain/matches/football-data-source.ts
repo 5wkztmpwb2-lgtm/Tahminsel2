@@ -113,6 +113,7 @@ export function findCsvTeamName(query: string, names: Iterable<string>): string 
 export interface MatchStatLine {
   /** Which finished match was matched, for display: "Home – Away · dd.mm.yyyy". */
   matchedAs?: string;
+  offsidesHome?: number; offsidesAway?: number;
   cornersHome: number; cornersAway: number; shotsHome: number; shotsAway: number;
   shotsOnTargetHome?: number; shotsOnTargetAway?: number;
   yellowHome?: number; yellowAway?: number; redHome?: number; redAway?: number;
@@ -220,9 +221,17 @@ export function createFootballDataSource(options: FootballDataOptions = {}) {
 /** Uses the first source that returns enough matches for a team. */
 export function combineStatSources(sources: Array<{ name: string; source: { recentStats: (team: string) => Promise<TeamRecentStats>; remainingRequests: () => number | null; findMatchStats?: (home: string, away: string, kickoffMs: number) => Promise<MatchStatLine | null> } }>) {
   return {
-    async findMatchStats(home: string, away: string, kickoffMs: number): Promise<MatchStatLine | null> {
-      for (const { source } of sources) { const found = await source.findMatchStats?.(home, away, kickoffMs); if (found) return found; }
-      return null;
+    /** First source that knows the match wins. Offsides exist only in API-Football, so when they are wanted and missing the next source adds them. */
+    async findMatchStats(home: string, away: string, kickoffMs: number, wantOffsides = false): Promise<MatchStatLine | null> {
+      let found: MatchStatLine | null = null;
+      for (const { source } of sources) {
+        if (found && (!wantOffsides || found.offsidesHome !== undefined)) break;
+        const next: MatchStatLine | null | undefined = await source.findMatchStats?.(home, away, kickoffMs);
+        if (!next) continue;
+        if (!found) { found = next; continue; }
+        if (next.offsidesHome !== undefined && next.offsidesAway !== undefined) found = { ...found, offsidesHome: next.offsidesHome, offsidesAway: next.offsidesAway };
+      }
+      return found;
     },
     async recentStats(team: string): Promise<TeamRecentStats> {
       const notes: string[] = [];

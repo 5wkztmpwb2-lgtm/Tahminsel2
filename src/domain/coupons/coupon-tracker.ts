@@ -3,7 +3,7 @@
 // places a bet anywhere. It is deliberately dependency-free so the Expo app and the
 // Node tests can both import it without a bundler-specific module resolution.
 
-export type CouponMarketClass = "both_halves_btts_yes" | "half_time_full_time" | "six_plus_goals" | "match_result" | "both_teams_to_score" | "goal_range" | "correct_score" | "match_result_btts" | "half_time_full_time_score" | "both_halves_btts_pair" | "corners_total" | "card_points_total" | "team_shots" | "team_shots_on_target";
+export type CouponMarketClass = "both_halves_btts_yes" | "half_time_full_time" | "six_plus_goals" | "match_result" | "both_teams_to_score" | "goal_range" | "correct_score" | "match_result_btts" | "half_time_full_time_score" | "both_halves_btts_pair" | "corners_total" | "card_points_total" | "team_shots" | "team_shots_on_target" | "team_offsides";
 
 export const MAX_COUPON_LEGS = 10;
 
@@ -36,6 +36,7 @@ export interface SavedCoupon {
 /** Match statistics from football-data.co.uk (when the league is covered); lets corner/card/shot legs settle. */
 export interface MatchStats {
   matchedAs?: string;
+  offsidesHome?: number; offsidesAway?: number;
   cornersHome: number; cornersAway: number; shotsHome: number; shotsAway: number;
   shotsOnTargetHome?: number; shotsOnTargetAway?: number;
   yellowHome?: number; yellowAway?: number; redHome?: number; redAway?: number;
@@ -92,6 +93,7 @@ export function classifyCouponMarket(marketId: string, selectionId: string): Cou
   if (marketId === "card-points-over-under" && OVER_UNDER_ID.test(selectionId)) return "card_points_total";
   if (marketId === "team-shots" && TEAM_LINE_ID.test(selectionId)) return "team_shots";
   if (marketId === "team-shots-on-target" && TEAM_LINE_ID.test(selectionId)) return "team_shots_on_target";
+  if (marketId === "team-offsides" && TEAM_LINE_ID.test(selectionId)) return "team_offsides";
   return null;
 }
 
@@ -114,9 +116,9 @@ export function couponSelectionLabel(marketId: string, selectionId: string): str
     const m = OVER_UNDER_ID.exec(selectionId)!;
     return (marketId === "total-corners-over-under" ? "Korner " : "Kart puanı ") + m[2] + (m[1] === "over" ? " Üst" : " Alt");
   }
-  if ((marketId === "team-shots" || marketId === "team-shots-on-target") && TEAM_LINE_ID.test(selectionId)) {
+  if ((marketId === "team-shots" || marketId === "team-shots-on-target" || marketId === "team-offsides") && TEAM_LINE_ID.test(selectionId)) {
     const m = TEAM_LINE_ID.exec(selectionId)!;
-    return (marketId === "team-shots" ? "Şut " : "İsabetli şut ") + (m[1] === "home" ? "ev" : m[1] === "away" ? "dep." : "toplam") + " " + m[2] + "+";
+    return (marketId === "team-shots" ? "Şut " : marketId === "team-offsides" ? "Ofsayt " : "İsabetli şut ") + (m[1] === "home" ? "ev" : m[1] === "away" ? "dep." : "toplam") + " " + m[2] + "+";
   }
   return marketId + " / " + selectionId;
 }
@@ -206,6 +208,14 @@ export function evaluateLeg(leg: CouponLeg, result: MatchResult | undefined): Le
       // Nesine card points: yellow card = 1, red card = 2.
       const points = st.yellowHome + st.yellowAway + 2 * ((st.redHome ?? 0) + (st.redAway ?? 0));
       return (m[1] === "over" ? points > Number(m[2]) : points < Number(m[2])) ? "won" : "lost";
+    }
+    case "team-offsides": {
+      const m = TEAM_LINE_ID.exec(leg.selectionId);
+      if (!m) throw new Error("unsupported_leg_selection");
+      const st = result.stats;
+      if (!st || st.offsidesHome === undefined || st.offsidesAway === undefined) return "pending";
+      const value = m[1] === "home" ? st.offsidesHome : m[1] === "away" ? st.offsidesAway : st.offsidesHome + st.offsidesAway;
+      return value >= Number(m[2]) ? "won" : "lost";
     }
     case "team-shots":
     case "team-shots-on-target": {

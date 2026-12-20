@@ -76,3 +76,18 @@ describe("generic over/under picks", () => {
     expect(shots.expectedTotal).toBe(25);
   });
 });
+
+describe("settlement statistics", () => {
+  it("finds a finished match and returns corners, cards and offsides", async () => {
+    const { createApiFootballSource } = await import("../src/domain/matches/api-football-source.js");
+    const respond = (url: string) => url.includes("/teams?") ? { response: [{ team: { id: 7, name: "Milan", national: false } }] }
+      : url.includes("/fixtures?") ? { response: [{ fixture: { id: 99, status: { short: "FT" } }, teams: { home: { id: 7, name: "Milan" }, away: { id: 8, name: "Como" } } }] }
+      : { response: [
+        { team: { id: 7 }, statistics: [{ type: "Corner Kicks", value: 6 }, { type: "Total Shots", value: 14 }, { type: "Offsides", value: 3 }, { type: "Yellow Cards", value: 2 }, { type: "Red Cards", value: null }] },
+        { team: { id: 8 }, statistics: [{ type: "Corner Kicks", value: 4 }, { type: "Total Shots", value: 9 }, { type: "Offsides", value: 1 }, { type: "Yellow Cards", value: 1 }, { type: "Red Cards", value: 1 }] },
+      ] };
+    const source = createApiFootballSource({ apiKey: "k", fetchImpl: (async (url: string) => new Response(JSON.stringify(respond(String(url))), { headers: { "x-ratelimit-requests-remaining": "90" } })) as unknown as typeof fetch });
+    const found = await source.findMatchStats("Milan", "Como", Date.UTC(2026, 11, 13, 19));
+    expect(found).toMatchObject({ cornersHome: 6, cornersAway: 4, offsidesHome: 3, offsidesAway: 1, yellowHome: 2, redAway: 1 });
+  });
+});
