@@ -179,7 +179,7 @@ function CouponCard({ coupon, evaluation, results, onSetResult, onDelete }: {
 export function CouponsScreen(props: CouponsScreenProps) {
   const { cart, coupons, results } = props;
   const [section, setSection] = useState<Section>(cart.length > 0 ? "create" : "pending");
-  const [sizeChoice, setSizeChoice] = useState<number | null>(null);
+  const [sizeChoices, setSizeChoices] = useState<number[]>([]);
   const [stakeText, setStakeText] = useState("1");
   const [kind, setKind] = useState<"single" | "multi" | "system">("multi");
   const [misliText, setMisliText] = useState("1");
@@ -209,25 +209,26 @@ export function CouponsScreen(props: CouponsScreenProps) {
   const lists = { pending: bucket("pending"), won: bucket("won"), lost: bucket("lost") };
 
   const n = cart.length;
-  const size = kind === "single" ? 1 : kind === "multi" ? n : (sizeChoice !== null && sizeChoice >= 1 && sizeChoice <= n ? sizeChoice : Math.max(1, Math.min(n, 2)));
+  const sizes = (kind === "single" ? [1] : kind === "multi" ? [n] : sizeChoices.filter(value => value >= 1 && value <= n)).sort((x, y) => x - y);
   const unit = parseNumber(stakeText);
   const misli = Math.max(1, Math.floor(parseNumber(misliText)) || 1);
-  const comboCount = combinationCount(n, size);
-  const combos = useMemo(() => combinations(n, size), [n, size]);
-  const stake = Number.isFinite(unit) && unit > 0 ? unit * comboCount * misli : NaN;
+  const comboCount = sizes.reduce((total, value) => total + combinationCount(n, value), 0);
   const perCombo = unit > 0 ? unit * misli : 0;
-  const bestCase = combos.reduce((total, combo) => total + perCombo * combo.reduce((product, index) => product * cart[index]!.decimalOdds, 1), 0);
-  const maxOdds = combos.reduce((total, combo) => total + combo.reduce((product, index) => product * cart[index]!.decimalOdds, 1), 0);
+  const stake = Number.isFinite(unit) && unit > 0 ? unit * comboCount * misli : NaN;
+  const maxOdds = useMemo(() => sizes.reduce((total, value) => total + combinations(n, value).reduce((sum, combo) => sum + combo.reduce((product, index) => product * cart[index]!.decimalOdds, 1), 0), 0), [n, sizes.join(","), cart]);
+  const bestCase = maxOdds * perCombo;
 
   const save = () => {
     try {
-      const coupon = buildCoupon({
-        id: "c-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7),
-        now: new Date(), legs: cart, combinationSize: size, stake,
-      });
-      props.onSave(coupon);
+      if (sizes.length === 0) throw new Error("invalid_system_size");
+      const base = Date.now();
+      const built = sizes.map((value, index) => buildCoupon({
+        id: "c-" + (base + index).toString(36) + "-" + Math.random().toString(36).slice(2, 7),
+        now: new Date(), legs: cart, combinationSize: value, stake: unit * combinationCount(n, value) * misli,
+      }));
+      built.forEach(coupon => props.onSave(coupon));
       setError(null);
-      setSizeChoice(null);
+      setSizeChoices([]);
       setSection("pending");
     } catch (cause) {
       const code = cause instanceof Error ? cause.message : "";
@@ -324,24 +325,24 @@ export function CouponsScreen(props: CouponsScreenProps) {
               </View>
               {kind === "system" ? (
                 <>
-                  <Text style={s.fieldLabel}>Sistem Seçimi ({n} seçimden kaçlı)</Text>
+                  <Text style={s.fieldLabel}>Sistem Seçimi (birden fazla seçilebilir)</Text>
                   <View style={s.chipRow}>
                     {Array.from({ length: n }, (_, index) => index + 1).map(value => (
-                      <Pressable key={value} onPress={() => setSizeChoice(value)} style={[s.sizeChip, size === value && s.sizeChipActive]}>
-                        <Text style={size === value ? s.sizeChipTextActive : s.sizeChipText}>{value}/{n}</Text>
+                      <Pressable key={value} onPress={() => setSizeChoices(current => current.includes(value) ? current.filter(item => item !== value) : [...current, value])} style={[s.sizeChip, sizes.includes(value) && s.sizeChipActive]}>
+                        <Text style={sizes.includes(value) ? s.sizeChipTextActive : s.sizeChipText}>{value}</Text>
                       </Pressable>
                     ))}
                   </View>
                 </>
               ) : null}
               <Text style={s.small}>
-                {kind === "single" ? "Her seçim ayrı tekli oynanır." : kind === "multi" ? "Tüm seçimler tutmalı (kombine)." : size + "'li sistem: her " + size + " seçimlik kombinasyon ayrı oynanır."}
+                {kind === "single" ? "Her seçim ayrı tekli oynanır." : kind === "multi" ? "Tüm seçimler tutmalı (kombine)." : sizes.length ? sizes.map(value => value + "'li").join(", ") + " sistem: her kombinasyon ayrı oynanır." : "Sistem için bir veya birkaç sayı seç."}
               </Text>
               <Text style={s.fieldLabel}>Kupon Tutarı (₺, kombinasyon başı)</Text>
               <TextInput value={stakeText} onChangeText={setStakeText} keyboardType="decimal-pad" style={s.input} placeholder="1" placeholderTextColor="#61796b" />
               <Text style={s.fieldLabel}>Misli</Text>
               <TextInput value={misliText} onChangeText={setMisliText} keyboardType="number-pad" style={s.input} placeholder="1" placeholderTextColor="#61796b" />
-              <View style={s.statRow}><Text style={s.muted}>Adet (kombinasyon)</Text><Text style={s.value}>{comboCount > MAX_COMBINATIONS ? ">" + MAX_COMBINATIONS : comboCount}</Text></View>
+              <View style={s.statRow}><Text style={s.muted}>Adet (kombinasyon)</Text><Text style={s.value}>{comboCount}</Text></View>
               <View style={s.statRow}><Text style={s.muted}>Toplam Tutar</Text><Text style={s.value}>{Number.isFinite(stake) ? money(stake) : "—"}</Text></View>
               <View style={s.statRow}><Text style={s.muted}>Maks. Oran</Text><Text style={s.value}>{maxOdds.toLocaleString("tr-TR", { maximumFractionDigits: 2 })}</Text></View>
               <View style={s.statRow}><Text style={s.muted}>Maks. Kazanç</Text><Text style={s.value}>{money(bestCase)}</Text></View>
