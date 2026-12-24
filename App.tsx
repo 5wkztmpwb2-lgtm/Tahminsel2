@@ -44,6 +44,7 @@ type BotPicks = {
   corners: { safe: BotPick; risky: BotPick; expectedTotal: number } | null; cornersReason?: string;
   cards?: { safe: BotPick; risky: BotPick; expectedTotal: number } | null; shots?: { safe: BotPick; risky: BotPick; expectedTotal: number } | null;
   scenarios: Scenario[];
+  topScores?: Array<{ score: string; probability: number }>;
   confidence: { ms: number; htft: number; tga: number; kg: number; bothHalvesKg: number };
   expectedGoals: { home: number; away: number };
 };
@@ -535,6 +536,14 @@ export default function App() {
                 </View>
               );
             };
+            const topScores = picks?.topScores ?? [];
+            const scoreList = topScores.length ? (
+              <View style={styles.botPickRow}>
+                <Text style={styles.botPickMarket}>En olası skorlar</Text>
+                <Text style={styles.botPickValue}>{topScores.map(item => item.score + " (%" + (item.probability * 100).toFixed(1).replace(".", ",") + ")").join("  ·  ")}</Text>
+                <Text style={styles.small}>Model olasılığı; skorlar birbirine yakınsa tek skora güvenme.</Text>
+              </View>
+            ) : null;
             return (
               <View style={styles.botPicksCard}>
                 <Text style={styles.botPicksTitle}>★ Botun Seçimleri</Text>
@@ -546,7 +555,7 @@ export default function App() {
                 <Text style={styles.botPickMarket}>{home.toUpperCase()} - {away.toUpperCase()}</Text>
                 <Text style={styles.small}>Botlar yalnızca takım istatistiklerine bakar; Nesine oranı sadece seçimin fiyatını göstermek için kullanılır.</Text>
                 {picks?.historyCounts ? <Text style={styles.small}>Okunan geçmiş maç: {home} {picks.historyCounts.home} · {away} {picks.historyCounts.away}</Text> : null}
-                {t && picks?.basis !== "prior" ? rows.map(renderRow) : null}
+                {t && picks?.basis !== "prior" ? <>{rows.map(renderRow)}{scoreList}</> : null}
                 {t && picks?.basis === "prior" ? <>
                   <Text style={styles.muted}>Gol marketleri için yeterli veri yok (takım geçmişi bulunamadı). Oranlardan skor türetmiyorum, uydurma skor üretmiyorum.</Text>
                   {rows.filter(r => ["Korner", "İlk yarı korner", "Kart puanı (sarı 1, kırmızı 2)", "Şut", "İsabetli şut", "Ofsayt"].includes(r[0])).map(renderRow)}
