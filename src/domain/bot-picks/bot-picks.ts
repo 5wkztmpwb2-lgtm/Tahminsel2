@@ -97,6 +97,8 @@ export interface BotPicks {
   shots?: LinePicks | null;
   /** scenarios[0] is the bot's pick; the others are alternatives, each internally consistent. */
   scenarios: Scenario[];
+  /** Most likely full-time scores with their model probability (0-1), highest first. */
+  topScores: Array<{ score: string; probability: number }>;
   /** Marginal probability (model confidence) of each market outcome implied by the primary scenario. */
   confidence: { ms: number; htft: number; tga: number; kg: number; bothHalvesKg: number };
   expectedGoals: { home: number; away: number };
@@ -239,6 +241,14 @@ export function impliedExpectedGoals(hint: OddsHint | undefined): { home: number
 }
 
 const rangeOf = (total: number): RangeId => (total <= 1 ? "0-1" : total <= 3 ? "2-3" : total <= 5 ? "4-5" : "6-plus");
+/** Full-time score probabilities, summed over every half-time path. */
+export function topFullTimeScores(dist: HalfFullOutcome[], mass: number, count = 5): Array<{ score: string; probability: number }> {
+  const byScore = new Map<string, number>();
+  for (const o of dist) byScore.set(o.ft, (byScore.get(o.ft) ?? 0) + o.probability);
+  return [...byScore.entries()].sort((a, b) => b[1] - a[1]).slice(0, count)
+    .map(([score, probability]) => ({ score, probability: Math.round((probability / (mass || 1)) * 1000) / 1000 }));
+}
+
 const parse = (score: string) => score.split("-").map(Number) as [number, number];
 const sideOf = (h: number, a: number): "1" | "0" | "2" => (h > a ? "1" : h === a ? "0" : "2");
 
@@ -349,7 +359,7 @@ export function buildBotPicks(model: GoalModelInput | null | undefined, corners:
       table: buildPickTable(undefined, corners, extras),
       basis, cornersBasis: corners ? "teams" : "prior", corners: cornersPick, cards: cardsPick, shots: shotsPick,
       ...(corners ? {} : { cornersReason: "Korner için iki takımın son maçlarının istatistiği alınamadı." }),
-      scenarios: [], expectedGoals: { home: 0, away: 0 },
+      scenarios: [], topScores: [], expectedGoals: { home: 0, away: 0 },
       confidence: { ms: 0, htft: 0, tga: 0, kg: 0, bothHalvesKg: 0 },
       book: makeBook([], corners, extras),
     };
@@ -404,6 +414,7 @@ export function buildBotPicks(model: GoalModelInput | null | undefined, corners:
     corners: cornersPick, cards: cardsPick, shots: shotsPick,
     ...(corners ? {} : { cornersReason: "Korner için iki takımın son maçlarının istatistiği alınamadı." }),
     scenarios,
+    topScores: topFullTimeScores(dist, mass),
     expectedGoals: { home: Math.round(expected.home * 100) / 100, away: Math.round(expected.away * 100) / 100 },
     confidence: {
       ms: msProbs[main.ms],

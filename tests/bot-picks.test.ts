@@ -149,3 +149,16 @@ describe("final pick table", () => {
     expect(Object.values(t).every(v => v === null)).toBe(true);
   });
 });
+
+import { topFullTimeScores as topFt } from "../src/domain/bot-picks/bot-picks.js";
+import { halfFullDistribution as hfd } from "../src/domain/bot-picks/bot-picks.js";
+describe("topFullTimeScores", () => {
+  it("sums half-time paths and sorts", () => {
+    const dist = hfd(1.5, 1.1, 0.45);
+    const mass = dist.reduce((t, o) => t + o.probability, 0);
+    const top = topFt(dist, mass, 5);
+    expect(top).toHaveLength(5);
+    expect(top[0]!.probability).toBeGreaterThanOrEqual(top[1]!.probability);
+    expect(top[0]!.probability).toBeLessThan(0.2);
+  });
+});
