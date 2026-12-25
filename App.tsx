@@ -31,7 +31,7 @@ type Fixture = {
 };
 
 type FixturesResponse = { fixtures: Fixture[] };
-type MainTab = "status" | "predictions" | "coupons" | "archive";
+type MainTab = "status" | "predictions" | "coupons" | "archive" | "scan";
 type BotPick = { market: string; label: string; probability: number; risk?: "guvenli" | "riskli"; note?: string };
 type Scenario = { ht: string; ft: string; probability: number; ms: "1" | "0" | "2"; htft: string; total: number; tga: string; tgaId: string; kg: boolean; bothHalvesKg: boolean };
 type TeamCounts = { home: number; away: number; total: number };
@@ -462,6 +462,55 @@ export default function App() {
     }
   }, [apiConfigured, apiBase, apiHeaders]);
 
+  type ScanHit = { fixture: Fixture; bothHalves: string[]; bothHalvesOdds?: number; firstHalfCorner: string[]; firstHalfCornerOdds?: number };
+  const [scanScope, setScanScope] = useState<"today" | "tomorrow" | "all">("today");
+  const [scanRun, setScanRun] = useState<{ running: boolean; done: number; total: number; failed: number }>({ running: false, done: 0, total: 0, failed: 0 });
+  const [scanHits, setScanHits] = useState<ScanHit[]>([]);
+  const scanStop = useRef(false);
+  const startScan = useCallback(async () => {
+    if (!apiConfigured || scanRun.running) return;
+    const dayKey = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date(iso));
+    const today = dayKey(new Date().toISOString());
+    const tomorrow = dayKey(new Date(Date.now() + 86_400_000).toISOString());
+    const queue = fixtures.filter(item => Date.parse(item.kickoff) > Date.now() && (scanScope === "all" || dayKey(item.kickoff) === (scanScope === "today" ? today : tomorrow)));
+    scanStop.current = false;
+    setScanHits([]);
+    setScanRun({ running: true, done: 0, total: queue.length, failed: 0 });
+    let index = 0, done = 0, failed = 0;
+    const worker = async () => {
+      while (!scanStop.current) {
+        const fixture = queue[index++];
+        if (!fixture) return;
+        try {
+          const response = await fetchApi(apiBase + "/api/matches/analyze-selected", {
+            method: "POST", credentials: "include",
+            headers: { ...apiHeaders, "Content-Type": "application/json" },
+            body: JSON.stringify({ fixture }),
+          });
+          if (!response.ok) throw new Error("analysis_failed");
+          const body = await response.json() as AnalysisResponse;
+          const picks = body.botPicks;
+          if (picks && picks.basis !== "prior") {
+            const bothHalves: string[] = [], firstHalfCorner: string[] = [];
+            const safe = picks.table, risk = picks.riskTable;
+            if (safe?.bothHalvesKg === "Evet/Evet") bothHalves.push("Güvenli");
+            if (risk?.bothHalvesKg === "Evet/Evet") bothHalves.push("Riskli");
+            if (safe?.firstHalfCorners === "7+") firstHalfCorner.push("Güvenli");
+            if (risk?.firstHalfCorners === "7+") firstHalfCorner.push("Riskli");
+            if (bothHalves.length || firstHalfCorner.length) {
+              const hit: ScanHit = { fixture, bothHalves, firstHalfCorner, bothHalvesOdds: (risk?.odds?.bothHalvesKg ?? safe?.odds?.bothHalvesKg)?.decimalOdds, firstHalfCornerOdds: (risk?.odds?.firstHalfCorners ?? safe?.odds?.firstHalfCorners)?.decimalOdds };
+              setScanHits(current => [...current, hit].sort((a, b) => Date.parse(a.fixture.kickoff) - Date.parse(b.fixture.kickoff)));
+            }
+          }
+        } catch { failed++; }
+        done++;
+        setScanRun({ running: true, done, total: queue.length, failed });
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    setScanRun({ running: false, done, total: queue.length, failed });
+  }, [apiConfigured, apiBase, apiHeaders, fixtures, scanScope, scanRun.running]);
+
   const selectedKickoff = useMemo(
     () => selected ? localKickoff(selected.kickoff) : "",
     [selected],
@@ -488,7 +537,7 @@ export default function App() {
     return Array.from(groups.entries());
   }, [fixtures, search, dayFilter, stars]);
   const stats = analysis?.statistics.statistics ?? [];
-  const menu = ([["predictions", "Maçlar", "▦"], ["status", "Sistem", "⚙"], ["coupons", "Kuponlar", "▤"], ["archive", "Veri Havuzu", "▥"]] as const);
+  const menu = ([["predictions", "Maçlar", "▦"], ["status", "Sistem", "⚙"], ["scan", "Bot Taraması", "◎"], ["coupons", "Kuponlar", "▤"], ["archive", "Veri Havuzu", "▥"]] as const);
   const logo = <View style={styles.brandRow}><View style={styles.logoMark}><Text style={styles.logoBall}>⬡</Text><Text style={styles.logoDot}>●</Text></View>{width >= 700 ? <View><Text style={styles.brand}>TAHMİNSEL</Text><Text style={styles.subtitle}>Football Intelligence</Text></View> : null}</View>;
   const analysisPanel = (
     <View style={styles.panel}>
@@ -712,6 +761,35 @@ export default function App() {
             <View style={[styles.dashboardGrid, wide ? styles.dashboardWide : null]}>
               <View style={styles.matchesColumn}>{matchList}</View>
               {wide ? <View style={styles.analysisColumn}>{analysisPanel}</View> : null}
+            </View>
+          ) : activeTab === "scan" ? (
+            <View style={styles.panel}>
+              <Text style={styles.panelTitle}>BOT TARAMASI</Text>
+              <Text style={styles.muted}>Botun tercihinde 1.Y/2.Y KG “Evet/Evet” veya ilk yarı korner “7+” olan maçlar. Maçlar sırayla analiz edilir; bu biraz sürer.</Text>
+              <View style={styles.filterRow}>{([["today", "Bugün"], ["tomorrow", "Yarın"], ["all", "Tümü (48 saat)"]] as const).map(([key, label]) => <Pressable key={key} onPress={() => setScanScope(key)}><Text style={scanScope === key ? styles.filterActive : styles.filter}>{label}</Text></Pressable>)}</View>
+              {scanRun.running
+                ? <Pressable onPress={() => { scanStop.current = true; }} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>DURDUR ({scanRun.done}/{scanRun.total})</Text></Pressable>
+                : <Pressable onPress={() => void startScan()} style={styles.primaryButton}><Text style={styles.primaryButtonText}>TARAMAYI BAŞLAT</Text></Pressable>}
+              {scanRun.total > 0 ? <Text style={styles.small}>{scanRun.done}/{scanRun.total} maç tarandı{scanRun.failed ? " · " + scanRun.failed + " maç analiz edilemedi" : ""}{scanRun.running ? "…" : " · bitti"}</Text> : null}
+              {([["1.Y / 2.Y KG: Evet/Evet", "bothHalves", "bothHalvesOdds"], ["İlk yarı korner: 7+", "firstHalfCorner", "firstHalfCornerOdds"]] as const).map(([title, key, oddsKey]) => {
+                const rows = scanHits.filter(hit => hit[key].length > 0);
+                return (
+                  <View key={key} style={{ marginTop: 14 }}>
+                    <Text style={styles.panelTitle}>{title} ({rows.length})</Text>
+                    {rows.length === 0 ? <Text style={styles.muted}>{scanRun.total ? "Şimdilik yok." : "Henüz tarama yapılmadı."}</Text> : rows.map(hit => (
+                      <Pressable key={key + hit.fixture.nesineMatchId} onPress={() => { setActiveTab("predictions"); void selectFixture(hit.fixture); }} style={styles.fixtureRow}>
+                        <Text style={styles.fixtureTime}>{new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(new Date(hit.fixture.kickoff))}</Text>
+                        <View style={styles.fixtureTeams}>
+                          <Text style={styles.fixtureTeam}>{hit.fixture.homeTeam}</Text><Text style={styles.fixtureTeam}>{hit.fixture.awayTeam}</Text>
+                          <Text style={styles.small}>{hit.fixture.competition} · {hit[key].join(" + ")}{typeof hit[oddsKey] === "number" ? " · oran " + hit[oddsKey]!.toFixed(2) : ""}</Text>
+                        </View>
+                        <Text style={styles.analyzeButton}>Aç  ›</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                );
+              })}
+              <Text style={styles.small}>Tarama istatistik kaynaklarını kullanır; çok maç taranınca ücretsiz API kotası (günde 100) tükenebilir.</Text>
             </View>
           ) : activeTab === "status" ? (
             <View style={styles.panel}>
