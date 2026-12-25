@@ -773,6 +773,7 @@ export default function App() {
               {scanRun.total > 0 ? <Text style={styles.small}>{scanRun.done}/{scanRun.total} maç tarandı{scanRun.failed ? " · " + scanRun.failed + " maç analiz edilemedi" : ""}{scanRun.running ? "…" : " · bitti"}</Text> : null}
               {([["1.Y / 2.Y KG: Evet/Evet", "bothHalves", "bothHalvesOdds"], ["İlk yarı korner: 7+", "firstHalfCorner", "firstHalfCornerOdds"]] as const).map(([title, key, oddsKey]) => {
                 const rows = scanHits.filter(hit => hit[key].length > 0);
+                if (rows.length === 0) return null;
                 return (
                   <View key={key} style={{ marginTop: 14 }}>
                     <Text style={styles.panelTitle}>{title} ({rows.length})</Text>
@@ -789,6 +790,7 @@ export default function App() {
                   </View>
                 );
               })}
+              {scanRun.total > 0 && !scanRun.running && scanHits.length === 0 ? <Text style={styles.muted}>Bot bu maçlarda bu iki tercihi yapmadı.</Text> : null}
               <Text style={styles.small}>Tarama istatistik kaynaklarını kullanır; çok maç taranınca ücretsiz API kotası (günde 100) tükenebilir.</Text>
             </View>
           ) : activeTab === "status" ? (
