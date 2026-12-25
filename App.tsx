@@ -31,7 +31,7 @@ type Fixture = {
 };
 
 type FixturesResponse = { fixtures: Fixture[] };
-type MainTab = "status" | "predictions" | "coupons" | "archive" | "scan";
+type MainTab = "status" | "predictions" | "coupons" | "archive" | "scan" | "scanCorner";
 type BotPick = { market: string; label: string; probability: number; risk?: "guvenli" | "riskli"; note?: string };
 type Scenario = { ht: string; ft: string; probability: number; ms: "1" | "0" | "2"; htft: string; total: number; tga: string; tgaId: string; kg: boolean; bothHalvesKg: boolean };
 type TeamCounts = { home: number; away: number; total: number };
@@ -537,7 +537,7 @@ export default function App() {
     return Array.from(groups.entries());
   }, [fixtures, search, dayFilter, stars]);
   const stats = analysis?.statistics.statistics ?? [];
-  const menu = ([["predictions", "Maçlar", "▦"], ["status", "Sistem", "⚙"], ["scan", "Bot Taraması", "◎"], ["coupons", "Kuponlar", "▤"], ["archive", "Veri Havuzu", "▥"]] as const);
+  const menu = ([["predictions", "Maçlar", "▦"], ["status", "Sistem", "⚙"], ["scan", "Evet/Evet", "◎"], ["scanCorner", "İY Korner 7+", "◉"], ["coupons", "Kuponlar", "▤"], ["archive", "Veri Havuzu", "▥"]] as const);
   const logo = <View style={styles.brandRow}><View style={styles.logoMark}><Text style={styles.logoBall}>⬡</Text><Text style={styles.logoDot}>●</Text></View>{width >= 700 ? <View><Text style={styles.brand}>TAHMİNSEL</Text><Text style={styles.subtitle}>Football Intelligence</Text></View> : null}</View>;
   const analysisPanel = (
     <View style={styles.panel}>
@@ -739,7 +739,7 @@ export default function App() {
         <ScrollView style={styles.mainScroll} contentContainerStyle={styles.mainContent}>
           <View style={styles.panelHeadingRow}>
             <View>
-              <Text style={styles.pageTitle}>{activeTab === "predictions" ? "Futbol Analiz Terminali" : activeTab === "status" ? "Sistem Durumu" : activeTab === "coupons" ? "Kuponlarım" : "Veri Havuzu"}</Text>
+              <Text style={styles.pageTitle}>{activeTab === "predictions" ? "Futbol Analiz Terminali" : activeTab === "status" ? "Sistem Durumu" : activeTab === "coupons" ? "Kuponlarım" : activeTab === "scan" ? "Evet/Evet Önerileri" : activeTab === "scanCorner" ? "İlk Yarı Korner 7+ Önerileri" : "Veri Havuzu"}</Text>
               <Text style={styles.muted}>TAHMİNSEL  /  KANITA DAYALI FUTBOL ANALİZİ</Text>
             </View>
             <View style={styles.livePill}><View style={styles.dot} /><Text style={styles.liveText}>48 SAAT</Text></View>
@@ -762,38 +762,35 @@ export default function App() {
               <View style={styles.matchesColumn}>{matchList}</View>
               {wide ? <View style={styles.analysisColumn}>{analysisPanel}</View> : null}
             </View>
-          ) : activeTab === "scan" ? (
+          ) : activeTab === "scan" || activeTab === "scanCorner" ? (() => {
+            const key = activeTab === "scan" ? "bothHalves" : "firstHalfCorner";
+            const oddsKey = activeTab === "scan" ? "bothHalvesOdds" : "firstHalfCornerOdds";
+            const title = activeTab === "scan" ? "1.Y / 2.Y KG: Evet/Evet" : "İlk yarı korner: 7+";
+            const rows = scanHits.filter(hit => hit[key].length > 0);
+            return (
             <View style={styles.panel}>
-              <Text style={styles.panelTitle}>BOT TARAMASI</Text>
-              <Text style={styles.muted}>Botun tercihinde 1.Y/2.Y KG “Evet/Evet” veya ilk yarı korner “7+” olan maçlar. Maçlar sırayla analiz edilir; bu biraz sürer.</Text>
-              <View style={styles.filterRow}>{([["today", "Bugün"], ["tomorrow", "Yarın"], ["all", "Tümü (48 saat)"]] as const).map(([key, label]) => <Pressable key={key} onPress={() => setScanScope(key)}><Text style={scanScope === key ? styles.filterActive : styles.filter}>{label}</Text></Pressable>)}</View>
+              <Text style={styles.panelTitle}>{title.toUpperCase()}</Text>
+              <Text style={styles.muted}>Botun bu tercihi önerdiği maçlar. “Taramayı Başlat” maçları sırayla analiz eder; bu biraz sürer.</Text>
+              <View style={styles.filterRow}>{([["today", "Bugün"], ["tomorrow", "Yarın"], ["all", "Tümü (48 saat)"]] as const).map(([k, label]) => <Pressable key={k} onPress={() => setScanScope(k)}><Text style={scanScope === k ? styles.filterActive : styles.filter}>{label}</Text></Pressable>)}</View>
               {scanRun.running
                 ? <Pressable onPress={() => { scanStop.current = true; }} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>DURDUR ({scanRun.done}/{scanRun.total})</Text></Pressable>
                 : <Pressable onPress={() => void startScan()} style={styles.primaryButton}><Text style={styles.primaryButtonText}>TARAMAYI BAŞLAT</Text></Pressable>}
               {scanRun.total > 0 ? <Text style={styles.small}>{scanRun.done}/{scanRun.total} maç tarandı{scanRun.failed ? " · " + scanRun.failed + " maç analiz edilemedi" : ""}{scanRun.running ? "…" : " · bitti"}</Text> : null}
-              {([["1.Y / 2.Y KG: Evet/Evet", "bothHalves", "bothHalvesOdds"], ["İlk yarı korner: 7+", "firstHalfCorner", "firstHalfCornerOdds"]] as const).map(([title, key, oddsKey]) => {
-                const rows = scanHits.filter(hit => hit[key].length > 0);
-                if (rows.length === 0) return null;
-                return (
-                  <View key={key} style={{ marginTop: 14 }}>
-                    <Text style={styles.panelTitle}>{title} ({rows.length})</Text>
-                    {rows.length === 0 ? <Text style={styles.muted}>{scanRun.total ? "Şimdilik yok." : "Henüz tarama yapılmadı."}</Text> : rows.map(hit => (
-                      <Pressable key={key + hit.fixture.nesineMatchId} onPress={() => { setActiveTab("predictions"); void selectFixture(hit.fixture); }} style={styles.fixtureRow}>
-                        <Text style={styles.fixtureTime}>{new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(new Date(hit.fixture.kickoff))}</Text>
-                        <View style={styles.fixtureTeams}>
-                          <Text style={styles.fixtureTeam}>{hit.fixture.homeTeam}</Text><Text style={styles.fixtureTeam}>{hit.fixture.awayTeam}</Text>
-                          <Text style={styles.small}>{hit.fixture.competition} · {hit[key].join(" + ")}{typeof hit[oddsKey] === "number" ? " · oran " + hit[oddsKey]!.toFixed(2) : ""}</Text>
-                        </View>
-                        <Text style={styles.analyzeButton}>Aç  ›</Text>
-                      </Pressable>
-                    ))}
+              {rows.map(hit => (
+                <Pressable key={key + hit.fixture.nesineMatchId} onPress={() => { setActiveTab("predictions"); void selectFixture(hit.fixture); }} style={styles.fixtureRow}>
+                  <Text style={styles.fixtureTime}>{new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(new Date(hit.fixture.kickoff))}</Text>
+                  <View style={styles.fixtureTeams}>
+                    <Text style={styles.fixtureTeam}>{hit.fixture.homeTeam}</Text><Text style={styles.fixtureTeam}>{hit.fixture.awayTeam}</Text>
+                    <Text style={styles.small}>{hit.fixture.competition} · {hit[key].join(" + ")}{typeof hit[oddsKey] === "number" ? " · oran " + hit[oddsKey]!.toFixed(2) : ""}</Text>
                   </View>
-                );
-              })}
-              {scanRun.total > 0 && !scanRun.running && scanHits.length === 0 ? <Text style={styles.muted}>Bot bu maçlarda bu iki tercihi yapmadı.</Text> : null}
-              <Text style={styles.small}>Tarama istatistik kaynaklarını kullanır; çok maç taranınca ücretsiz API kotası (günde 100) tükenebilir.</Text>
+                  <Text style={styles.analyzeButton}>Aç  ›</Text>
+                </Pressable>
+              ))}
+              {scanRun.total > 0 && !scanRun.running && rows.length === 0 ? <Text style={styles.muted}>Bot bu maçlarda bu tercihi yapmadı.</Text> : null}
+              <Text style={styles.small}>Çok maç taranınca ücretsiz API kotası (günde 100) tükenebilir.</Text>
             </View>
-          ) : activeTab === "status" ? (
+            );
+          })() : activeTab === "status" ? (
             <View style={styles.panel}>
               <Text style={styles.panelTitle}>SİSTEM KONTROL MERKEZİ</Text>
               <View style={styles.statusRow}><Text style={styles.muted}>API bağlantısı</Text><Text style={styles.value}>{sessionToken ? "Cihaz oturumu aktif" : "Eşleştirme bekleniyor"}</Text></View>
