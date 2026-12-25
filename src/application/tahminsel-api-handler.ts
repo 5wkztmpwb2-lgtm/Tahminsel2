@@ -4,6 +4,7 @@ import type { NesineFixture } from "../domain/matches/match-identity.js";
 import type { NesineCodeMappingReviewRecord } from "../domain/bets/nesine-code-mapping.js";
 import type { MackolikPublicMatchSource } from "../domain/matches/selected-match-statistics.js";
 import type { MackolikResultLookup } from "../domain/matches/mackolik-public-source.js";
+import { MTID_BOTH_HALVES_KG, BOTH_HALVES_KG_CODE, priceByCode } from "./named-market-odds.js";
 import { createSelectedMatchAnalysisHandler } from "./selected-match-analysis-handler.js";
 
 export interface TahminselApiDependencies {
@@ -98,7 +99,13 @@ export function createTahminselApiHandler(
         const fixtures = rows.filter(item => validUpcomingFixture(item, now.getTime()))
           .sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
         // Raw market rows stay server-side; the mobile fixture list receives only match identity.
-        return json({ fixtures: fixtures.map(({ rawMarkets: _rawMarkets, ...fixture }) => fixture) }, 200);
+        return json({
+          fixtures: fixtures.map(({ rawMarkets, ...fixture }) => {
+            // Which matches carry Nesine's "1.Y / 2.Y Karşılıklı Gol" market, and the Evet/Evet price.
+            const yes = Array.isArray(rawMarkets) ? priceByCode(rawMarkets, MTID_BOTH_HALVES_KG, BOTH_HALVES_KG_CODE["Evet/Evet"]!) : undefined;
+            return yes ? { ...fixture, bothHalvesYesOdds: yes } : fixture;
+          }),
+        }, 200);
       } catch {
         return json({ error: "nesine_fixtures_unavailable" }, 502);
       }
