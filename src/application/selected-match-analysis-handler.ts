@@ -5,8 +5,8 @@ import type { MackolikPublicMatchSource } from "../domain/matches/selected-match
 import { runAnalysisForClickedNesineMatch } from "./selected-match-analysis.js";
 import { attachNesineOdds } from "./pick-odds.js";
 import { buildRiskTable, coherentFirstHalf } from "./risk-picks.js";
-import { attachNamedOdds } from "./named-market-odds.js";
-import { buildBotPicks, type CornerProfile, type OddsHint } from "../domain/bot-picks/bot-picks.js";
+import { attachNamedOdds, priceByCode, MTID_BOTH_HALVES_KG, BOTH_HALVES_KG_CODE, MTID_FIRST_HALF_CORNER_RANGE, FIRST_HALF_CORNER_CODE } from "./named-market-odds.js";
+import { buildBotPicks, bothHalvesKgLabel, firstHalfCornerProbs, type CornerProfile, type OddsHint } from "../domain/bot-picks/bot-picks.js";
 
 export interface SelectedMatchAnalysisHandlerDependencies {
   /** Create a request-scoped source; do not share its selection cache across requests. */
@@ -113,7 +113,14 @@ export function createSelectedMatchAnalysisHandler(
       const quotes = result.marketPipeline.normalization.accepted.map(item => ({ ...item.quote, decimalOdds: item.decimalOdds }));
       const rawMarkets = fixture.rawMarkets ?? [];
       const table = attachNamedOdds(coherentFirstHalf(attachNesineOdds(built.table, quotes), book?.cornerMu ?? null), rawMarkets, fixture.homeTeam, fixture.awayTeam);
-      const botPicks = { ...visible, table, riskTable: buildRiskTable(table, book, rawMarkets, fixture.homeTeam, fixture.awayTeam), cornerDiagnostics: cornerResult.diagnostics,
+      // Model chances of two markets the bot almost never picks outright, so they can be ranked across matches.
+      const bothHalvesP = book ? book.dist.reduce((sum, o) => sum + (bothHalvesKgLabel(o.ht, o.ft) === "Evet/Evet" ? o.p : 0), 0) : null;
+      const cornerSeven = book?.cornerMu ? firstHalfCornerProbs(book.cornerMu)["7+"] : null;
+      const chances = {
+        bothHalvesYes: bothHalvesP === null ? null : { probability: bothHalvesP, odds: priceByCode(rawMarkets, MTID_BOTH_HALVES_KG, BOTH_HALVES_KG_CODE["Evet/Evet"]!) ?? null },
+        firstHalfCorner7: cornerSeven === null ? null : { probability: cornerSeven, odds: priceByCode(rawMarkets, MTID_FIRST_HALF_CORNER_RANGE, FIRST_HALF_CORNER_CODE["7+"]!) ?? null },
+      };
+      const botPicks = { ...visible, chances, table, riskTable: buildRiskTable(table, book, rawMarkets, fixture.homeTeam, fixture.awayTeam), cornerDiagnostics: cornerResult.diagnostics,
         historyCounts: {
           home: historicalMatches.filter(m => m.homeTeam === fixture.homeTeam || m.awayTeam === fixture.homeTeam).length,
           away: historicalMatches.filter(m => m.homeTeam === fixture.awayTeam || m.awayTeam === fixture.awayTeam).length,
