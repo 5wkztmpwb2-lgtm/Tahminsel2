@@ -437,14 +437,33 @@ export default function App() {
 
   useEffect(() => { if (apiConfigured) void loadFixtures(); }, [loadFixtures, apiConfigured]);
 
-  const selectFixture = useCallback(async (fixture: Fixture) => {
+  // Finished analyses and scan results are kept on the device, so leaving a screen never throws them away.
+  const [analysisCache, setAnalysisCache] = useState<Record<string, { at: number; kickoff: string; body: AnalysisResponse }>>({});
+  const [cacheReady, setCacheReady] = useState(false);
+  useEffect(() => {
+    void AsyncStorage.getItem("tahminsel_analyses_v1")
+      .then(stored => { const parsed = stored ? JSON.parse(stored) : {}; if (parsed && typeof parsed === "object") setAnalysisCache(parsed); })
+      .catch(() => undefined)
+      .finally(() => setCacheReady(true));
+  }, []);
+  useEffect(() => {
+    if (!cacheReady) return;
+    const keep = Object.entries(analysisCache)
+      .filter(([, entry]) => Date.now() - entry.at < 3 * 86_400_000 && Date.parse(entry.kickoff) > Date.now() - 6 * 3_600_000)
+      .sort((a, b) => b[1].at - a[1].at).slice(0, 30);
+    void AsyncStorage.setItem("tahminsel_analyses_v1", JSON.stringify(Object.fromEntries(keep))).catch(() => undefined);
+  }, [cacheReady, analysisCache]);
+
+  const selectFixture = useCallback(async (fixture: Fixture, force = false) => {
     if (!apiConfigured) return;
     // A newer tap always wins; answers of older taps are ignored when they arrive.
     const requestId = ++analysisRequestId.current;
     setSelected(fixture);
+    setError(null);
+    const cached = analysisCache[fixture.nesineMatchId];
+    if (cached && !force) { setAnalysis(cached.body); setAnalysing(false); return; }
     setAnalysis(null);
     setAnalysing(true);
-    setError(null);
     try {
       const response = await fetchApi(apiBase + "/api/matches/analyze-selected", {
         method: "POST",
@@ -454,19 +473,31 @@ export default function App() {
       });
       if (!response.ok) throw new Error(await readError(response));
       const body = await response.json() as AnalysisResponse;
+      setAnalysisCache(current => ({ ...current, [fixture.nesineMatchId]: { at: Date.now(), kickoff: fixture.kickoff, body } }));
       if (requestId === analysisRequestId.current) setAnalysis(body);
     } catch (cause) {
       if (requestId === analysisRequestId.current) setError(cause instanceof Error ? cause.message : "Maç analizi alınamadı.");
     } finally {
       if (requestId === analysisRequestId.current) setAnalysing(false);
     }
-  }, [apiConfigured, apiBase, apiHeaders]);
+  }, [apiConfigured, apiBase, apiHeaders, analysisCache]);
 
   type ScanHit = { fixture: Fixture; bothHalves: string[]; bothHalvesOdds?: number; firstHalfCorner: string[]; firstHalfCornerOdds?: number };
   const [scanScope, setScanScope] = useState<"today" | "tomorrow" | "all">("today");
   const [scanRun, setScanRun] = useState<{ running: boolean; done: number; total: number; failed: number }>({ running: false, done: 0, total: 0, failed: 0 });
   const [scanHits, setScanHits] = useState<ScanHit[]>([]);
   const scanStop = useRef(false);
+  const [scanReady, setScanReady] = useState(false);
+  useEffect(() => {
+    void AsyncStorage.getItem("tahminsel_scan_v1")
+      .then(stored => { const parsed = stored ? JSON.parse(stored) : []; if (Array.isArray(parsed)) setScanHits(parsed.filter((hit: ScanHit) => Date.parse(hit?.fixture?.kickoff) > Date.now() - 3 * 3_600_000)); })
+      .catch(() => undefined)
+      .finally(() => setScanReady(true));
+  }, []);
+  useEffect(() => {
+    if (!scanReady) return;
+    void AsyncStorage.setItem("tahminsel_scan_v1", JSON.stringify(scanHits)).catch(() => undefined);
+  }, [scanReady, scanHits]);
   const startScan = useCallback(async () => {
     if (!apiConfigured || scanRun.running) return;
     const dayKey = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date(iso));
@@ -482,13 +513,18 @@ export default function App() {
         const fixture = queue[index++];
         if (!fixture) return;
         try {
-          const response = await fetchApi(apiBase + "/api/matches/analyze-selected", {
-            method: "POST", credentials: "include",
-            headers: { ...apiHeaders, "Content-Type": "application/json" },
-            body: JSON.stringify({ fixture }),
-          });
-          if (!response.ok) throw new Error("analysis_failed");
-          const body = await response.json() as AnalysisResponse;
+          let body: AnalysisResponse | undefined = analysisCache[fixture.nesineMatchId]?.body;
+          if (!body) {
+            const response = await fetchApi(apiBase + "/api/matches/analyze-selected", {
+              method: "POST", credentials: "include",
+              headers: { ...apiHeaders, "Content-Type": "application/json" },
+              body: JSON.stringify({ fixture }),
+            });
+            if (!response.ok) throw new Error("analysis_failed");
+            body = await response.json() as AnalysisResponse;
+            const saved = body;
+            setAnalysisCache(current => ({ ...current, [fixture.nesineMatchId]: { at: Date.now(), kickoff: fixture.kickoff, body: saved } }));
+          }
           const picks = body.botPicks;
           if (picks && picks.basis !== "prior") {
             const bothHalves: string[] = [], firstHalfCorner: string[] = [];
@@ -509,7 +545,7 @@ export default function App() {
     };
     await Promise.all([worker(), worker(), worker()]);
     setScanRun({ running: false, done, total: queue.length, failed });
-  }, [apiConfigured, apiBase, apiHeaders, fixtures, scanScope, scanRun.running]);
+  }, [apiConfigured, apiBase, apiHeaders, fixtures, scanScope, scanRun.running, analysisCache]);
 
   const selectedKickoff = useMemo(
     () => selected ? localKickoff(selected.kickoff) : "",
@@ -545,6 +581,7 @@ export default function App() {
       {selected ? <>
         <View style={styles.fixtureHero}><Text style={styles.heroTeam}>{selected.homeTeam}</Text><Text style={styles.heroVs}>VS</Text><Text style={styles.heroTeam}>{selected.awayTeam}</Text></View>
         {analysing ? <View style={styles.center}><ActivityIndicator color="#20e58b" size="large"/><Text style={styles.muted}>Maç kimliği doğrulanıyor, istatistikler aranıyor…</Text></View> : analysis ? <>
+          {selected && analysisCache[selected.nesineMatchId] ? <Pressable onPress={() => void selectFixture(selected, true)}><Text style={styles.small}>Kayıtlı analiz: {new Date(analysisCache[selected.nesineMatchId]!.at).toLocaleString("tr-TR", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })} · Yeniden analiz et ↻</Text></Pressable> : null}
           <View style={styles.insight}><Text style={styles.insightTitle}>ⓘ  Tahminsel'in Maç Yorumu</Text><Text style={styles.muted}>{analysis.context.reason}</Text></View>
           {(() => {
             const picks = analysis.botPicks;
@@ -724,7 +761,7 @@ export default function App() {
           {logo}
           <View style={[styles.menuList, !wide && !medium ? styles.menuListCompact : null]}>
             {menu.map(([tab, label, glyph]) => (
-              <Pressable key={tab} onPress={() => { setActiveTab(tab); if (tab !== "predictions") { setSelected(null); setAnalysis(null); } }} style={[styles.menuItem, !wide && !medium ? styles.menuItemCompact : null, activeTab === tab && styles.menuItemActive]}>
+              <Pressable key={tab} onPress={() => { setActiveTab(tab);  }} style={[styles.menuItem, !wide && !medium ? styles.menuItemCompact : null, activeTab === tab && styles.menuItemActive]}>
                 <Text style={styles.menuIcon}>{glyph}</Text>
                 {wide || medium ? <Text style={[styles.menuText, activeTab === tab && styles.menuTextActive]}>{label}</Text> : <Text style={[styles.menuTextCompact, activeTab === tab && styles.menuTextActive]} numberOfLines={1}>{({ predictions: "Maçlar", status: "Sistem", scan: "Evet/Evet", scanCorner: "İY K7+", coupons: "Kupon", archive: "Havuz" } as Record<string, string>)[tab] ?? label}</Text>}
               </Pressable>
