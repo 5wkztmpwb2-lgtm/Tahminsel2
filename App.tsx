@@ -46,6 +46,7 @@ type BotPicks = {
   cards?: { safe: BotPick; risky: BotPick; expectedTotal: number } | null; shots?: { safe: BotPick; risky: BotPick; expectedTotal: number } | null;
   scenarios: Scenario[];
   topScores?: Array<{ score: string; probability: number }>;
+  chances?: { bothHalvesYes: { probability: number; odds: number | null } | null; firstHalfCorner7: { probability: number; odds: number | null } | null };
   confidence: { ms: number; htft: number; tga: number; kg: number; bothHalvesKg: number };
   expectedGoals: { home: number; away: number };
 };
@@ -482,21 +483,21 @@ export default function App() {
     }
   }, [apiConfigured, apiBase, apiHeaders, analysisCache]);
 
-  type ScanHit = { fixture: Fixture; bothHalves: string[]; bothHalvesOdds?: number; firstHalfCorner: string[]; firstHalfCornerOdds?: number };
+  type ScanHit = { fixture: Fixture; bothHalves: { p: number; odds: number | null } | null; corner7: { p: number; odds: number | null } | null; picked: string[] };
   const [scanScope, setScanScope] = useState<"today" | "tomorrow" | "all">("today");
   const [scanRun, setScanRun] = useState<{ running: boolean; done: number; total: number; failed: number }>({ running: false, done: 0, total: 0, failed: 0 });
   const [scanHits, setScanHits] = useState<ScanHit[]>([]);
   const scanStop = useRef(false);
   const [scanReady, setScanReady] = useState(false);
   useEffect(() => {
-    void AsyncStorage.getItem("tahminsel_scan_v1")
+    void AsyncStorage.getItem("tahminsel_scan_v2")
       .then(stored => { const parsed = stored ? JSON.parse(stored) : []; if (Array.isArray(parsed)) setScanHits(parsed.filter((hit: ScanHit) => Date.parse(hit?.fixture?.kickoff) > Date.now() - 3 * 3_600_000)); })
       .catch(() => undefined)
       .finally(() => setScanReady(true));
   }, []);
   useEffect(() => {
     if (!scanReady) return;
-    void AsyncStorage.setItem("tahminsel_scan_v1", JSON.stringify(scanHits)).catch(() => undefined);
+    void AsyncStorage.setItem("tahminsel_scan_v2", JSON.stringify(scanHits)).catch(() => undefined);
   }, [scanReady, scanHits]);
   const startScan = useCallback(async () => {
     if (!apiConfigured || scanRun.running) return;
@@ -514,6 +515,7 @@ export default function App() {
         if (!fixture) return;
         try {
           let body: AnalysisResponse | undefined = analysisCache[fixture.nesineMatchId]?.body;
+          if (body && !body.botPicks?.chances) body = undefined;
           if (!body) {
             const response = await fetchApi(apiBase + "/api/matches/analyze-selected", {
               method: "POST", credentials: "include",
@@ -526,17 +528,17 @@ export default function App() {
             setAnalysisCache(current => ({ ...current, [fixture.nesineMatchId]: { at: Date.now(), kickoff: fixture.kickoff, body: saved } }));
           }
           const picks = body.botPicks;
-          if (picks && picks.basis !== "prior") {
-            const bothHalves: string[] = [], firstHalfCorner: string[] = [];
-            const safe = picks.table, risk = picks.riskTable;
-            if (safe?.bothHalvesKg === "Evet/Evet") bothHalves.push("Güvenli");
-            if (risk?.bothHalvesKg === "Evet/Evet") bothHalves.push("Riskli");
-            if (safe?.firstHalfCorners === "7+") firstHalfCorner.push("Güvenli");
-            if (risk?.firstHalfCorners === "7+") firstHalfCorner.push("Riskli");
-            if (bothHalves.length || firstHalfCorner.length) {
-              const hit: ScanHit = { fixture, bothHalves, firstHalfCorner, bothHalvesOdds: (risk?.odds?.bothHalvesKg ?? safe?.odds?.bothHalvesKg)?.decimalOdds, firstHalfCornerOdds: (risk?.odds?.firstHalfCorners ?? safe?.odds?.firstHalfCorners)?.decimalOdds };
-              setScanHits(current => [...current, hit].sort((a, b) => Date.parse(a.fixture.kickoff) - Date.parse(b.fixture.kickoff)));
-            }
+          const chances = picks && picks.basis !== "prior" ? picks.chances : undefined;
+          if (chances && (chances.bothHalvesYes || chances.firstHalfCorner7)) {
+            const picked: string[] = [];
+            if (picks!.table?.bothHalvesKg === "Evet/Evet" || picks!.riskTable?.bothHalvesKg === "Evet/Evet") picked.push("bothHalves");
+            if (picks!.table?.firstHalfCorners === "7+" || picks!.riskTable?.firstHalfCorners === "7+") picked.push("corner7");
+            const hit: ScanHit = {
+              fixture, picked,
+              bothHalves: chances.bothHalvesYes ? { p: chances.bothHalvesYes.probability, odds: chances.bothHalvesYes.odds } : null,
+              corner7: chances.firstHalfCorner7 ? { p: chances.firstHalfCorner7.probability, odds: chances.firstHalfCorner7.odds } : null,
+            };
+            setScanHits(current => [...current.filter(item => item.fixture.nesineMatchId !== fixture.nesineMatchId), hit]);
           }
         } catch { failed++; }
         done++;
@@ -800,30 +802,35 @@ export default function App() {
               {wide ? <View style={styles.analysisColumn}>{analysisPanel}</View> : null}
             </View>
           ) : activeTab === "scan" || activeTab === "scanCorner" ? (() => {
-            const key = activeTab === "scan" ? "bothHalves" : "firstHalfCorner";
-            const oddsKey = activeTab === "scan" ? "bothHalvesOdds" : "firstHalfCornerOdds";
+            const key = activeTab === "scan" ? "bothHalves" : "corner7";
             const title = activeTab === "scan" ? "1.Y / 2.Y KG: Evet/Evet" : "İlk yarı korner: 7+";
-            const rows = scanHits.filter(hit => hit[key].length > 0);
+            const ranked = scanHits
+              .flatMap(hit => { const entry = hit[key]; return entry ? [{ hit, p: entry.p, odds: entry.odds }] : []; })
+              .sort((x, y) => y.p - x.p).slice(0, 10);
             return (
             <View style={styles.panel}>
               <Text style={styles.panelTitle}>{title.toUpperCase()}</Text>
-              <Text style={styles.muted}>Botun bu tercihi önerdiği maçlar. “Taramayı Başlat” maçları sırayla analiz eder; bu biraz sürer.</Text>
+              <Text style={styles.muted}>Taranan maçlar arasında modelin bu seçeneğe en yüksek ihtimal verdiği ilk 10 maç. “Değerli” = model ihtimali × Nesine oranı 1’in üzerinde. Bot kendi tercihi olarak seçtiyse “Bot önerdi” yazar.</Text>
               <View style={styles.filterRow}>{([["today", "Bugün"], ["tomorrow", "Yarın"], ["all", "Tümü (48 saat)"]] as const).map(([k, label]) => <Pressable key={k} onPress={() => setScanScope(k)}><Text style={scanScope === k ? styles.filterActive : styles.filter}>{label}</Text></Pressable>)}</View>
               {scanRun.running
                 ? <Pressable onPress={() => { scanStop.current = true; }} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>DURDUR ({scanRun.done}/{scanRun.total})</Text></Pressable>
                 : <Pressable onPress={() => void startScan()} style={styles.primaryButton}><Text style={styles.primaryButtonText}>TARAMAYI BAŞLAT</Text></Pressable>}
               {scanRun.total > 0 ? <Text style={styles.small}>{scanRun.done}/{scanRun.total} maç tarandı{scanRun.failed ? " · " + scanRun.failed + " maç analiz edilemedi" : ""}{scanRun.running ? "…" : " · bitti"}</Text> : null}
-              {rows.map(hit => (
+              {ranked.map(({ hit, p, odds }) => {
+                const value = odds !== null ? p * odds : null;
+                return (
                 <Pressable key={key + hit.fixture.nesineMatchId} onPress={() => { setActiveTab("predictions"); void selectFixture(hit.fixture); }} style={styles.fixtureRow}>
                   <Text style={styles.fixtureTime}>{new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(new Date(hit.fixture.kickoff))}</Text>
                   <View style={styles.fixtureTeams}>
                     <Text style={styles.fixtureTeam}>{hit.fixture.homeTeam}</Text><Text style={styles.fixtureTeam}>{hit.fixture.awayTeam}</Text>
-                    <Text style={styles.small}>{hit.fixture.competition} · {hit[key].join(" + ")}{typeof hit[oddsKey] === "number" ? " · oran " + hit[oddsKey]!.toFixed(2) : ""}</Text>
+                    <Text style={styles.small}>{hit.fixture.competition}</Text>
+                    <Text style={styles.small}>Model ihtimali %{(p * 100).toFixed(1).replace(".", ",")}{odds !== null ? " · Nesine oranı " + odds.toFixed(2) : " · Nesine'de oran yok"}{value !== null && value > 1 ? " · DEĞERLİ" : ""}{hit.picked.includes(key) ? " · Bot önerdi" : ""}</Text>
                   </View>
                   <Text style={styles.analyzeButton}>Aç  ›</Text>
                 </Pressable>
-              ))}
-              {scanRun.total > 0 && !scanRun.running && rows.length === 0 ? <Text style={styles.muted}>Bot bu maçlarda bu tercihi yapmadı.</Text> : null}
+                );
+              })}
+              {scanRun.total > 0 && !scanRun.running && ranked.length === 0 ? <Text style={styles.muted}>Bu seçenek için hesaplanabilen maç çıkmadı.</Text> : null}
               <Text style={styles.small}>Çok maç taranınca ücretsiz API kotası (günde 100) tükenebilir.</Text>
             </View>
             );
