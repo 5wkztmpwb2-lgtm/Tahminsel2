@@ -724,9 +724,9 @@ export default function App() {
           {logo}
           <View style={[styles.menuList, !wide && !medium ? styles.menuListCompact : null]}>
             {menu.map(([tab, label, glyph]) => (
-              <Pressable key={tab} onPress={() => { setActiveTab(tab); if (tab !== "predictions") { setSelected(null); setAnalysis(null); } }} style={[styles.menuItem, activeTab === tab && styles.menuItemActive]}>
+              <Pressable key={tab} onPress={() => { setActiveTab(tab); if (tab !== "predictions") { setSelected(null); setAnalysis(null); } }} style={[styles.menuItem, !wide && !medium ? styles.menuItemCompact : null, activeTab === tab && styles.menuItemActive]}>
                 <Text style={styles.menuIcon}>{glyph}</Text>
-                {wide || medium ? <Text style={[styles.menuText, activeTab === tab && styles.menuTextActive]}>{label}</Text> : null}
+                {wide || medium ? <Text style={[styles.menuText, activeTab === tab && styles.menuTextActive]}>{label}</Text> : <Text style={[styles.menuTextCompact, activeTab === tab && styles.menuTextActive]} numberOfLines={1}>{({ predictions: "Maçlar", status: "Sistem", scan: "Evet/Evet", scanCorner: "İY K7+", coupons: "Kupon", archive: "Havuz" } as Record<string, string>)[tab] ?? label}</Text>}
               </Pressable>
             ))}
           </View>
@@ -824,11 +824,11 @@ export default function App() {
 const styles = StyleSheet.create({
   safe:{flex:1,backgroundColor:"#061426"}, appShell:{flex:1,flexDirection:"row",backgroundColor:"#061426"}, shellWide:{},
   sidebar:{width:198,backgroundColor:"#06101f",borderRightWidth:1,borderRightColor:"#20354d",paddingHorizontal:10,paddingTop:20,paddingBottom:16},
-  sidebarMedium:{width:170,paddingHorizontal:8}, sidebarCompact:{width:64,paddingHorizontal:6},
+  sidebarMedium:{width:170,paddingHorizontal:8}, sidebarCompact:{width:74,paddingHorizontal:4},
   brandRow:{flexDirection:"row",alignItems:"center",gap:9,marginBottom:30}, logoMark:{width:38,height:38,borderRadius:20,borderWidth:2,borderColor:"#20e58b",alignItems:"center",justifyContent:"center",position:"relative"},
   logoBall:{color:"#20e58b",fontSize:29,fontWeight:"900",lineHeight:32},logoDot:{position:"absolute",color:"#20e58b",fontSize:8,top:4,right:4},
   brand:{color:"#f3f7fc",fontSize:18,fontWeight:"900",letterSpacing:.4},subtitle:{color:"#b7c6d7",fontSize:9,marginTop:1},
-  menuList:{gap:7},menuListCompact:{alignItems:"center"},menuItem:{height:46,borderRadius:11,flexDirection:"row",alignItems:"center",gap:12,paddingHorizontal:12},
+  menuList:{gap:7},menuListCompact:{alignItems:"stretch"},menuItemCompact:{height:56,flexDirection:"column",justifyContent:"center",gap:2,paddingHorizontal:2},menuTextCompact:{color:"#dce6f1",fontSize:10,fontWeight:"700",textAlign:"center"},menuItem:{height:46,borderRadius:11,flexDirection:"row",alignItems:"center",gap:12,paddingHorizontal:12},
   menuItemActive:{backgroundColor:"#087f59",borderWidth:1,borderColor:"#18d98a"},menuIcon:{color:"#d7e4f1",fontSize:20,width:22,textAlign:"center"},
   menuText:{color:"#dce6f1",fontSize:14,fontWeight:"600"},menuTextActive:{color:"#fff"},
   sidebarBottom:{marginTop:"auto",paddingTop:15,borderTopWidth:1,borderTopColor:"#20354d",flexDirection:"row",alignItems:"center",gap:7,flexWrap:"wrap"},
