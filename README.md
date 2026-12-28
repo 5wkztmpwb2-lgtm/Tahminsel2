@@ -26,13 +26,28 @@ Independent personal football analysis application.
 - `server.ts` is the Node host for this runtime. `render.yaml` configures the `tahminsel2-api` Render web service, `/health` health check, Node 22, and generated pairing/session secrets. A successful repository build does not by itself prove that the Render service is deployed or reachable; verify `https://<service>.onrender.com/health` before pairing the iPhone. The runtime does not require Supabase.
 - The public statistics-page URL and HTML structure remain subject to live fixture verification. If the page is unavailable or returns no parseable statistics, the result remains unavailable and the analysis layer must not invent evidence.
 
-## Coupon tracker
+## Coupon tracker (güncel kurallar)
 - Pure logic lives in `src/domain/coupons/coupon-tracker.ts` (tests: `tests/coupon-tracker.test.ts`); the screen is `src/app/CouponsScreen.tsx`.
-- Only three market kinds can enter a coupon: both-halves BTTS yes, half-time/full-time and 6+ goals. Selections come from the analysis (when it has evidence) or can be added by typing the odds yourself.
-- A coupon is a "k of n" system: every k-leg combination is played, the stake is split equally across combinations, and only winning combinations pay `stake per combination x product of odds`. One selection per match, at most 10 selections.
-- Results are entered by hand per match (half-time and full-time score). A cancelled or postponed match is refunded at odds 1.00. Coupons and scores are stored on the device only (AsyncStorage); there is no server storage, so deleting the app deletes them.
-- The Kâr / Zarar balance counts only fully decided coupons. A coupon that pays out less than its stake sits under "Kazanan" but shows a negative net.
-- Automatic scores from Maçkolik are NOT implemented: the score columns of the public feed row have not been verified against live data. `scripts/probe-mackolik-row-layout.mjs` prints raw rows for that purpose (a path-filtered workflow runs it on the coupon branch); do not guess column indexes.
+- Supported market classes: MS, MS+KG, İY/MS, Skor, İY/MS skor, KG, 1.Y/2.Y KG, TGA, 6+ gol, Korner (toplam, Alt/Üst), Kart puanı (sarı 1, kırmızı 2), takım şutu, isabetli şut, ofsayt. The earlier "only three markets" rule is retired; every bot row can be added to the coupon.
+- Coupon types: Tekli, Kombine, Sistem (k of n; several k at once, each saved as its own coupon). Total = amount x combinations x misli. One selection per match, at most 20 selections, at most 200,000 combinations.
+- Settlement: only winning combinations pay `amount x product of odds`; a refunded match counts as odds 1.00. Scores and statistics come from the results endpoint when the match can be matched by team names and date (±2 days); otherwise the leg stays pending and scores can be entered by hand.
+- Coupons, results, starred matches, saved analyses and scan results live on the device only (AsyncStorage).
+- Bot Başarısı compares Güvenli / Riskli / Elle picks by profit and loss on the saved coupons.
+
+## Nesine market codes (verified against the live bulletin)
+MTID 1 MS · 5 İY/MS · 38 KG · 43 TGA · 216 Korner Alt/Üst · 218 1.Y korner Alt/Üst · 301 Kart puanı · 340 1.Y korner aralığı (1=0-4, 2=5-6, 3=7+) · 414 MS&KG · 571 İY/MS skor · 777 Maç skoru · 779 1.Y skoru · 801 1.Y/2.Y KG (1 Hayır/Hayır, 2 Evet/Hayır, 3 Evet/Evet, 4 Hayır/Evet) · 805 takım şutu · 806 isabetli şut · 808 ofsayt. These are locked by `tests/market-codes.test.ts`. A market missing from a match's bulletin shows "Nesine'de oran yok" instead of an invented price.
+
+## Veri kaynakları ve bilinen sınırlar
+- **Maçkolik:** day feed (fixtures, scores, history) works. Per-match statistics pages (corners, shots, cards) answer 403 to server addresses and are NOT used; the block is not bypassed. Small leagues therefore only get goal analysis from Maçkolik.
+- **football-data.co.uk CSVs** (22 leagues, last 8 matches per team) supply corners, shots, cards and goals for the big leagues. No offsides or first-half corners there.
+- **API-Football** (optional `API_FOOTBALL_KEY`, free plan 100 requests/day) fills offsides and leagues missing from the CSVs; the scan tabs can exhaust this quota.
+- **Historical data pool:** the live CSVs are the pool; the older Data Pool branches (PR 16/17) are not merged.
+
+## Kalibrasyon (geçmiş maçlarla ölçüm)
+Backtests on about 5,300 (goals) and 4,900 (corners, cards, shots) matches from two seasons and 10 leagues: expected totals match actual averages (goals 2.75 vs 2.77, corners 9.6 vs 9.6); match-result hit rate 48-51% against 43-44% for "always home"; exact score 8-9%; corner/card/shot errors are about the league-average baseline. Home/away calibration factors gave no gain, so none are applied. Probabilities shown in the app are model probabilities, not guarantees.
+
+## iPhone / gerçek cihaz test listesi
+1. Open the deployed URL (Render may need 30-60 s to wake). 2. Pair the device. 3. Fixture list loads, ☆ star works, "Takip" filter. 4. Analyse a big-league match: goal rows, corners/cards/shots, "En olası skorlar". 5. Add legs to the coupon (up to 20), try Tekli / Kombine / Sistem, save. 6. "Sonuçları güncelle" after the match. 7. Evet/Evet and İY K7+ tabs: run a scan on "Bugün". 8. Leave the app and return: analyses and scan results must still be there. This list has not been run on a real phone by the maintainer's tooling.
 
 ## Run the iPhone app
 1. Install dependencies with `npm install`.
