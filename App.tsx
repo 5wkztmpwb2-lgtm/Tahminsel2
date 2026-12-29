@@ -810,21 +810,20 @@ export default function App() {
             return (
             <View style={styles.panel}>
               <Text style={styles.panelTitle}>{title.toUpperCase()}</Text>
-              <Text style={styles.muted}>Taranan maçlar arasında modelin bu seçeneğe en yüksek ihtimal verdiği ilk 10 maç. “Değerli” = model ihtimali × Nesine oranı 1’in üzerinde. Bot kendi tercihi olarak seçtiyse “Bot önerdi” yazar.</Text>
+              <Text style={styles.muted}>Botun bu seçeneği en olası gördüğü ilk 10 maç, en olasıdan başlayarak. Bu maçlar botun önerisidir.</Text>
               <View style={styles.filterRow}>{([["today", "Bugün"], ["tomorrow", "Yarın"], ["all", "Tümü (48 saat)"]] as const).map(([k, label]) => <Pressable key={k} onPress={() => setScanScope(k)}><Text style={scanScope === k ? styles.filterActive : styles.filter}>{label}</Text></Pressable>)}</View>
               {scanRun.running
                 ? <Pressable onPress={() => { scanStop.current = true; }} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>DURDUR ({scanRun.done}/{scanRun.total})</Text></Pressable>
                 : <Pressable onPress={() => void startScan()} style={styles.primaryButton}><Text style={styles.primaryButtonText}>TARAMAYI BAŞLAT</Text></Pressable>}
               {scanRun.total > 0 ? <Text style={styles.small}>{scanRun.done}/{scanRun.total} maç tarandı{scanRun.failed ? " · " + scanRun.failed + " maç analiz edilemedi" : ""}{scanRun.running ? "…" : " · bitti"}</Text> : null}
               {ranked.map(({ hit, p, odds }) => {
-                const value = odds !== null ? p * odds : null;
-                return (
+                                return (
                 <Pressable key={key + hit.fixture.nesineMatchId} onPress={() => { setActiveTab("predictions"); void selectFixture(hit.fixture); }} style={styles.fixtureRow}>
                   <Text style={styles.fixtureTime}>{new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(new Date(hit.fixture.kickoff))}</Text>
                   <View style={styles.fixtureTeams}>
                     <Text style={styles.fixtureTeam}>{hit.fixture.homeTeam}</Text><Text style={styles.fixtureTeam}>{hit.fixture.awayTeam}</Text>
                     <Text style={styles.small}>{hit.fixture.competition}</Text>
-                    <Text style={styles.small}>Model ihtimali %{(p * 100).toFixed(1).replace(".", ",")}{odds !== null ? " · Nesine oranı " + odds.toFixed(2) : " · Nesine'de oran yok"}{value !== null && value > 1 ? " · DEĞERLİ" : ""}{hit.picked.includes(key) ? " · Bot önerdi" : ""}</Text>
+                    <Text style={styles.small}>BOT ÖNERİSİ · İhtimal %{(p * 100).toFixed(1).replace(".", ",")}{odds !== null ? " · Nesine oranı " + odds.toFixed(2) : " · Nesine'de oran yok"}</Text>
                   </View>
                   <Text style={styles.analyzeButton}>Aç  ›</Text>
                 </Pressable>
