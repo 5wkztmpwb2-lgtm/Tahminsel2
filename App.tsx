@@ -805,7 +805,7 @@ export default function App() {
             const key = activeTab === "scan" ? "bothHalves" : "corner7";
             const title = activeTab === "scan" ? "1.Y / 2.Y KG: Evet/Evet" : "İlk yarı korner: 7+";
             const ranked = scanHits
-              .flatMap(hit => { const entry = hit[key]; return entry ? [{ hit, p: entry.p, odds: entry.odds }] : []; })
+              .flatMap(hit => { const entry = hit[key]; return entry && entry.odds !== null ? [{ hit, p: entry.p, odds: entry.odds }] : []; })
               .sort((x, y) => y.p - x.p).slice(0, 10);
             return (
             <View style={styles.panel}>
